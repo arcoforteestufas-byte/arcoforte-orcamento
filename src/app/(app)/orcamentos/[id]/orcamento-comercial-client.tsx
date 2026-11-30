@@ -251,6 +251,10 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
                   <SelectItem value="Cartão">Cartão</SelectItem>
                   <SelectItem value="Transferência">Transferência Bancária</SelectItem>
                   <SelectItem value="A Combinar">A Combinar</SelectItem>
+                  {/* texto combinado na negociação do CRM (ex.: entrada + parcelas) */}
+                  {formData.forma_pagamento && !["Dinheiro", "PIX", "Boleto", "Cartão", "Transferência", "A Combinar"].includes(formData.forma_pagamento) && (
+                    <SelectItem value={formData.forma_pagamento}>{formData.forma_pagamento}</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>

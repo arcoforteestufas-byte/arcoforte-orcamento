@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Textarea } from "@/components/ui/textarea"
 import {
   alternarFollowup,
-  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, compararOrcamentos, criarTarefa, definirOrcamentoFechado, definirOrcamentoPrincipal, desvincularOrcamento, excluirAtividade,
+  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, compararOrcamentos, criarTarefa, definirOrcamentoFechado, definirOrcamentoPrincipal, desvincularOrcamento, excluirAtividade, salvarNegociacao,
   excluirLead, excluirTarefa, listarOrcamentosSemLead, moverLead, vincularOrcamento,
 } from "@/app/actions/crm"
 import { TIPOS_ATIVIDADE, hojeISO, type ComparacaoOrcamentos, type CrmFichaLead, type CrmOrcamentoResumo, type CrmQuadro } from "@/lib/crm-types"
@@ -469,6 +469,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
+          {principal && <ItensNegociacao key={principal.id + (principal.forma_pagamento || "") + (principal.tipo_frete || "") + (principal.frete || 0)}
+            leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar} />}
           </>)}
           {aba === "orcamentos" && (<>
           <Cartao titulo="Orçamentos: opções para o cliente" icone={<Layers className="h-4 w-4 text-muted-foreground" />}
@@ -719,6 +721,147 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
 // ======================================================================
 
 /** Um orçamento do lead com os passos até o contrato */
+const MEIOS_PAGAMENTO = ["PIX", "Boleto", "Cartão", "Transferência", "Dinheiro", "Financiamento"]
+const CONDICOES = [
+  { v: "vista", r: "À vista" },
+  { v: "entrada", r: "Entrada + parcelas" },
+  { v: "parcelado", r: "Parcelado" },
+  { v: "combinar", r: "A combinar" },
+] as const
+const FRETES = [
+  "Entregamos — frete incluso no preço",
+  "Entregamos — frete cobrado à parte",
+  "Cliente retira na fábrica",
+  "Transportadora do cliente",
+  "A combinar",
+]
+
+/** Itens da negociação: forma de pagamento e frete combinado (gravam no orçamento do lead e vão para a proposta) */
+function ItensNegociacao({ leadId, o, podeEditar, onSalvo }: { leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void }) {
+  const [forma, setForma] = useState(o.forma_pagamento || "")
+  const [meio, setMeio] = useState("")
+  const [meioParcelas, setMeioParcelas] = useState("")
+  const [condicao, setCondicao] = useState<"" | "vista" | "entrada" | "parcelado" | "combinar">("")
+  const [entradaPct, setEntradaPct] = useState("30")
+  const [parcelas, setParcelas] = useState("3")
+  const [tipoFrete, setTipoFrete] = useState(o.tipo_frete || "")
+  const [frete, setFrete] = useState(o.frete ? String(o.frete).replace(".", ",") : "")
+  const [salvando, setSalvando] = useState(false)
+
+  const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
+  const total = o.valor_total + (tipoFrete.includes("à parte") ? valorFrete : 0)
+  const mudou = forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
+
+  // monta o texto da forma de pagamento a partir das escolhas (dá para editar o texto depois)
+  const montar = (c: typeof condicao, m: string, mp: string, pct: string, n: string) => {
+    const nP = Math.max(1, Math.round(Number(n) || 1))
+    const p = Math.min(99, Math.max(0, Number(pct.replace(",", ".")) || 0))
+    const de = (meioX: string) => meioX ? ` no ${meioX}` : ""
+    if (c === "vista") return `À vista${de(m)} — ${brlCentavos.format(total)}`
+    if (c === "combinar") return "A combinar"
+    if (c === "parcelado") return `${nP}x de ${brlCentavos.format(total / nP)}${de(mp || m)}`
+    if (c === "entrada") {
+      const ent = total * p / 100
+      return `Entrada de ${p}% (${brlCentavos.format(ent)})${de(m)} + ${nP}x de ${brlCentavos.format((total - ent) / nP)}${de(mp || m)}`
+    }
+    return forma
+  }
+  const escolher = (c: typeof condicao, m = meio, mp = meioParcelas, pct = entradaPct, n = parcelas) => {
+    setCondicao(c); setMeio(m); setMeioParcelas(mp); setEntradaPct(pct); setParcelas(n)
+    if (c) setForma(montar(c, m, mp, pct, n))
+  }
+
+  const salvar = async () => {
+    setSalvando(true)
+    const r = await salvarNegociacao(leadId, o.id, { forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete })
+    setSalvando(false)
+    if (!r.ok) return toast.error(r.erro)
+    toast.success("Negociação salva no orçamento")
+    onSalvo()
+  }
+
+  const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "bg-background text-muted-foreground hover:text-foreground"}`
+
+  return (
+    <Cartao titulo="Itens da negociação" icone={<ClipboardList className="h-4 w-4 text-muted-foreground" />}
+      acoes={podeEditar && (
+        <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando || !mudou} onClick={salvar}>
+          <Save className="h-3.5 w-3.5" /> {salvando ? "Salvando..." : "Salvar negociação"}
+        </Button>
+      )}>
+      <p className="mb-4 text-xs text-muted-foreground">
+        Do orçamento do lead ({o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {brlCentavos.format(o.valor_total)}). O que for combinado aqui vai para os detalhes comerciais e para a proposta.
+      </p>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        {/* ---- forma de pagamento */}
+        <div className="space-y-2.5">
+          <div className="text-sm font-semibold">Forma de pagamento</div>
+          <div className="flex flex-wrap gap-1.5">
+            {CONDICOES.map(c => <button key={c.v} type="button" className={chip(condicao === c.v)} onClick={() => escolher(c.v)}>{c.r}</button>)}
+          </div>
+          {(condicao === "vista" || condicao === "entrada" || condicao === "parcelado") && (
+            <div className="space-y-2 rounded-lg bg-muted/40 p-2.5">
+              {condicao === "entrada" && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">Entrada de</span>
+                  <input className={`${inputClasse} h-8 w-16`} inputMode="decimal" value={entradaPct} onChange={e => escolher(condicao, meio, meioParcelas, e.target.value)} />
+                  <span className="text-muted-foreground">%</span>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">{condicao === "entrada" ? "Entrada no" : condicao === "vista" ? "Pagamento no" : "Parcelas no"}</span>
+                {MEIOS_PAGAMENTO.map(m => <button key={m} type="button" className={chip(meio === m)} onClick={() => escolher(condicao, meio === m ? "" : m)}>{m}</button>)}
+              </div>
+              {(condicao === "entrada" || condicao === "parcelado") && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <input className={`${inputClasse} h-8 w-16`} inputMode="numeric" value={parcelas} onChange={e => escolher(condicao, meio, meioParcelas, entradaPct, e.target.value)} />
+                    <span className="text-muted-foreground">parcela(s)</span>
+                  </div>
+                  {condicao === "entrada" && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-muted-foreground">Parcelas no</span>
+                      {MEIOS_PAGAMENTO.map(m => <button key={m} type="button" className={chip(meioParcelas === m)} onClick={() => escolher(condicao, meio, meioParcelas === m ? "" : m)}>{m}</button>)}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          <textarea className={`${inputClasse} min-h-[64px] py-2`} value={forma} onChange={e => setForma(e.target.value)}
+            placeholder="Ex.: Entrada de 30% no PIX + 3x no boleto" />
+          <p className="text-[11px] text-muted-foreground">As escolhas acima montam o texto; você pode ajustar à mão.</p>
+        </div>
+
+        {/* ---- frete */}
+        <div className="space-y-2.5">
+          <div className="text-sm font-semibold">Frete combinado</div>
+          <div className="flex flex-wrap gap-1.5">
+            {FRETES.map(f => <button key={f} type="button" className={chip(tipoFrete === f)} onClick={() => setTipoFrete(f)}>{f}</button>)}
+          </div>
+          <input className={inputClasse} value={tipoFrete} onChange={e => setTipoFrete(e.target.value)} placeholder="Ou escreva como ficou combinado" />
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Valor do frete (R$)</span>
+            <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={frete} onChange={e => setFrete(e.target.value)} placeholder="0,00" />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Para calcular pela tabela de frete, use os detalhes comerciais do orçamento.{" "}
+            <Link href={`/orcamentos/${o.id}`} className="font-medium text-[#d97021] hover:underline">Abrir</Link>
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+        <span className="text-muted-foreground">Estufa <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
+        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b>{valorFrete && tipoFrete.includes("incluso") ? " (incluso)" : ""}</span>
+        <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
+        {mudou && <span className="ml-auto text-xs font-medium text-[#d97021]">alterações não salvas</span>}
+      </div>
+    </Cartao>
+  )
+}
+
 /** O que muda de uma opção de orçamento para outra (escolhas da estufa e itens) */
 function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: string[]; principalId: string | null }) {
   const [dados, setDados] = useState<ComparacaoOrcamentos | null>(null)

@@ -149,6 +149,7 @@ export interface CrmOrcamentoResumo {
   faltam_para_proposta?: string[]
   frete?: number
   tipo_frete?: string | null
+  forma_pagamento?: string | null
   proposta?: { id: string; status: string; criado_em: string } | null
 }
 

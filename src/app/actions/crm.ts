@@ -346,6 +346,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     proposta: propostasPorOrc[o.id] || null,
     frete: Number(o.frete) || 0,
     tipo_frete: o.tipo_frete ?? null,
+    forma_pagamento: o.forma_pagamento ?? null,
   }))
 
   const { clientes, ...resto } = lead as Record<string, any>
@@ -1159,6 +1160,32 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
       itens: itensDif,
     },
   }
+}
+
+/**
+ * Itens da negociação do orçamento do lead: forma de pagamento e frete combinado.
+ * Grava nos mesmos campos dos detalhes comerciais do orçamento (vão para a proposta).
+ */
+export async function salvarNegociacao(leadId: string, orcamentoId: string, dados: { forma_pagamento: string; tipo_frete: string; frete: number | null }): Promise<Resultado> {
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete").eq("id", orcamentoId).maybeSingle()
+  if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
+  const forma = (dados.forma_pagamento || "").trim().slice(0, 600)
+  const tipo = (dados.tipo_frete || "").trim().slice(0, 600)
+  const frete = dados.frete == null || !Number.isFinite(Number(dados.frete)) ? 0 : Math.max(0, Math.round(Number(dados.frete) * 100) / 100)
+  const { data, error } = await supabase.from("orcamentos").update({ forma_pagamento: forma || null, tipo_frete: tipo || null, frete }).eq("id", orcamentoId).select("id")
+  if (error) return { ok: false, erro: error.message }
+  if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+  const mudou: string[] = []
+  if ((orc.forma_pagamento || "") !== forma) mudou.push(`pagamento: ${forma || "—"}`)
+  if ((orc.tipo_frete || "") !== tipo || (Number(orc.frete) || 0) !== frete) mudou.push(`frete: ${tipo || "—"}${frete ? ` (${brl.format(frete)})` : ""}`)
+  if (mudou.length) await registrar(supabase, leadId, "sistema", `Negociação combinada — ${mudou.join(" · ")}`)
+  revalidar(leadId)
+  return { ok: true }
 }
 
 /** Lead ainda sem orçamento escolhido: este passa a ser o orçamento do lead (antes do SQL v11, não faz nada) */
