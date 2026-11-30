@@ -1178,6 +1178,8 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   endereco_entrega?: string; prazo_texto?: string; prazo_final?: string | null; entrega_prevista?: string | null
   /** dados da proposta (os mesmos dos detalhes comerciais do orçamento) */
   descricao_proposta?: string; numero_pedido?: string; data_validade?: string | null; cultura?: string
+  /** cidade para onde o frete foi calculado na calculadora */
+  frete_destino?: { cidade: string | null; uf: string | null; ibge: number | null } | null
 }): Promise<Resultado> {
   const { supabase, user } = await sessao()
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
@@ -1212,11 +1214,19 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
     camposLead.entrega_prevista = dados.entrega_prevista || null
   }
 
-  const { data, error } = await supabase.from("orcamentos").update({
+  const camposOrc = {
     forma_pagamento: forma || null, tipo_frete: tipo || null, frete,
     endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
     ...proposta,
-  }).eq("id", orcamentoId).select("id")
+  }
+  const destino = dados.frete_destino?.cidade
+    ? { frete_cidade: dados.frete_destino.cidade, frete_uf: dados.frete_destino.uf, frete_cidade_ibge: dados.frete_destino.ibge }
+    : {}
+  let { data, error } = await supabase.from("orcamentos").update({ ...camposOrc, ...destino }).eq("id", orcamentoId).select("id")
+  // antes do SQL v8 as colunas da cidade do frete não existem: salva o resto
+  if (error && /frete_cidade|frete_uf/.test(error.message)) {
+    ;({ data, error } = await supabase.from("orcamentos").update(camposOrc).eq("id", orcamentoId).select("id"))
+  }
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }
   if (Object.keys(camposLead).length) {

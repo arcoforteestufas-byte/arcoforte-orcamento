@@ -20,10 +20,10 @@ import {
 import { TIPOS_ATIVIDADE, hojeISO, type ComparacaoOrcamentos, type CrmFichaLead, type CrmOrcamentoResumo, type CrmQuadro } from "@/lib/crm-types"
 import { LeadCampos, leadParaValores, type LeadFormValores } from "../../lead-campos"
 import { CulturaSelect } from "@/app/(app)/orcamentos/[id]/cultura-select"
+import { CalculadoraFrete, type DestinoFrete } from "@/app/(app)/entregas/calculadora-frete"
 import { CamposQualificacao, ScoreBadge } from "../../crm-score"
 import { EnviarFunilDialog, GanhoDialog, PerdidoDialog, type AlvoEtapa } from "../../crm-dialogs"
 import { ClienteDoLead, type ModoCliente } from "../../cliente-do-lead"
-import { CalculadoraFrete } from "../../../entregas/calculadora-frete"
 import { STATUS_ENTREGA, formatarKm, posicaoRecente, type EntregaDoLead, type PrazoAlteracao } from "@/lib/entregas-types"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
@@ -473,7 +473,9 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
-            enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")} />}
+            enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
+            cidadeLead={lead.cidade} ufLead={lead.uf}
+            viagemDisponivel={fretes.length ? fretes.map(f => `saída ${formatarData(f.saida_prevista)} → ${f.cidades.slice(0, 3).join(", ")}`).join(" · ") : null} />}
           </>)}
           {aba === "orcamentos" && (<>
           <Cartao titulo="Orçamentos: opções para o cliente" icone={<Layers className="h-4 w-4 text-muted-foreground" />}
@@ -595,19 +597,11 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                   {entregas.map(en => <LinhaEntrega key={en.id} en={en} />)}
                 </div>
               )}
-              {(
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Calcular frete</div>
-                  <CalculadoraFrete
-                    uf={lead.uf} cidade={lead.cidade} leadId={lead.id}
-                    orcamentos={!podeEditar ? [] : orcamentos.filter(o => o.status !== "Perdido").map(o => ({
-                      id: o.id, frete: o.frete,
-                      rotulo: `${o.numero_pedido || "#" + o.id.slice(0, 8).toUpperCase()} · ${brlCentavos.format(o.valor_total)}${o.frete ? ` · frete ${brlCentavos.format(o.frete)}` : " · sem frete"}`,
-                    }))}
-                    viagemDisponivel={fretes.length ? fretes.map(f => `saída ${formatarData(f.saida_prevista)} → ${f.cidades.slice(0, 3).join(", ")}`).join(" · ") : null}
-                    onAplicado={atualizar} />
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                <Truck className="h-4 w-4" />
+                <span className="flex-1">O cálculo do frete agora fica em <b className="text-foreground">Negócio → Itens da negociação</b>, junto com o frete combinado.</span>
+                <button className="text-xs font-semibold text-[#d97021] hover:underline" onClick={() => setAba("negocio")}>ir para lá</button>
+              </div>
             </div>
           </Cartao>
           </>)}
@@ -769,11 +763,14 @@ function lerPrazo(t: string | null | undefined) {
 }
 
 /** Itens da negociação: forma de pagamento, frete combinado e entrega (gravam no orçamento do lead e vão para a proposta) */
-function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente }: {
+function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente, cidadeLead, ufLead, viagemDisponivel }: {
   leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void
   lead: { status: string; prazo_entrega: string | null; entrega_prevista: string | null }
   enderecoCliente: string
+  cidadeLead: string | null; ufLead: string | null; viagemDisponivel: string | null
 }) {
+  const [calculadora, setCalculadora] = useState(false)
+  const [destinoFrete, setDestinoFrete] = useState<DestinoFrete | null>(null)
   const inicial = lerPrazo(o.prazo_texto)
   const [endereco, setEndereco] = useState(o.endereco_entrega || "")
   const [dias, setDias] = useState(inicial.dias)
@@ -853,6 +850,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
       endereco_entrega: endereco, prazo_texto: prazoTexto,
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
       descricao_proposta: descricao, numero_pedido: numeroPedido, data_validade: dataValidade || null, cultura,
+      frete_destino: destinoFrete,
     })
     setSalvando(false)
     if (!r.ok) { toast.error(r.erro); return false }
@@ -932,12 +930,30 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             <span className="text-xs text-muted-foreground">Valor do frete (R$)</span>
             <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={frete} onChange={e => setFrete(e.target.value)} placeholder="0,00" />
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            Para calcular pela tabela de frete, use os detalhes comerciais do orçamento.{" "}
-            <Link href={`/orcamentos/${o.id}`} className="font-medium text-[#d97021] hover:underline">Abrir</Link>
-          </p>
+          {podeEditar && (
+            <button type="button" onClick={() => setCalculadora(c => !c)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${calculadora ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "border-[#d97021]/50 text-[#d97021] hover:bg-orange-50"}`}>
+              <Truck className="h-3.5 w-3.5" /> {calculadora ? "Fechar a calculadora" : "Calcular frete pela tabela"}
+            </button>
+          )}
+          {destinoFrete?.cidade && <p className="text-[11px] text-muted-foreground">Calculado para {destinoFrete.cidade}{destinoFrete.uf ? ` - ${destinoFrete.uf}` : ""}.</p>}
         </div>
       </div>
+
+      {/* calculadora de frete: o valor calculado cai no frete combinado (salva com "Salvar negociação") */}
+      {calculadora && (
+        <div className="mt-4 rounded-xl border border-[#d97021]/30 bg-orange-50/30 p-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Calcular frete</div>
+          <CalculadoraFrete uf={ufLead} cidade={cidadeLead} leadId={leadId} orcamentoFixo={o.id} viagemDisponivel={viagemDisponivel}
+            onAplicar={(valor, desc, destino) => {
+              setFrete(valor ? String(valor).replace(".", ",") : "")
+              setTipoFrete(desc || "Entregamos — frete cobrado à parte")
+              setDestinoFrete(destino)
+              setCalculadora(false)
+              toast.success("Frete calculado. Confira e clique em Salvar negociação.")
+            }} />
+        </div>
+      )}
 
       {/* ---- entrega */}
       <div className="mt-5 space-y-3 border-t pt-4">
