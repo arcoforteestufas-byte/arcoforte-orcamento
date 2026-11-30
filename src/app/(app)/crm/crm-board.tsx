@@ -836,13 +836,31 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
           )}
         </div>
 
-        <div className="grid gap-1.5">
-          <Label>Etapa</Label>
-          <select className={inputClasse} value={etapaId} onChange={e => setEtapaId(e.target.value)}>
-            {abertas.map(e => <option key={e.id} value={e.id}>{e.nome}</option>)}
-          </select>
+        <LeadCampos valores={valores} onChange={setValores} origens={quadro.origens} usuarios={quadro.usuarios} podeTrocarVendedor={false} autoFocar criando />
+
+        {/* por último: em que etapa entra e quem é o responsável */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label>Etapa</Label>
+            <select className={inputClasse} value={etapaId} onChange={e => setEtapaId(e.target.value)}>
+              {abertas.map(e => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Vendedor responsável</Label>
+            {quadro.isAdmin ? (
+              // admin cria o lead e já envia para o vendedor (equipe do funil, se tiver; senão todos)
+              <select className={inputClasse} value={valores.vendedor_id} onChange={e => setValores({ ...valores, vendedor_id: e.target.value })}>
+                {(quadro.funilAtual?.usuarios?.length
+                  ? quadro.usuarios.filter(u => quadro.funilAtual!.usuarios!.includes(u.id) || u.id === quadro.userId)
+                  : quadro.usuarios
+                ).map(u => <option key={u.id} value={u.id}>{u.id === quadro.userId ? `${u.nome} (você)` : u.nome}</option>)}
+              </select>
+            ) : (
+              <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">Você</div>
+            )}
+          </div>
         </div>
-        <LeadCampos valores={valores} onChange={setValores} origens={quadro.origens} usuarios={quadro.usuarios} podeTrocarVendedor={quadro.isAdmin} autoFocar criando />
 
         {/* qualificação (score) fica para a ficha do lead */}
 
