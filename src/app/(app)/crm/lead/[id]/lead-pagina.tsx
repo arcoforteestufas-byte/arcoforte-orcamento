@@ -5,10 +5,11 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
-  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardList, FileSignature, FileText,
+  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardList, Eye, FileSignature, FileText,
   Link2, ListTodo, MapPin, MessageCircle, Phone, Plus, Save, Send, Trash2, Truck, Unlink, UserRound, X, XCircle,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -181,8 +182,19 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
     router.replace(`/crm/lead/${lead.id}`, { scroll: false })
   }
 
+  const soOlhar = !!quadro.somenteLeitura
   return (
-    <div className="flex flex-col gap-5 pb-24 md:pb-12">
+    // funil que não é da função da pessoa: tudo desabilitado (só olhar); os links ficam sem clique, menos os marcados data-livre
+    <fieldset disabled={soOlhar}
+      className={cn("m-0 flex min-w-0 flex-col gap-5 border-0 p-0 pb-24 md:pb-12",
+        soOlhar && "[&_a:not([data-livre])]:pointer-events-none [&_a:not([data-livre])]:opacity-60")}>
+      {soOlhar && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 shadow-sm">
+          <Eye className="h-5 w-5 shrink-0 text-slate-500" />
+          <span className="flex-1">Este lead está no funil <b>{funil?.nome || "de outra equipe"}</b>, que não é da sua função. Você pode olhar, mas não editar.</span>
+          <Link data-livre href={`/crm?funil=${lead.funil_id}`} className="text-xs font-semibold text-[#d97021] hover:underline">Voltar ao funil →</Link>
+        </div>
+      )}
       {lead.status === "aberto" && fretes.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 shadow-sm">
           <Truck className="h-5 w-5 shrink-0 text-blue-600" />
@@ -217,7 +229,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
       <div className="rounded-xl border bg-background shadow-sm overflow-hidden">
         <div className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
-            <Link href={quadro.ehLogistica ? "/entregas?aba=vendas" : `/crm?funil=${lead.funil_id}`} className={buttonVariants({ variant: "outline", size: "icon", className: "shrink-0 mt-1" })} title={quadro.ehLogistica ? "Voltar às entregas" : "Voltar ao funil"}>
+            <Link data-livre href={quadro.ehLogistica ? "/entregas?aba=vendas" : `/crm?funil=${lead.funil_id}`} className={buttonVariants({ variant: "outline", size: "icon", className: "shrink-0 mt-1" })} title={quadro.ehLogistica ? "Voltar às entregas" : "Voltar ao funil"}>
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
@@ -554,7 +566,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
         onFechar={() => setEnviar(false)}
         onFeito={(funilId) => { setEnviar(false); router.push(`/crm?funil=${funilId}`) }}
       />
-    </div>
+    </fieldset>
   )
 }
 

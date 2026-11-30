@@ -97,6 +97,59 @@ function limparCampos(campos: CrmCampo[], valores: unknown): Record<string, unkn
   return saida
 }
 
+/**
+ * Funis da função da pessoa: vendedor = funil de vendas (e o Follow-up dele); SDR = funil de SDR
+ * (o que tem "SDR" no nome ou manda os leads para o de vendas). Quem o admin pôs na equipe de um funil
+ * também trabalha nele. Os outros funis a pessoa só olha. null = sem restrição (admin e demais cargos).
+ */
+function funisDaFuncao(todos: CrmFunil[], user: { id: string; user_metadata?: Record<string, unknown> }): Set<string> | null {
+  const cargo = String(user.user_metadata?.cargo || "")
+  if (cargo !== "Vendedor" && cargo !== "SDR") return null
+  const vendas = todos.filter(f => f.permite_ganho && !f.funil_pai_id)
+  if (!vendas.length) return null // nenhum funil marcado como de vendas: não restringe
+  const idsVendas = new Set(vendas.map(f => f.id))
+  const deVendas = (f: CrmFunil) => idsVendas.has(f.id) || (!!f.funil_pai_id && idsVendas.has(f.funil_pai_id))
+  const deSdr = (f: CrmFunil) => !f.permite_ganho && !f.funil_pai_id
+    && (/\bsdr\b/i.test(f.nome) || (!!f.proximo_funil_id && idsVendas.has(f.proximo_funil_id)))
+  const proprios = new Set<string>()
+  for (const f of todos) {
+    const membro = !!f.usuarios?.includes(user.id)
+    if (membro || (cargo === "Vendedor" ? deVendas(f) : deSdr(f))) proprios.add(f.id)
+  }
+  // Follow-up acompanha o funil pai
+  for (const f of todos) if (f.funil_pai_id && proprios.has(f.funil_pai_id)) proprios.add(f.id)
+  return proprios
+}
+
+const MSG_SO_OLHAR = "Este funil não é da sua função: aqui você só pode olhar. Quem trabalha nele é que mexe no lead."
+
+/** Bloqueia alterações de vendedor/SDR em leads de funis que não são da função deles (devolve a mensagem ou null) */
+async function bloqueioFunil(
+  supabase: Supa, user: { id: string; user_metadata?: Record<string, unknown> } | null,
+  ref: { leadId?: string; funilId?: string; tarefaId?: string; atividadeId?: string },
+): Promise<string | null> {
+  const cargo = String(user?.user_metadata?.cargo || "")
+  if (!user || (cargo !== "Vendedor" && cargo !== "SDR")) return null
+  let funilId = ref.funilId
+  if (!funilId) {
+    let leadId = ref.leadId
+    if (!leadId && ref.tarefaId) leadId = (await supabase.from("crm_lead_tarefas").select("lead_id").eq("id", ref.tarefaId).maybeSingle()).data?.lead_id
+    if (!leadId && ref.atividadeId) leadId = (await supabase.from("crm_lead_atividades").select("lead_id").eq("id", ref.atividadeId).maybeSingle()).data?.lead_id
+    if (!leadId) return null
+    funilId = (await supabase.from("crm_leads").select("funil_id").eq("id", leadId).maybeSingle()).data?.funil_id
+  }
+  if (!funilId) return null
+  const [funisR, acessosR] = await Promise.all([
+    supabase.from("crm_funis").select("*"),
+    supabase.from("crm_funil_usuarios").select("funil_id, usuario_id"),
+  ])
+  if (funisR.error || acessosR.error) return null
+  const todos = (funisR.data || []).map(f => normalizarFunil(f, acessosR.data || []))
+  for (const f of todos) if (f.funil_pai_id) f.usuarios = todos.find(p => p.id === f.funil_pai_id)?.usuarios || f.usuarios
+  const proprios = funisDaFuncao(todos, user)
+  return !proprios || proprios.has(funilId) ? null : MSG_SO_OLHAR
+}
+
 function normalizarFunil(f: Record<string, any>, acessos: { funil_id: string; usuario_id: string }[]): CrmFunil {
   return {
     ...f,
@@ -161,29 +214,14 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
   for (const f of todos) {
     if (f.funil_pai_id) f.usuarios = todos.find(p => p.id === f.funil_pai_id)?.usuarios || f.usuarios
   }
-  // Funis de cada tipo: vendas (permite Ganho), os filhos dele (Follow-up) e o de SDR
-  // (o que manda para o de vendas, ou tem "SDR" no nome)
-  const vendas = todos.filter(f => f.permite_ganho && !f.funil_pai_id)
-  const idsVendas = new Set(vendas.map(f => f.id))
-  const ehDeVendas = (f: CrmFunil) => idsVendas.has(f.id) || (!!f.funil_pai_id && idsVendas.has(f.funil_pai_id))
-  const ehDeSdr = (f: CrmFunil) => !f.permite_ganho && !f.funil_pai_id && (/\bsdr\b/i.test(f.nome) || (!!f.proximo_funil_id && idsVendas.has(f.proximo_funil_id)))
-  const cargo = String(user.user_metadata?.cargo || "")
-  const ehVendedor = cargo === "Vendedor"
-  const ehSdr = cargo === "SDR"
-  const membroExplicito = (f: CrmFunil) => !!f.usuarios?.includes(user.id)
-
   const funis = todos
     // logística abre leads ganhos de qualquer funil (só leitura), então enxerga todos os funis
     .filter(f => isAdmin || ehLogistica || !f.usuarios!.length || f.usuarios!.includes(user.id))
-    // vendedor foca no funil de vendas; SDR trabalha no funil de SDR e navega pelo de vendas.
-    // Os outros funis só aparecem se o admin colocar a pessoa na equipe deles.
-    .filter(f => isAdmin || ehLogistica || !vendas.length || membroExplicito(f)
-      || (ehVendedor ? ehDeVendas(f) : ehSdr ? ehDeVendas(f) || ehDeSdr(f) : true))
-  // funil que abre primeiro: o do cargo (ou o que a pessoa escolheu na aba)
-  const inicial = ehVendedor ? funis.find(f => ehDeVendas(f) && !f.funil_pai_id)
-    : ehSdr ? funis.find(ehDeSdr) || funis.find(f => ehDeVendas(f) && !f.funil_pai_id)
-    : undefined
+  // vendedor e SDR focam no funil da função deles; os outros funis eles só olham
+  const proprios = funisDaFuncao(funis, user)
+  const inicial = proprios ? funis.find(f => proprios.has(f.id) && !f.funil_pai_id) : undefined
   const funilAtual = funis.find(f => f.id === funilId) || inicial || funis[0] || null
+  const somenteLeitura = !!proprios && !!funilAtual && !proprios.has(funilAtual.id)
 
   const contagemFunis: Record<string, number> = {}
   for (const l of contagemR.data || []) contagemFunis[l.funil_id] = (contagemFunis[l.funil_id] || 0) + 1
@@ -244,6 +282,8 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
     restrito,
     liberadoVerTodos,
     ehLogistica,
+    funisDaFuncao: proprios ? [...proprios] : null,
+    somenteLeitura,
   }
 }
 
@@ -364,6 +404,8 @@ export async function criarLead(
   dados: Record<string, unknown> & { funil_id: string; etapa_id?: string; campos?: Record<string, unknown> }
 ): Promise<Resultado<{ id: string; lead: CrmLead }>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { funilId: String(dados.funil_id || "") })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const campos = limparLead(dados)
   if (!campos.titulo) return { ok: false, erro: "Informe o nome do lead." }
@@ -420,6 +462,8 @@ export async function criarLead(
 
 export async function atualizarLead(id: string, dados: Record<string, unknown> & { campos?: Record<string, unknown> }): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const campos: Record<string, unknown> = limparLead(dados)
   if ("titulo" in campos && !campos.titulo) return { ok: false, erro: "Informe o nome do lead." }
@@ -490,6 +534,8 @@ export async function excluirLead(id: string): Promise<Resultado> {
 /** Move o cartão para uma etapa ABERTA (ganho/perdido têm funções próprias). */
 export async function moverLead(id: string, etapaId: string, ordem: number): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
 
   const [{ data: lead }, { data: etapa }] = await Promise.all([
@@ -532,6 +578,8 @@ export async function moverLead(id: string, etapaId: string, ordem: number): Pro
 /** Envia o lead para outro funil (ex.: Marketing → SDR → Vendedores). */
 export async function enviarLeadParaFunil(id: string, funilId: string, vendedorId: string | null): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data, error } = await supabase.rpc("crm_enviar_lead", {
     p_lead: id, p_funil: funilId, p_vendedor: vendedorId || null,
@@ -550,6 +598,8 @@ export async function enviarLeadParaFunil(id: string, funilId: string, vendedorI
  */
 export async function alternarFollowup(id: string): Promise<Resultado<{ funilId: string }>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data, error } = await supabase.rpc("crm_alternar_followup", { p_lead: id })
   if (error) {
@@ -569,6 +619,8 @@ export async function alternarFollowup(id: string): Promise<Resultado<{ funilId:
 /** Quem trabalha num funil com fila compartilhada pega o lead para si. */
 export async function assumirLead(id: string): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data, error } = await supabase.rpc("crm_assumir_lead", { p_lead: id })
   if (error) {
@@ -594,6 +646,8 @@ export async function marcarGanho(
   prazoEntrega: string
 ): Promise<Resultado<{ aviso?: string }>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
 
   const { data: etapa } = await supabase.from("crm_etapas").select("nome, tipo, funil_id").eq("id", etapaId).maybeSingle()
@@ -665,6 +719,8 @@ export async function marcarGanho(
  */
 export async function definirOrcamentoFechado(leadId: string, orcamentoId: string, fechado: boolean): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
 
   const { data: lead } = await supabase.from("crm_leads").select("id, status, orcamento_ganho_id").eq("id", leadId).maybeSingle()
@@ -715,6 +771,8 @@ export async function marcarPerdido(
   foraDoPerfil = false
 ): Promise<Resultado<{ nutricao: string | null }>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
 
   const [{ data: etapa }, { data: cfg }] = await Promise.all([
@@ -806,6 +864,8 @@ async function enviarParaNutricao(supabase: Supa, leadId: string): Promise<strin
 
 export async function adicionarAtividade(leadId: string, tipo: string, descricao: string): Promise<Resultado<CrmAtividade>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   if (!descricao.trim()) return { ok: false, erro: "Escreva a anotação." }
   const { data, error } = await supabase
@@ -820,7 +880,9 @@ export async function adicionarAtividade(leadId: string, tipo: string, descricao
 }
 
 export async function excluirAtividade(id: string): Promise<Resultado> {
-  const { supabase } = await sessao()
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { atividadeId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   const { error } = await supabase.from("crm_lead_atividades").delete().eq("id", id)
   if (error) return { ok: false, erro: error.message }
   return { ok: true }
@@ -828,6 +890,8 @@ export async function excluirAtividade(id: string): Promise<Resultado> {
 
 export async function criarTarefa(leadId: string, titulo: string, venceEm: string | null): Promise<Resultado<CrmTarefa>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   if (!titulo.trim()) return { ok: false, erro: "Escreva a tarefa." }
   const erroData = validarDataOpcional(venceEm)
@@ -844,7 +908,9 @@ export async function criarTarefa(leadId: string, titulo: string, venceEm: strin
 }
 
 export async function alternarTarefa(id: string, concluida: boolean): Promise<Resultado> {
-  const { supabase } = await sessao()
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { tarefaId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   const { data, error } = await supabase
     .from("crm_lead_tarefas")
     .update({ concluida, concluida_em: concluida ? new Date().toISOString() : null })
@@ -857,7 +923,9 @@ export async function alternarTarefa(id: string, concluida: boolean): Promise<Re
 }
 
 export async function excluirTarefa(id: string): Promise<Resultado> {
-  const { supabase } = await sessao()
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { tarefaId: id })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   const { error } = await supabase.from("crm_lead_tarefas").delete().eq("id", id)
   if (error) return { ok: false, erro: error.message }
   revalidar()
@@ -866,6 +934,8 @@ export async function excluirTarefa(id: string): Promise<Resultado> {
 
 export async function vincularOrcamento(leadId: string, orcamentoId: string): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data, error } = await supabase.from("orcamentos").update({ lead_id: leadId }).eq("id", orcamentoId).select("valor_total, cliente_id")
   if (error) return { ok: false, erro: error.message }
@@ -882,7 +952,9 @@ export async function vincularOrcamento(leadId: string, orcamentoId: string): Pr
 }
 
 export async function desvincularOrcamento(leadId: string, orcamentoId: string): Promise<Resultado> {
-  const { supabase } = await sessao()
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   const { error } = await supabase.from("orcamentos").update({ lead_id: null }).eq("id", orcamentoId).eq("lead_id", leadId)
   if (error) return { ok: false, erro: error.message }
   await registrar(supabase, leadId, "orcamento", "Orçamento desligado deste lead")
@@ -893,6 +965,8 @@ export async function desvincularOrcamento(leadId: string, orcamentoId: string):
 /** Liga um cliente já cadastrado ao lead */
 export async function ligarClienteAoLead(leadId: string, clienteId: string): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data: cli } = await supabase.from("clientes").select("nome").eq("id", clienteId).maybeSingle()
   if (!cli) return { ok: false, erro: "Cliente não encontrado." }
@@ -905,7 +979,9 @@ export async function ligarClienteAoLead(leadId: string, clienteId: string): Pro
 }
 
 export async function desligarClienteDoLead(leadId: string): Promise<Resultado> {
-  const { supabase } = await sessao()
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   const { data, error } = await supabase.from("crm_leads").update({ cliente_id: null }).eq("id", leadId).select("id")
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para editar este lead." }
@@ -925,6 +1001,8 @@ const CAMPOS_CLIENTE = [
  */
 export async function cadastrarClienteParaLead(leadId: string, dados: Record<string, unknown>): Promise<Resultado<{ clienteId: string }>> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const { data: lead } = await supabase.from("crm_leads").select("id, vendedor_id, cliente_id").eq("id", leadId).maybeSingle()
   if (!lead) return { ok: false, erro: "Lead não encontrado." }
@@ -952,6 +1030,8 @@ export async function cadastrarClienteParaLead(leadId: string, dados: Record<str
 /** Completa / corrige o cadastro do cliente ligado ao lead */
 export async function atualizarClienteDoLead(leadId: string, clienteId: string, dados: Record<string, unknown>): Promise<Resultado> {
   const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   const cli: Record<string, unknown> = {}
   for (const c of CAMPOS_CLIENTE) {

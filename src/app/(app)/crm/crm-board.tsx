@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { toast } from "sonner"
 import {
-  AlertTriangle, CalendarClock, CheckCircle2, Clock, FileText, Flame, ListTodo, MapPin, Plus, Search, Send,
+  AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Clock, Eye, FileText, Flame, ListTodo, MapPin, Plus, Search, Send,
   Settings, SlidersHorizontal, Target, TrendingUp, Trophy, UserRound, Wallet, X, XCircle,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -50,6 +50,8 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
   const [enviar, setEnviar] = useState<CrmLead | null>(null)
   const [maisFiltros, setMaisFiltros] = useState(false)
   const [etapaMobile, setEtapaMobile] = useState("")
+  const [outrosAberto, setOutrosAberto] = useState(false)
+  const soOlhar = !!quadro.somenteLeitura
 
   const funil = quadro.funilAtual
   const proximoFunil = quadro.funis.find(f => f.id === funil?.proximo_funil_id)
@@ -57,7 +59,12 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
   const funilPai = funil?.funil_pai_id ? quadro.funis.find(f => f.id === funil.funil_pai_id) || null : funil
   const funilFollowup = funilPai ? quadro.funis.find(f => f.funil_pai_id === funilPai.id) || null : null
   const noFollowup = !!funil?.funil_pai_id
-  const abasPrincipais = quadro.funis.filter(f => !f.funil_pai_id)
+  // funis da função da pessoa ficam nas abas; os outros (só olhar) ficam dentro do ícone
+  const ehDaFuncao = (id: string) => !quadro.funisDaFuncao || quadro.funisDaFuncao.includes(id)
+  const abasPrincipais = quadro.funis.filter(f => !f.funil_pai_id && ehDaFuncao(f.id))
+  const outrosFunis = quadro.funis.filter(f => !f.funil_pai_id && !ehDaFuncao(f.id))
+  const abertoNosOutros = outrosFunis.find(f => f.id === funil?.id || f.id === funil?.funil_pai_id) || null
+  const funilDaFuncao = abasPrincipais[0] || null
   const contagemComFilhos = (id: string) => quadro.funis
     .filter(f => f.id === id || f.funil_pai_id === id)
     .reduce((s, f) => s + (quadro.contagemFunis[f.id] || 0), 0)
@@ -67,7 +74,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
   const mostraFiltroVendedor = veOutros
   const equipe = useMemo(() => funil?.usuarios || [], [funil])
   // Pode pegar leads da fila: funil compartilhado e a pessoa trabalha nele
-  const podeAssumir = veOutros && (equipe.includes(quadro.userId) || (!equipe.length && !quadro.isAdmin))
+  const podeAssumir = !quadro.somenteLeitura && veOutros && (equipe.includes(quadro.userId) || (!equipe.length && !quadro.isAdmin))
 
   const assumir = async (l: CrmLead) => {
     const r = await assumirLead(l.id)
@@ -261,15 +268,18 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
               <Settings className="h-4 w-4" />
             </Link>
           )}
-          <Button className="gap-1.5 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => setNovoAberto(true)}>
-            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Novo lead</span><span className="sm:hidden">Novo</span>
-          </Button>
+          {!soOlhar && (
+            <Button className="gap-1.5 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => setNovoAberto(true)}>
+              <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Novo lead</span><span className="sm:hidden">Novo</span>
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Funis (abas) + Vendas | Follow-up */}
-      {(abasPrincipais.length > 1 || funilFollowup) && (
+      {(abasPrincipais.length > 1 || funilFollowup || outrosFunis.length > 0) && (
         <div className="flex flex-col gap-2 border-b md:flex-row md:items-end md:justify-between">
+          <div className="flex items-end gap-1">
           <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Funis">
             {abasPrincipais.map(f => {
               const ativo = f.id === funil.id || f.id === funil.funil_pai_id
@@ -285,7 +295,40 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                 </button>
               )
             })}
+            {abertoNosOutros && (
+              <span aria-current="page" className="flex shrink-0 items-center gap-2 border-b-2 border-slate-400 px-3 pb-2 pt-1 text-sm font-medium text-foreground">
+                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: abertoNosOutros.cor }} />
+                {abertoNosOutros.nome}
+                <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold uppercase text-slate-600">só olhar</span>
+              </span>
+            )}
           </nav>
+          {outrosFunis.length > 0 && (
+            <div className="relative mb-1.5 shrink-0">
+              <button type="button" onClick={() => setOutrosAberto(a => !a)} onBlur={() => setTimeout(() => setOutrosAberto(false), 150)}
+                title="Outros funis (só para olhar)" aria-label="Outros funis" aria-expanded={outrosAberto}
+                className={cn("flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                  (outrosAberto || abertoNosOutros) && "bg-muted text-foreground")}>
+                <Eye className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Outros funis</span> <ChevronDown className="h-3 w-3" />
+              </button>
+              {outrosAberto && (
+                <div className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border bg-background p-1 shadow-lg">
+                  <div className="px-2 py-1.5 text-[11px] text-muted-foreground">Para acompanhar. Nesses funis você só olha, sem editar.</div>
+                  {outrosFunis.map(f => (
+                    <button key={f.id} type="button" onMouseDown={e => e.preventDefault()}
+                      onClick={() => { setOutrosAberto(false); router.push(`/crm?funil=${f.id}`) }}
+                      className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted", abertoNosOutros?.id === f.id && "bg-muted font-medium")}>
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />
+                      <span className="flex-1 truncate">{f.nome}</span>
+                      <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{contagemComFilhos(f.id)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          </div>
           {funilPai && funilFollowup && (
             <div className="mb-2 inline-flex w-fit items-center rounded-lg bg-muted p-0.5 text-sm" role="tablist" aria-label="Negociação ou Follow-up">
               {[funilPai, funilFollowup].map(f => {
@@ -301,6 +344,16 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                 )
               })}
             </div>
+          )}
+        </div>
+      )}
+
+      {soOlhar && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+          <span className="flex-1">Você está <b>só olhando</b> o funil {funilPai?.nome || funil.nome}. Aqui não dá para mover nem editar os leads.</span>
+          {funilDaFuncao && (
+            <Link href={`/crm?funil=${funilDaFuncao.id}`} className="text-xs font-semibold text-[#d97021] hover:underline">Voltar para {funilDaFuncao.nome} →</Link>
           )}
         </div>
       )}
@@ -579,8 +632,8 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
 
   return (
     <article
-      draggable
-      onDragStart={e => { onDragStart(); e.dataTransfer.effectAllowed = "move" }}
+      draggable={!quadro.somenteLeitura}
+      onDragStart={e => { if (quadro.somenteLeitura) { e.preventDefault(); return } onDragStart(); e.dataTransfer.effectAllowed = "move" }}
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onClick={onAbrir}

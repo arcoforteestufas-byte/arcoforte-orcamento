@@ -186,6 +186,10 @@ export interface CrmQuadro {
   liberadoVerTodos: boolean
   /** cargo Logística: vê só leads ganhos, sem editar */
   ehLogistica: boolean
+  /** funis da função da pessoa (vendedor: vendas; SDR: SDR). null = todos são dela */
+  funisDaFuncao?: string[] | null
+  /** o funil aberto não é da função da pessoa: só olhar, sem editar */
+  somenteLeitura?: boolean
   erro?: string
 }
 
