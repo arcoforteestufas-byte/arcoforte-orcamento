@@ -144,6 +144,8 @@ export interface CrmOrcamentoResumo {
   largura?: number | null
   comprimento?: number | null
   pe_direito?: number | null
+  /** escolhas da estufa (nome do campo → valor), só quando o lead tem mais de uma opção */
+  escolhas?: Record<string, string>
   faltam_para_proposta?: string[]
   frete?: number
   tipo_frete?: string | null

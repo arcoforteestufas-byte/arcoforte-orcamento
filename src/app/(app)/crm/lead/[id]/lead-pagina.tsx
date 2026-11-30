@@ -147,6 +147,17 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const opcoesOrdenadas = [...orcamentos].sort((a, b) => (a.largura || 0) * (a.comprimento || 0) - (b.largura || 0) * (b.comprimento || 0) || a.valor_total - b.valor_total)
   // diferença de preço: em relação ao orçamento escolhido; sem escolha, à opção mais barata
   const referencia = principal || (orcamentos.length ? orcamentos.reduce((m, o) => o.valor_total < m.valor_total ? o : m) : null)
+  // escolhas da estufa que não são iguais em todas as opções (ex.: fechamento lateral, portas)
+  const escolhasQueMudam = orcamentos.length > 1
+    ? Object.keys(orcamentos[0].escolhas || {}).filter(k => new Set(orcamentos.map(o => o.escolhas?.[k] ?? "—")).size > 1)
+    : []
+  /** "Com fechamento lateral", "Sem porta", "Tipo de arco: Duplo" */
+  const frase = (rotulo: string, valor: string) => {
+    const nome = rotulo.charAt(0).toLowerCase() + rotulo.slice(1)
+    if (valor === "Sim") return { texto: `Com ${nome}`, tem: true }
+    if (valor === "Não" || valor === "—" || valor === "0") return { texto: `Sem ${nome}`, tem: false }
+    return { texto: `${rotulo}: ${valor}`, tem: true }
+  }
   const desligarOrcamento = async (id: string) => {
     if (!confirm("Desligar este orçamento do lead? O orçamento não é apagado.")) return
     const r = await desvincularOrcamento(lead.id, id)
@@ -520,7 +531,20 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                       {orcamentos.length > 1 && referencia?.id === o.id && (
                         <div className="text-xs text-muted-foreground">{principal ? "base da comparação" : "a mais barata"}</div>
                       )}
-                      <div className="text-[11px] text-muted-foreground">
+                      {escolhasQueMudam.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {escolhasQueMudam.map(k => {
+                            const f = frase(k, o.escolhas?.[k] ?? "—")
+                            return (
+                              <span key={k} title={`${k}: ${o.escolhas?.[k] ?? "—"}`}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${f.tem ? "bg-blue-50 text-blue-800 ring-blue-200" : "bg-slate-100 text-slate-600 ring-slate-200 line-through decoration-slate-400"}`}>
+                                {f.texto}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
+                      <div className="mt-1 text-[11px] text-muted-foreground">
                         {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {formatarData(o.criado_em)}
                         {area && o.valor_total ? ` · ${brlCentavos.format(o.valor_total / area)}/m²` : ""}
                         {o.proposta ? " · com proposta" : ""}

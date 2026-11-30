@@ -323,6 +323,16 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     for (const p of props || []) if (p.orcamento_id && !propostasPorOrc[p.orcamento_id]) propostasPorOrc[p.orcamento_id] = p
   }
 
+  // mais de uma opção: carrega o nome das escolhas para mostrar o que muda em cada cartão
+  const defsEscolhas = (orcR.data || []).length > 1 ? await lerDefsParametros().catch(() => [] as DefParametro[]) : []
+  // medidas já aparecem no cartão
+  const MEDIDAS = new Set(["largura_modulo", "n_modulos", "n_vaos", "vao", "pe_direito", "comprimento_estufa", "largura_estufa", "vao_ultimo"])
+  const escolhasDe = (p: Record<string, unknown> | null | undefined) => {
+    if (!defsEscolhas.length) return undefined
+    const out: Record<string, string> = {}
+    for (const d of defsEscolhas) if (!MEDIDAS.has(d.nome_tecnico)) out[d.rotulo || d.nome_tecnico] = textoEscolha(p?.[d.nome_tecnico], d.tipo, d.opcoes)
+    return out
+  }
   const orcamentos: CrmOrcamentoResumo[] = (orcR.data || []).map((o: Record<string, any>) => ({
     id: o.id,
     numero_pedido: o.numero_pedido ?? null,
@@ -331,6 +341,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     criado_em: o.criado_em,
     ...medidas(o.parametros_utilizados),
     pe_direito: num(o.parametros_utilizados?.pe_direito),
+    escolhas: escolhasDe(o.parametros_utilizados),
     faltam_para_proposta: getCamposFaltando(o).map(c => c.label),
     proposta: propostasPorOrc[o.id] || null,
     frete: Number(o.frete) || 0,
@@ -1071,6 +1082,26 @@ export async function registrarOrcamentoNoLead(leadId: string, orcamentoId: stri
   return { ok: true }
 }
 
+/** Valor de uma escolha da estufa em texto (Sim/Não, rótulo da opção, número com vírgula) */
+function textoEscolha(v: unknown, tipo?: string, opcoes?: unknown): string {
+  if (v === null || v === undefined || v === "") return "—"
+  if (tipo === "booleano" || typeof v === "boolean" || v === "true" || v === "false") return v === true || v === "true" || v === "SIM" ? "Sim" : v === false || v === "false" || v === "NAO" ? "Não" : String(v)
+  // seleção com opções {valor, rotulo}: mostra o rótulo
+  if (Array.isArray(opcoes)) {
+    const op = (opcoes as Record<string, unknown>[]).find(o => o && typeof o === "object" && String(o.valor ?? o.value) === String(v))
+    if (op) return String(op.rotulo ?? op.label ?? v)
+  }
+  return typeof v === "number" ? v.toLocaleString("pt-BR") : String(v).replace(/^(\d+)\.(\d+)$/, "$1,$2")
+}
+
+type DefParametro = { nome_tecnico: string; rotulo: string; tipo: string; opcoes: unknown }
+/** Nomes dos campos do formulário do orçamento (só leitura da tabela de parâmetros) */
+async function lerDefsParametros(): Promise<DefParametro[]> {
+  const admin = await createAdminClient()
+  const { data } = await admin.from("parametros_estufa").select("nome_tecnico, rotulo, tipo, opcoes").order("criado_em", { ascending: true })
+  return (data || []) as DefParametro[]
+}
+
 /**
  * Compara as opções de orçamento do lead: escolhas da estufa que mudam (com o nome que aparece no formulário)
  * e itens com quantidade ou valor diferente. `ids` na ordem em que aparecem na tela.
@@ -1085,27 +1116,14 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
   const lista = ids.map(id => (orcs || []).find(o => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o && o.lead_id === leadId)
   if (lista.length < 2) return { ok: false, erro: "Orçamentos não encontrados neste lead." }
 
-  // nomes das escolhas (só leitura da tabela de parâmetros)
-  const admin = await createAdminClient()
-  const [{ data: defs }, { data: itens }] = await Promise.all([
-    admin.from("parametros_estufa").select("nome_tecnico, rotulo, tipo, opcoes").order("criado_em", { ascending: true }),
+  const [defs, { data: itens }] = await Promise.all([
+    lerDefsParametros(),
     supabase.from("orcamento_itens").select("orcamento_id, produto_codigo, descricao_customizada, quantidade, unidade, valor_total, produtos(descricao)").in("orcamento_id", lista.map(o => o.id)),
   ])
 
-  const texto = (v: unknown, tipo?: string, opcoes?: unknown): string => {
-    if (v === null || v === undefined || v === "") return "—"
-    if (tipo === "booleano" || typeof v === "boolean" || v === "true" || v === "false") return v === true || v === "true" || v === "SIM" ? "Sim" : v === false || v === "false" || v === "NAO" ? "Não" : String(v)
-    // seleção com opções {valor, rotulo}: mostra o rótulo
-    if (Array.isArray(opcoes)) {
-      const op = (opcoes as Record<string, unknown>[]).find(o => o && typeof o === "object" && String(o.valor ?? o.value) === String(v))
-      if (op) return String(op.rotulo ?? op.label ?? v)
-    }
-    const n = typeof v === "number" ? v : null
-    return n !== null ? n.toLocaleString("pt-BR") : String(v).replace(/^(\d+)\.(\d+)$/, "$1,$2")
-  }
   const parametros: ComparacaoOrcamentos["parametros"] = []
-  for (const d of (defs || []) as { nome_tecnico: string; rotulo: string; tipo: string; opcoes: unknown }[]) {
-    const valores = lista.map(o => texto((o.parametros_utilizados as Record<string, unknown> | null)?.[d.nome_tecnico], d.tipo, d.opcoes))
+  for (const d of defs) {
+    const valores = lista.map(o => textoEscolha((o.parametros_utilizados as Record<string, unknown> | null)?.[d.nome_tecnico], d.tipo, d.opcoes))
     if (valores.every(v => v === "—")) continue
     parametros.push({ rotulo: d.rotulo || d.nome_tecnico, valores, difere: new Set(valores).size > 1 })
   }
