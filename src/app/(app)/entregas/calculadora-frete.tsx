@@ -107,7 +107,8 @@ export function CalculadoraFrete({
       setCalculando(false)
       if (!r.ok) { setErro(r.erro); setCalc(null); return }
       setCalc(r.dados!)
-      setValorFinal(r.dados!.valor.toFixed(2).replace(".", ","))
+      // frete zero (ex.: entrega na cidade de saída, sem frete mínimo): deixa o campo vazio para o vendedor digitar
+      setValorFinal(r.dados!.valor > 0 ? r.dados!.valor.toFixed(2).replace(".", ",") : "")
       setDescricao(r.dados!.descricao)
     }, 400)
     return () => clearTimeout(t)
@@ -249,9 +250,18 @@ export function CalculadoraFrete({
             ) : (
             <div className="grid gap-1.5 border-t border-white/10 pt-3">
               <label className="text-xs text-white/60">Valor do frete no orçamento (pode ajustar)</label>
+              {calc.valor === 0 && (
+                <p className="rounded-md bg-amber-400/15 px-2 py-1.5 text-[11px] text-amber-200">
+                  A tabela deu R$ 0,00{calc.kmIda < 1 ? " porque a entrega é na cidade de saída (0 km)" : ""}
+                  {calc.tabela.frete_minimo ? "" : " e não há frete mínimo"}. Digite o valor combinado com o cliente.
+                </p>
+              )}
               <div className="flex gap-2">
-                <input className="h-9 w-full rounded-md border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white outline-none focus:border-orange-300"
-                  inputMode="decimal" value={valorFinal} onChange={e => setValorFinal(e.target.value)} />
+                <div className="relative min-w-0 flex-1">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-white/50">R$</span>
+                  <input className="h-9 w-full rounded-md border border-white/20 bg-white/10 pl-9 pr-3 text-sm font-semibold text-white outline-none placeholder:font-normal placeholder:text-white/40 focus:border-orange-300"
+                    inputMode="decimal" value={valorFinal} placeholder="digite o valor" onFocus={e => e.target.select()} onChange={e => setValorFinal(e.target.value)} />
+                </div>
                 <Button onClick={aplicar} disabled={aplicando || (!onAplicar && !orcId)} className="shrink-0 gap-1 bg-orange-500 hover:bg-orange-600">
                   <CheckCircle2 className="h-4 w-4" /> {aplicando ? "Aplicando..." : onAplicar ? "Usar no orçamento" : "Aplicar no orçamento"}
                 </Button>

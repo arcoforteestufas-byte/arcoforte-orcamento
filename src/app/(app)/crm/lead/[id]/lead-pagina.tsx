@@ -949,8 +949,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
               setFrete(valor ? String(valor).replace(".", ",") : "")
               setTipoFrete(desc || "Entregamos — frete cobrado à parte")
               setDestinoFrete(destino)
-              setCalculadora(false)
-              toast.success("Frete calculado. Confira e clique em Salvar negociação.")
+              setCalculadora(false)
             }} />
         </div>
       )}
