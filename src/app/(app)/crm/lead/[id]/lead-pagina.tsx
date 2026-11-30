@@ -24,7 +24,8 @@ import { CalculadoraFrete, type DestinoFrete } from "@/app/(app)/entregas/calcul
 import { CamposQualificacao, ScoreBadge } from "../../crm-score"
 import { EnviarFunilDialog, GanhoDialog, PerdidoDialog, type AlvoEtapa } from "../../crm-dialogs"
 import { ClienteDoLead, type ModoCliente } from "../../cliente-do-lead"
-import { STATUS_ENTREGA, formatarKm, posicaoRecente, type EntregaDoLead, type PrazoAlteracao } from "@/lib/entregas-types"
+import { STATUS_ENTREGA, formatarKm, posicaoRecente, type EntregaDoLead, type EntregaNaRegiao, type PrazoAlteracao } from "@/lib/entregas-types"
+import { entregasNaRegiao } from "@/app/actions/entregas"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
@@ -937,6 +938,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             </button>
           )}
           {destinoFrete?.cidade && <p className="text-[11px] text-muted-foreground">Calculado para {destinoFrete.cidade}{destinoFrete.uf ? ` - ${destinoFrete.uf}` : ""}.</p>}
+          <EntregasProximasFrete leadId={leadId} cidade={destinoFrete?.cidade || cidadeLead} uf={destinoFrete?.uf || ufLead} />
         </div>
       </div>
 
@@ -1073,6 +1075,96 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
         </div>
       )}
     </Cartao>
+  )
+}
+
+const PERIODOS_FRETE = [2, 7, 15, 30]
+
+/**
+ * Entregas e viagens indo para perto do cliente nos próximos dias (2, 7, 15, 30):
+ * ajuda o vendedor a combinar o frete aproveitando uma viagem.
+ */
+function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade: string | null; uf: string | null }) {
+  const [periodo, setPeriodo] = useState(30)
+  const [raio, setRaio] = useState(150)
+  const [itens, setItens] = useState<EntregaNaRegiao[] | null>(null)
+  const [aberto, setAberto] = useState(false)
+  const temLocal = !!cidade && !!uf
+
+  useEffect(() => {
+    if (!temLocal) return
+    let ativo = true
+    entregasNaRegiao(cidade, uf, raio, leadId)
+      .then(r => { if (ativo) setItens(r.itens) })
+      .catch(() => { if (ativo) setItens([]) })
+    return () => { ativo = false }
+  }, [cidade, uf, raio, leadId, temLocal])
+
+  if (!temLocal) return <p className="text-[11px] text-muted-foreground">Informe a cidade do lead para ver entregas indo para a região.</p>
+
+  const hoje = hojeISO()
+  const somar = (n: number) => { const d = new Date(hoje + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+  // data da passagem pela região: saída da viagem; sem viagem, a chegada prevista ou o prazo
+  const dataDe = (e: EntregaNaRegiao) => (e.viagem?.saida_prevista || e.chegada_prevista || e.prazo_entrega || "").slice(0, 10)
+  const noPeriodo = (n: number) => (itens || []).filter(e => { const d = dataDe(e); return !!d && d >= hoje && d <= somar(n) })
+  const lista = noPeriodo(periodo).sort((a, b) => dataDe(a).localeCompare(dataDe(b)) || a.distancia_km - b.distancia_km)
+  const semData = (itens || []).filter(e => !dataDe(e)).length
+
+  return (
+    <div className="space-y-2 rounded-lg border bg-muted/20 p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold"><Truck className="h-3.5 w-3.5 text-blue-600" /> Entregas indo para a região</span>
+        <select value={raio} onChange={e => setRaio(Number(e.target.value))} className="h-6 rounded border bg-background px-1 text-[11px]" title="Distância da cidade do cliente">
+          {[50, 100, 150, 200, 300].map(k => <option key={k} value={k}>até {k} km</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {PERIODOS_FRETE.map(n => {
+          const qtd = itens ? noPeriodo(n).length : null
+          return (
+            <button key={n} type="button" onClick={() => { setPeriodo(n); setAberto(true) }}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${periodo === n ? "border-blue-500 bg-blue-50 text-blue-800" : "bg-background text-muted-foreground hover:text-foreground"}`}>
+              {n} dias
+              <span className={`rounded-full px-1 tabular-nums ${qtd ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground"}`}>{qtd ?? "…"}</span>
+            </button>
+          )
+        })}
+      </div>
+      {itens === null ? (
+        <p className="text-[11px] text-muted-foreground">Procurando entregas…</p>
+      ) : lista.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">
+          Nenhuma entrega a até {raio} km de {cidade} nos próximos {periodo} dias.
+          {semData ? ` ${semData} entrega(s) a programar sem data por perto.` : ""}
+        </p>
+      ) : (
+        <>
+          <button type="button" className="text-[11px] font-medium text-blue-700 hover:underline" onClick={() => setAberto(a => !a)}>
+            {lista.length} entrega(s) nos próximos {periodo} dias · {aberto ? "esconder" : "ver"}
+          </button>
+          {aberto && (
+            <ul className="divide-y rounded-md border bg-background">
+              {lista.slice(0, 8).map(e => {
+                const st = STATUS_ENTREGA[e.status]
+                return (
+                  <li key={e.id} className="flex items-center gap-2 px-2 py-1.5 text-[11px]">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: st?.cor }} title={st?.rotulo} />
+                    <span className="min-w-0 flex-1 truncate">
+                      <b>{[e.cidade, e.uf].filter(Boolean).join(" - ") || e.destinatario}</b>
+                      <span className="text-muted-foreground"> · ~{e.distancia_km} km · {st?.rotulo}{e.veiculo ? ` · ${e.veiculo}` : ""}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatarData(dataDe(e))}</span>
+                    {e.viagem && <Link href={`/entregas/viagem/${e.viagem.id}`} className="shrink-0 text-[#d97021] hover:underline">viagem</Link>}
+                  </li>
+                )
+              })}
+              {lista.length > 8 && <li className="px-2 py-1 text-[11px] text-muted-foreground">+ {lista.length - 8} entrega(s)</li>}
+            </ul>
+          )}
+          <p className="text-[11px] text-muted-foreground">Dá para combinar o frete aproveitando uma dessas viagens (use “aproveitar viagem” na calculadora).</p>
+        </>
+      )}
+    </div>
   )
 }
 
