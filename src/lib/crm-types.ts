@@ -150,6 +150,15 @@ export interface CrmOrcamentoResumo {
   proposta?: { id: string; status: string; criado_em: string } | null
 }
 
+/** Comparação das opções de orçamento de um lead (o que muda de uma para outra) */
+export interface ComparacaoOrcamentos {
+  opcoes: { id: string; nome: string; valor: number; frete: number }[]
+  /** escolhas da estufa (arco, cobertura, portas...): um valor por opção */
+  parametros: { rotulo: string; valores: string[]; difere: boolean }[]
+  /** itens que mudam de quantidade ou valor entre as opções (null = não tem nessa opção) */
+  itens: { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; diferenca: number }[]
+}
+
 export interface CrmAtividade {
   id: string
   lead_id: string

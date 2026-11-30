@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient, obterUsuario } from "@/utils/supabase/server"
+import { createAdminClient, createClient, obterUsuario } from "@/utils/supabase/server"
 import { getCamposFaltando } from "@/utils/proposta-requisitos"
 import {
   CONFIG_PADRAO,
@@ -19,6 +19,7 @@ import {
   type CrmQuadro,
   type CrmOrcamentoResumo,
   type CrmTarefa,
+  type ComparacaoOrcamentos,
 } from "@/lib/crm-types"
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
@@ -1068,6 +1069,78 @@ export async function registrarOrcamentoNoLead(leadId: string, orcamentoId: stri
   await escolherSeNaoTem(supabase, leadId, orcamentoId)
   revalidar(leadId)
   return { ok: true }
+}
+
+/**
+ * Compara as opções de orçamento do lead: escolhas da estufa que mudam (com o nome que aparece no formulário)
+ * e itens com quantidade ou valor diferente. `ids` na ordem em que aparecem na tela.
+ */
+export async function compararOrcamentos(leadId: string, ids: string[]): Promise<Resultado<ComparacaoOrcamentos>> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  if (ids.length < 2) return { ok: false, erro: "Precisa de pelo menos 2 orçamentos para comparar." }
+  const { data: orcs, error } = await supabase.from("orcamentos")
+    .select("id, numero_pedido, valor_total, frete, parametros_utilizados, lead_id").in("id", ids)
+  if (error) return { ok: false, erro: error.message }
+  const lista = ids.map(id => (orcs || []).find(o => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o && o.lead_id === leadId)
+  if (lista.length < 2) return { ok: false, erro: "Orçamentos não encontrados neste lead." }
+
+  // nomes das escolhas (só leitura da tabela de parâmetros)
+  const admin = await createAdminClient()
+  const [{ data: defs }, { data: itens }] = await Promise.all([
+    admin.from("parametros_estufa").select("nome_tecnico, rotulo, tipo, opcoes").order("criado_em", { ascending: true }),
+    supabase.from("orcamento_itens").select("orcamento_id, produto_codigo, descricao_customizada, quantidade, unidade, valor_total, produtos(descricao)").in("orcamento_id", lista.map(o => o.id)),
+  ])
+
+  const texto = (v: unknown, tipo?: string, opcoes?: unknown): string => {
+    if (v === null || v === undefined || v === "") return "—"
+    if (tipo === "booleano" || typeof v === "boolean" || v === "true" || v === "false") return v === true || v === "true" || v === "SIM" ? "Sim" : v === false || v === "false" || v === "NAO" ? "Não" : String(v)
+    // seleção com opções {valor, rotulo}: mostra o rótulo
+    if (Array.isArray(opcoes)) {
+      const op = (opcoes as Record<string, unknown>[]).find(o => o && typeof o === "object" && String(o.valor ?? o.value) === String(v))
+      if (op) return String(op.rotulo ?? op.label ?? v)
+    }
+    const n = typeof v === "number" ? v : null
+    return n !== null ? n.toLocaleString("pt-BR") : String(v).replace(/^(\d+)\.(\d+)$/, "$1,$2")
+  }
+  const parametros: ComparacaoOrcamentos["parametros"] = []
+  for (const d of (defs || []) as { nome_tecnico: string; rotulo: string; tipo: string; opcoes: unknown }[]) {
+    const valores = lista.map(o => texto((o.parametros_utilizados as Record<string, unknown> | null)?.[d.nome_tecnico], d.tipo, d.opcoes))
+    if (valores.every(v => v === "—")) continue
+    parametros.push({ rotulo: d.rotulo || d.nome_tecnico, valores, difere: new Set(valores).size > 1 })
+  }
+
+  // itens: soma por produto em cada opção
+  type It = { orcamento_id: string; produto_codigo: string; descricao_customizada: string | null; quantidade: number; unidade: string; valor_total: number; produtos: { descricao: string } | { descricao: string }[] | null }
+  const porProduto = new Map<string, { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[] }>()
+  for (const it of (itens || []) as unknown as It[]) {
+    const i = lista.findIndex(o => o.id === it.orcamento_id)
+    if (i < 0) continue
+    const prod = Array.isArray(it.produtos) ? it.produtos[0] : it.produtos
+    const chave = `${it.produto_codigo}|${it.unidade}`
+    const linha = porProduto.get(chave) || { descricao: it.descricao_customizada || prod?.descricao || it.produto_codigo, unidade: it.unidade, qtd: lista.map(() => null), valor: lista.map(() => null) }
+    linha.qtd[i] = (linha.qtd[i] || 0) + (Number(it.quantidade) || 0)
+    linha.valor[i] = (linha.valor[i] || 0) + (Number(it.valor_total) || 0)
+    porProduto.set(chave, linha)
+  }
+  const arred = (n: number | null) => n === null ? null : Math.round(n * 100) / 100
+  const itensDif = [...porProduto.values()]
+    .map(l => ({ ...l, qtd: l.qtd.map(arred), valor: l.valor.map(arred) }))
+    .filter(l => new Set(l.qtd.map(String)).size > 1 || new Set(l.valor.map(String)).size > 1)
+    .map(l => {
+      const vs = l.valor.map(v => v || 0)
+      return { ...l, diferenca: Math.round((Math.max(...vs) - Math.min(...vs)) * 100) / 100 }
+    })
+    .sort((a, b) => b.diferenca - a.diferenca)
+
+  return {
+    ok: true,
+    dados: {
+      opcoes: lista.map(o => ({ id: o.id, nome: o.numero_pedido || "#" + String(o.id).slice(0, 8).toUpperCase(), valor: Number(o.valor_total) || 0, frete: Number(o.frete) || 0 })),
+      parametros,
+      itens: itensDif,
+    },
+  }
 }
 
 /** Lead ainda sem orçamento escolhido: este passa a ser o orçamento do lead (antes do SQL v11, não faz nada) */
