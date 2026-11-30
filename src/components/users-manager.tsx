@@ -172,6 +172,7 @@ export function UsersManager() {
                       <Badge variant="outline" className={
                         u.user_metadata?.cargo === 'Administrador' ? 'border-primary text-primary bg-primary/5' : 
                         u.user_metadata?.cargo === 'Vendedor' ? 'border-blue-500 text-blue-600 bg-blue-50' :
+                        u.user_metadata?.cargo === 'SDR' ? 'border-sky-500 text-sky-700 bg-sky-50' :
                         u.user_metadata?.cargo === 'Logística' ? 'border-emerald-500 text-emerald-700 bg-emerald-50' :
                         u.user_metadata?.cargo === 'Expedição' ? 'border-violet-500 text-violet-700 bg-violet-50' : 'bg-slate-50'
                       }>
@@ -244,6 +245,7 @@ export function UsersManager() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Administrador">Administrador (Acesso Total)</SelectItem>
+                  <SelectItem value="SDR">SDR (Qualifica os leads e passa para os vendedores)</SelectItem>
                   <SelectItem value="Vendedor">Vendedor (Pode criar orçamentos)</SelectItem>
                   <SelectItem value="Logística">Logística (Programa entregas e viagens)</SelectItem>
                   <SelectItem value="Expedição">Expedição (Separa e confere a carga no galpão)</SelectItem>

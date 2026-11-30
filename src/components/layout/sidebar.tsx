@@ -35,7 +35,7 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
   const isAdministrador = cargo === 'Administrador'
   const nome = user?.user_metadata?.nome || user?.email?.split('@')[0] || 'Usuário'
 
-  const isVendedor = cargo === 'Vendedor'
+  const isVendedor = cargo === 'Vendedor' || cargo === 'SDR'
   const isLogistica = cargo === 'Logística'
   const isExpedicao = cargo === 'Expedição'
   const filteredNavigation = navigation.filter(item => isExpedicao

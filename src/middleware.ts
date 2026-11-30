@@ -16,7 +16,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const cargoUsuario = user?.user_metadata?.cargo || 'Visualizador'
-  const ehVendedor = cargoUsuario === 'Vendedor'
+  // SDR trabalha como o vendedor: pelo CRM (orçamento e proposta só pelo cartão do lead)
+  const ehVendedor = cargoUsuario === 'Vendedor' || cargoUsuario === 'SDR'
   const ehLogistica = cargoUsuario === 'Logística'
   const ehExpedicao = cargoUsuario === 'Expedição'
   // vendedor trabalha pelo CRM, logística pelas Entregas, expedição na separação; os demais começam em orçamentos

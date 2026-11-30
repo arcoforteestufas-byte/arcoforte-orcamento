@@ -161,10 +161,29 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
   for (const f of todos) {
     if (f.funil_pai_id) f.usuarios = todos.find(p => p.id === f.funil_pai_id)?.usuarios || f.usuarios
   }
+  // Funis de cada tipo: vendas (permite Ganho), os filhos dele (Follow-up) e o de SDR
+  // (o que manda para o de vendas, ou tem "SDR" no nome)
+  const vendas = todos.filter(f => f.permite_ganho && !f.funil_pai_id)
+  const idsVendas = new Set(vendas.map(f => f.id))
+  const ehDeVendas = (f: CrmFunil) => idsVendas.has(f.id) || (!!f.funil_pai_id && idsVendas.has(f.funil_pai_id))
+  const ehDeSdr = (f: CrmFunil) => !f.permite_ganho && !f.funil_pai_id && (/\bsdr\b/i.test(f.nome) || (!!f.proximo_funil_id && idsVendas.has(f.proximo_funil_id)))
+  const cargo = String(user.user_metadata?.cargo || "")
+  const ehVendedor = cargo === "Vendedor"
+  const ehSdr = cargo === "SDR"
+  const membroExplicito = (f: CrmFunil) => !!f.usuarios?.includes(user.id)
+
   const funis = todos
     // logística abre leads ganhos de qualquer funil (só leitura), então enxerga todos os funis
     .filter(f => isAdmin || ehLogistica || !f.usuarios!.length || f.usuarios!.includes(user.id))
-  const funilAtual = funis.find(f => f.id === funilId) || funis[0] || null
+    // vendedor foca no funil de vendas; SDR trabalha no funil de SDR e navega pelo de vendas.
+    // Os outros funis só aparecem se o admin colocar a pessoa na equipe deles.
+    .filter(f => isAdmin || ehLogistica || !vendas.length || membroExplicito(f)
+      || (ehVendedor ? ehDeVendas(f) : ehSdr ? ehDeVendas(f) || ehDeSdr(f) : true))
+  // funil que abre primeiro: o do cargo (ou o que a pessoa escolheu na aba)
+  const inicial = ehVendedor ? funis.find(f => ehDeVendas(f) && !f.funil_pai_id)
+    : ehSdr ? funis.find(ehDeSdr) || funis.find(f => ehDeVendas(f) && !f.funil_pai_id)
+    : undefined
+  const funilAtual = funis.find(f => f.id === funilId) || inicial || funis[0] || null
 
   const contagemFunis: Record<string, number> = {}
   for (const l of contagemR.data || []) contagemFunis[l.funil_id] = (contagemFunis[l.funil_id] || 0) + 1
