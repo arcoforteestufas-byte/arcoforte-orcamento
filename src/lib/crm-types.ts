@@ -99,6 +99,8 @@ export interface CrmLead {
   motivo_perda_id: string | null
   motivo_perda_obs: string | null
   orcamento_ganho_id: string | null
+  /** orçamento escolhido entre as opções do lead (segue para proposta/contrato) — SQL v11 */
+  orcamento_principal_id?: string | null
   valor_fechado: number | null
   ganho_em: string | null
   perdido_em: string | null
@@ -141,6 +143,7 @@ export interface CrmOrcamentoResumo {
   criado_em: string
   largura?: number | null
   comprimento?: number | null
+  pe_direito?: number | null
   faltam_para_proposta?: string[]
   frete?: number
   tipo_frete?: string | null

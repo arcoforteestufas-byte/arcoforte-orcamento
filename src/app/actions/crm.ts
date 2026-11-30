@@ -329,6 +329,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     valor_total: Number(o.valor_total) || 0,
     criado_em: o.criado_em,
     ...medidas(o.parametros_utilizados),
+    pe_direito: num(o.parametros_utilizados?.pe_direito),
     faltam_para_proposta: getCamposFaltando(o).map(c => c.label),
     proposta: propostasPorOrc[o.id] || null,
     frete: Number(o.frete) || 0,
@@ -947,6 +948,7 @@ export async function vincularOrcamento(leadId: string, orcamentoId: string): Pr
     await supabase.from("crm_leads").update({ cliente_id: data[0].cliente_id }).eq("id", leadId)
   }
   await registrar(supabase, leadId, "orcamento", "Orçamento existente ligado a este lead")
+  await escolherSeNaoTem(supabase, leadId, orcamentoId)
   revalidar(leadId)
   return { ok: true }
 }
@@ -957,6 +959,8 @@ export async function desvincularOrcamento(leadId: string, orcamentoId: string):
   if (soOlhar) return { ok: false, erro: soOlhar }
   const { error } = await supabase.from("orcamentos").update({ lead_id: null }).eq("id", orcamentoId).eq("lead_id", leadId)
   if (error) return { ok: false, erro: error.message }
+  // era o orçamento do lead: fica sem escolha (antes do SQL v11 a coluna não existe e nada acontece)
+  await supabase.from("crm_leads").update({ orcamento_principal_id: null }).eq("id", leadId).eq("orcamento_principal_id", orcamentoId)
   await registrar(supabase, leadId, "orcamento", "Orçamento desligado deste lead")
   revalidar(leadId)
   return { ok: true }
@@ -1061,6 +1065,42 @@ export async function registrarOrcamentoNoLead(leadId: string, orcamentoId: stri
   if (lead && lead.status === "aberto" && !Number(lead.valor_estimado) && valor > 0) {
     await supabase.from("crm_leads").update({ valor_estimado: Math.round(valor * 100) / 100 }).eq("id", leadId)
   }
+  await escolherSeNaoTem(supabase, leadId, orcamentoId)
+  revalidar(leadId)
+  return { ok: true }
+}
+
+/** Lead ainda sem orçamento escolhido: este passa a ser o orçamento do lead (antes do SQL v11, não faz nada) */
+async function escolherSeNaoTem(supabase: Supa, leadId: string, orcamentoId: string) {
+  const { data, error } = await supabase.from("crm_leads").select("orcamento_principal_id").eq("id", leadId).maybeSingle()
+  if (error || !data || data.orcamento_principal_id) return
+  await supabase.from("crm_leads").update({ orcamento_principal_id: orcamentoId }).eq("id", leadId)
+}
+
+/**
+ * Escolhe qual das opções de orçamento é "o orçamento do lead": é o que segue para proposta
+ * e contrato, e o valor dele vira o valor do negócio (lead em aberto).
+ */
+export async function definirOrcamentoPrincipal(leadId: string, orcamentoId: string): Promise<Resultado> {
+  const { supabase, user } = await sessao()
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  const { data: orc } = await supabase.from("orcamentos").select("id, numero_pedido, valor_total, lead_id").eq("id", orcamentoId).maybeSingle()
+  if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
+  const { data: lead } = await supabase.from("crm_leads").select("status").eq("id", leadId).maybeSingle()
+  const campos: Record<string, unknown> = { orcamento_principal_id: orcamentoId, atualizado_em: new Date().toISOString() }
+  if (lead?.status === "aberto" && Number(orc.valor_total) > 0) campos.valor_estimado = Math.round(Number(orc.valor_total) * 100) / 100
+  const { data, error } = await supabase.from("crm_leads").update(campos).eq("id", leadId).select("id")
+  if (error) {
+    return { ok: false, erro: /orcamento_principal_id/.test(error.message)
+      ? "Para escolher o orçamento do lead, rode a migração 20261203000000_crm_v11_orcamento_do_lead.sql no Supabase."
+      : error.message }
+  }
+  if (!data?.length) return { ok: false, erro: "Sem permissão para editar este lead." }
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+  await registrar(supabase, leadId, "orcamento",
+    `Orçamento ${orc.numero_pedido || "#" + String(orc.id).slice(0, 8).toUpperCase()} escolhido como orçamento do lead — ${brl.format(Number(orc.valor_total) || 0)}`)
   revalidar(leadId)
   return { ok: true }
 }

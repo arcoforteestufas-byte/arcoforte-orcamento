@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
-  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardList, Eye, FileSignature, FileText,
+  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardList, Eye, FileSignature, FileText, Layers, Star,
   Link2, ListTodo, MapPin, MessageCircle, Phone, Plus, Save, Send, Trash2, Truck, Unlink, UserRound, X, XCircle,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Textarea } from "@/components/ui/textarea"
 import {
   alternarFollowup,
-  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, criarTarefa, definirOrcamentoFechado, desvincularOrcamento, excluirAtividade,
+  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, criarTarefa, definirOrcamentoFechado, definirOrcamentoPrincipal, desvincularOrcamento, excluirAtividade,
   excluirLead, excluirTarefa, listarOrcamentosSemLead, moverLead, vincularOrcamento,
 } from "@/app/actions/crm"
 import { TIPOS_ATIVIDADE, hojeISO, type CrmFichaLead, type CrmOrcamentoResumo, type CrmQuadro } from "@/lib/crm-types"
@@ -78,7 +78,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const funilFollowup = funilPai ? quadro.funis.find(f => f.funil_pai_id === funilPai.id) : undefined
   const noFollowup = !!funil?.funil_pai_id
   const [movendoFollowup, setMovendoFollowup] = useState(false)
-  const [aba, setAba] = useState<"negocio" | "entrega" | "qualificacao" | "dados">("negocio")
+  const [aba, setAba] = useState<"qualificacao" | "orcamentos" | "negocio" | "entrega" | "dados">("negocio")
+  const [escolhendo, setEscolhendo] = useState<string | null>(null)
   const nomeUsuario = (id: string | null) => quadro.usuarios.find(u => u.id === id)?.nome || "—"
   const whats = linkWhatsApp(lead.telefone)
   const equipe = funil?.usuarios || []
@@ -131,6 +132,23 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
     if (cliente) return abrirOrcamentoNovo(cliente.id)
     setIrParaOrcamento(true)
     setPrecisaCliente(true)
+  }
+
+  // orçamento do lead: o escolhido entre as opções; se só tem um, é ele
+  const principal = orcamentos.find(o => o.id === lead.orcamento_principal_id) || (orcamentos.length === 1 ? orcamentos[0] : null)
+  const escolherPrincipal = async (id: string) => {
+    setEscolhendo(id)
+    const r = await definirOrcamentoPrincipal(lead.id, id)
+    setEscolhendo(null)
+    if (!r.ok) return toast.error(r.erro)
+    toast.success("Este é agora o orçamento do lead")
+    atualizar()
+  }
+  const desligarOrcamento = async (id: string) => {
+    if (!confirm("Desligar este orçamento do lead? O orçamento não é apagado.")) return
+    const r = await desvincularOrcamento(lead.id, id)
+    if (!r.ok) return toast.error(r.erro)
+    atualizar()
   }
 
   // venda fechada: o valor é sempre a soma dos orçamentos aprovados
@@ -369,15 +387,16 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
         <div className="lg:col-span-2 space-y-5">
           <div className="-mb-1 flex gap-1 overflow-x-auto border-b" role="tablist" aria-label="Seções do lead">
             {([
+              ["qualificacao", "Qualificação", camposMudaram],
+              ["orcamentos", "Orçamentos", false],
               ["negocio", "Negócio", false],
               ["entrega", "Entrega e frete", false],
-              ["qualificacao", "Qualificação", camposMudaram],
               ["dados", "Dados do lead", dadosMudaram],
             ] as const).map(([k, rotulo, sujo]) => (
               <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
                 className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2 pt-1 text-sm font-medium transition-colors ${aba === k ? "border-[#d97021] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
                 {rotulo}
-                {k === "negocio" && orcamentos.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{orcamentos.length}</span>}
+                {k === "orcamentos" && orcamentos.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{orcamentos.length}</span>}
                 {k === "entrega" && entregas.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{entregas.length}</span>}
                 {sujo && <span className="h-1.5 w-1.5 rounded-full bg-[#d97021]" title="Alterações não salvas" />}
               </button>
@@ -393,7 +412,16 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                 </Button>
               </div>
             )}>
-            {orcamentos.length === 0 ? (
+            {orcamentos.length > 0 && !principal && lead.status !== "ganho" ? (
+              <div className="rounded-lg border-2 border-dashed p-8 text-center">
+                <Layers className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                <p className="mt-2 text-sm font-medium">Este lead tem {orcamentos.length} opções de orçamento</p>
+                <p className="text-xs text-muted-foreground">Escolha qual delas é o orçamento do lead. É ela que segue para proposta e contrato.</p>
+                <Button className="mt-3 gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => setAba("orcamentos")}>
+                  <Star className="h-4 w-4" /> Escolher o orçamento
+                </Button>
+              </div>
+            ) : orcamentos.length === 0 ? (
               <div className="rounded-lg border-2 border-dashed p-8 text-center">
                 <FileText className="mx-auto h-8 w-8 text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-medium">Nenhum orçamento ainda</p>
@@ -406,7 +434,14 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             ) : (
               <div className="space-y-3">
-                {orcamentos.map(o => (
+                {orcamentos.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                    <Layers className="h-3.5 w-3.5" />
+                    <span className="flex-1">Mostrando o orçamento do lead{lead.status === "ganho" ? " e os que o cliente fechou" : ""}. Há {orcamentos.length} opções no total.</span>
+                    <button className="font-semibold text-[#d97021] hover:underline" onClick={() => setAba("orcamentos")}>ver as opções</button>
+                  </div>
+                )}
+                {orcamentos.filter(o => o.id === principal?.id || (lead.status === "ganho" && o.status === "Aprovado")).map(o => (
                   <OrcamentoFluxo key={o.id} o={o} podeEditar={podeEditar}
                     fechado={lead.status === "ganho" && o.status === "Aprovado"}
                     onFechado={lead.status === "ganho" && podeEditar ? async (sim) => {
@@ -415,13 +450,83 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                       toast.success(sim ? "Orçamento marcado como fechado" : "Orçamento desmarcado")
                       atualizar()
                     } : undefined}
-                    onDesligar={async () => {
-                      if (!confirm("Desligar este orçamento do lead? O orçamento não é apagado.")) return
-                      const r = await desvincularOrcamento(lead.id, o.id)
-                      if (!r.ok) return toast.error(r.erro)
-                      atualizar()
-                    }} />
+                    onDesligar={() => desligarOrcamento(o.id)} />
                 ))}
+              </div>
+            )}
+          </Cartao>
+          </>)}
+          {aba === "orcamentos" && (<>
+          <Cartao titulo="Orçamentos: opções para o cliente" icone={<Layers className="h-4 w-4 text-muted-foreground" />}
+            acoes={podeEditar && (
+              <div className="flex gap-1.5">
+                <LigarOrcamento leadId={lead.id} clienteId={lead.cliente_id} onLigado={atualizar} />
+                <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={novoOrcamento}>
+                  <Plus className="h-4 w-4" /> Nova opção
+                </Button>
+              </div>
+            )}>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Faça quantas opções quiser (tamanhos diferentes) e escolha <b>uma</b> como o orçamento do lead:
+              ela dá o valor do negócio e segue para proposta e contrato na aba Negócio.
+            </p>
+            {orcamentos.length === 0 ? (
+              <div className="rounded-lg border-2 border-dashed p-8 text-center">
+                <Layers className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                <p className="mt-2 text-sm font-medium">Nenhum orçamento ainda</p>
+                {podeEditar && (
+                  <Button className="mt-3 gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={novoOrcamento}>
+                    <Plus className="h-4 w-4" /> Fazer o primeiro orçamento
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[...orcamentos].sort((a, b) => (a.largura || 0) * (a.comprimento || 0) - (b.largura || 0) * (b.comprimento || 0)).map(o => {
+                  const ehPrincipal = principal?.id === o.id
+                  const area = o.largura && o.comprimento ? Math.round(o.largura * o.comprimento) : null
+                  return (
+                    <div key={o.id} className={`relative flex flex-col rounded-xl border p-3 transition-colors ${ehPrincipal ? "border-[#d97021] bg-orange-50/50 ring-1 ring-[#d97021]" : "hover:border-slate-300"}`}>
+                      {ehPrincipal && (
+                        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-[#d97021] px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+                          <Star className="h-3 w-3 fill-white" /> Orçamento do lead
+                        </span>
+                      )}
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-lg font-bold leading-tight">
+                            {o.largura && o.comprimento ? `${String(o.largura).replace(".", ",")} × ${String(o.comprimento).replace(".", ",")} m` : "Sem medidas"}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {area ? `${area.toLocaleString("pt-BR")} m²` : ""}{o.pe_direito ? ` · pé-direito ${String(o.pe_direito).replace(".", ",")} m` : ""}
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
+                      </div>
+                      <div className="mt-2 text-xl font-semibold tabular-nums text-[#d97021]">{brlCentavos.format(o.valor_total)}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {formatarData(o.criado_em)}
+                        {area && o.valor_total ? ` · ${brlCentavos.format(o.valor_total / area)}/m²` : ""}
+                        {o.proposta ? " · com proposta" : ""}
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
+                        {ehPrincipal ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97021]"><Check className="h-3.5 w-3.5" /> Escolhido</span>
+                        ) : podeEditar && (
+                          <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={escolhendo === o.id} onClick={() => escolherPrincipal(o.id)}>
+                            <Star className="h-3.5 w-3.5" /> {escolhendo === o.id ? "Escolhendo..." : "Escolher como orçamento do lead"}
+                          </Button>
+                        )}
+                        <Link href={`/orcamentos/${o.id}`} className="ml-auto text-xs font-medium text-[#d97021] hover:underline">Abrir</Link>
+                        {podeEditar && (
+                          <button title="Desligar do lead" className="text-muted-foreground hover:text-red-600" onClick={() => desligarOrcamento(o.id)}>
+                            <Unlink className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </Cartao>
