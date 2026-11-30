@@ -14,11 +14,10 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { alternarFollowup, assumirLead, criarLead, listarClientesParaLead, moverLead } from "@/app/actions/crm"
 import {
-  TEMPERATURA_INFO, campoNoFunil, hojeISO, temperatura,
+  TEMPERATURA_INFO, hojeISO, temperatura,
   type CrmEtapa, type CrmLead, type CrmQuadro, type Temperatura,
 } from "@/lib/crm-types"
 import { LeadCampos, LEAD_VAZIO, type LeadFormValores } from "./lead-campos"
-import { CamposQualificacao, ScoreBadge } from "./crm-score"
 import { EnviarFunilDialog, GanhoDialog, PerdidoDialog, type AlvoEtapa } from "./crm-dialogs"
 import { brl, diasDesde, formatarData, iniciais, inputClasse } from "./crm-utils"
 
@@ -736,11 +735,8 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
   const [buscandoCliente, setBuscandoCliente] = useState(false)
   const [clientes, setClientes] = useState<ClienteBusca[] | null>(null)
   const [buscaCliente, setBuscaCliente] = useState("")
-  const [mostrarQualificacao, setMostrarQualificacao] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const abertas = quadro.etapas.filter(e => e.tipo === "aberta")
-  const funilId = quadro.funilAtual?.id || ""
-  const temCampos = quadro.campos.some(c => c.ativo && campoNoFunil(c, funilId))
 
   useEffect(() => {
     if (aberto) {
@@ -749,7 +745,6 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
       setCliente(null)
       setBuscandoCliente(false)
       setBuscaCliente("")
-      setMostrarQualificacao(false)
       setEtapaId(abertas[0]?.id || "")
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -849,20 +844,7 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
         </div>
         <LeadCampos valores={valores} onChange={setValores} origens={quadro.origens} usuarios={quadro.usuarios} podeTrocarVendedor={quadro.isAdmin} autoFocar criando />
 
-        {temCampos && (
-          <div className="rounded-lg border">
-            <button type="button" className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium" onClick={() => setMostrarQualificacao(m => !m)}>
-              <span>Qualificação (score) — opcional</span>
-              <span className="text-xs text-[#d97021]">{mostrarQualificacao ? "esconder" : "preencher agora"}</span>
-            </button>
-            {mostrarQualificacao && (
-              <div className="border-t p-3">
-                <CamposQualificacao campos={quadro.campos.filter(c => campoNoFunil(c, funilId))} funilId={funilId}
-                  valores={campos} onChange={setCampos} config={quadro.config} />
-              </div>
-            )}
-          </div>
-        )}
+        {/* qualificação (score) fica para a ficha do lead */}
 
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>Cancelar</Button>

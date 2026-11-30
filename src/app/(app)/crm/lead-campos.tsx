@@ -46,7 +46,7 @@ export function LeadCampos({
   autoFocar?: boolean
   /** venda fechada: prazo contratual, só o admin altera */
   prazoTravado?: boolean
-  /** criando o cartão: só o básico (e-mail, valor, próximo contato e prazo ficam para a ficha do lead) */
+  /** criando o cartão: só o básico (e-mail, cultura, área, valor, próximo contato e prazo ficam para a ficha do lead) */
   criando?: boolean
 }) {
   const set = (campo: keyof LeadFormValores) =>
@@ -84,13 +84,14 @@ export function LeadCampos({
           {UFS.map(u => <option key={u} value={u}>{u}</option>)}
         </select>
       </div>
-      <div className="sm:col-span-2 grid gap-1.5">
+      <div className={`${criando ? "sm:col-span-6" : "sm:col-span-2"} grid gap-1.5`}>
         <Label>Origem</Label>
         <select className={inputClasse} value={valores.origem_id} onChange={set("origem_id")}>
           <option value="">—</option>
           {origens.filter(o => o.ativo || o.id === valores.origem_id).map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
       </div>
+      {!criando && <>
       <div className="sm:col-span-2 grid gap-1.5">
         <Label>Cultura</Label>
         <input className={inputClasse} value={valores.cultura} onChange={set("cultura")} placeholder="Ex.: tomate, morango" />
@@ -99,6 +100,7 @@ export function LeadCampos({
         <Label>Área desejada (m²)</Label>
         <input className={inputClasse} inputMode="decimal" value={valores.area_m2} onChange={set("area_m2")} />
       </div>
+      </>}
       {!criando && <>
       <div className="sm:col-span-3 grid gap-1.5">
         <Label>Valor estimado (R$)</Label>
