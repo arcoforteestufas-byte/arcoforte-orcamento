@@ -349,6 +349,10 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     forma_pagamento: o.forma_pagamento ?? null,
     endereco_entrega: o.endereco_entrega ?? null,
     prazo_texto: o.prazo_entrega ?? null,
+    descricao_proposta: o.descricao_proposta ?? null,
+    data_validade: o.data_validade ?? null,
+    cultura: o.cultura ?? null,
+    croqui_url: o.parametros_utilizados?.croqui_url || null,
   }))
 
   const { clientes, ...resto } = lead as Record<string, any>
@@ -1172,12 +1176,14 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   forma_pagamento: string; tipo_frete: string; frete: number | null
   /** entrega: endereço, prazo do contrato em texto (vai para a proposta), data final (contrato) e data prevista */
   endereco_entrega?: string; prazo_texto?: string; prazo_final?: string | null; entrega_prevista?: string | null
+  /** dados da proposta (os mesmos dos detalhes comerciais do orçamento) */
+  descricao_proposta?: string; numero_pedido?: string; data_validade?: string | null; cultura?: string
 }): Promise<Resultado> {
   const { supabase, user } = await sessao()
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
   if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
-  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete, endereco_entrega, prazo_entrega").eq("id", orcamentoId).maybeSingle()
+  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete, endereco_entrega, prazo_entrega, descricao_proposta, numero_pedido, data_validade, cultura").eq("id", orcamentoId).maybeSingle()
   if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
   const forma = (dados.forma_pagamento || "").trim().slice(0, 600)
   const tipo = (dados.tipo_frete || "").trim().slice(0, 600)
@@ -1185,7 +1191,13 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   const endereco = (dados.endereco_entrega ?? orc.endereco_entrega ?? "").trim().slice(0, 600)
   const prazoTexto = (dados.prazo_texto ?? orc.prazo_entrega ?? "").trim().slice(0, 200)
   const dataOk = (d: string | null | undefined) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d)
-  if (!dataOk(dados.prazo_final) || !dataOk(dados.entrega_prevista)) return { ok: false, erro: "Data inválida." }
+  if (!dataOk(dados.prazo_final) || !dataOk(dados.entrega_prevista) || !dataOk(dados.data_validade)) return { ok: false, erro: "Data inválida." }
+  // dados da proposta: só mexe no que veio
+  const proposta: Record<string, unknown> = {}
+  if (dados.descricao_proposta !== undefined) proposta.descricao_proposta = dados.descricao_proposta.trim().slice(0, 2000) || null
+  if (dados.numero_pedido !== undefined) proposta.numero_pedido = dados.numero_pedido.trim().slice(0, 60) || null
+  if (dados.data_validade !== undefined) proposta.data_validade = dados.data_validade || null
+  if (dados.cultura !== undefined) proposta.cultura = dados.cultura.trim().slice(0, 200) || null
 
   // datas do lead: prazo final (contrato) e data prevista
   const { data: lead } = await supabase.from("crm_leads").select("*").eq("id", leadId).maybeSingle()
@@ -1203,6 +1215,7 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   const { data, error } = await supabase.from("orcamentos").update({
     forma_pagamento: forma || null, tipo_frete: tipo || null, frete,
     endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
+    ...proposta,
   }).eq("id", orcamentoId).select("id")
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }
@@ -1219,6 +1232,10 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   if ((orc.prazo_entrega || "") !== prazoTexto) mudou.push(`prazo: ${prazoTexto || "—"}`)
   if ("prazo_entrega" in camposLead) mudou.push(`data final da entrega: ${br(camposLead.prazo_entrega)}`)
   if ("entrega_prevista" in camposLead) mudou.push(`entrega prevista: ${br(camposLead.entrega_prevista)}`)
+  if ("cultura" in proposta && (orc.cultura || null) !== proposta.cultura) mudou.push(`cultura: ${proposta.cultura || "—"}`)
+  if ("numero_pedido" in proposta && (orc.numero_pedido || null) !== proposta.numero_pedido) mudou.push(`nº do pedido: ${proposta.numero_pedido || "—"}`)
+  if ("data_validade" in proposta && (orc.data_validade || null) !== proposta.data_validade) mudou.push(`validade da proposta: ${br(proposta.data_validade)}`)
+  if ("descricao_proposta" in proposta && (orc.descricao_proposta || null) !== proposta.descricao_proposta) mudou.push("descrição da proposta")
   if (mudou.length) await registrar(supabase, leadId, "sistema", `Negociação combinada — ${mudou.join(" · ")}`)
   revalidar(leadId)
   return { ok: true }

@@ -155,6 +155,10 @@ export interface CrmOrcamentoResumo {
   endereco_entrega?: string | null
   /** prazo de entrega escrito no orçamento (vai para a cláusula da proposta), ex.: "30 dias úteis a contar da assinatura do contrato" */
   prazo_texto?: string | null
+  descricao_proposta?: string | null
+  data_validade?: string | null
+  cultura?: string | null
+  croqui_url?: string | null
   proposta?: { id: string; status: string; criado_em: string } | null
 }
 

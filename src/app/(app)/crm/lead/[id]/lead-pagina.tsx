@@ -19,6 +19,7 @@ import {
 } from "@/app/actions/crm"
 import { TIPOS_ATIVIDADE, hojeISO, type ComparacaoOrcamentos, type CrmFichaLead, type CrmOrcamentoResumo, type CrmQuadro } from "@/lib/crm-types"
 import { LeadCampos, leadParaValores, type LeadFormValores } from "../../lead-campos"
+import { CulturaSelect } from "@/app/(app)/orcamentos/[id]/cultura-select"
 import { CamposQualificacao, ScoreBadge } from "../../crm-score"
 import { EnviarFunilDialog, GanhoDialog, PerdidoDialog, type AlvoEtapa } from "../../crm-dialogs"
 import { ClienteDoLead, type ModoCliente } from "../../cliente-do-lead"
@@ -469,7 +470,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista].join("|")}
+          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")} />}
@@ -786,6 +787,17 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const prazoTexto = `${nDias} dias ${uteis ? "úteis" : "corridos"} ${BASES_PRAZO.find(b => b.v === basePrazo)!.texto}`
   const calcularFinal = (n = nDias, u = uteis, ini = inicioPrazo) => { if (!fechado) setPrazoFinal(somarPrazo(ini, n, u)) }
   const previstaDepois = !!prevista && !!prazoFinal && prevista > prazoFinal
+
+  // dados da proposta (os mesmos dos detalhes comerciais do orçamento)
+  const router = useRouter()
+  const diasAte = (iso: string | null | undefined) => iso ? String(Math.max(0, Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hojeISO() + "T12:00:00").getTime()) / 86400000))) : ""
+  const [descricao, setDescricao] = useState(o.descricao_proposta || "")
+  const [numeroPedido, setNumeroPedido] = useState(o.numero_pedido || "")
+  const [validadeDias, setValidadeDias] = useState(diasAte(o.data_validade))
+  const [cultura, setCultura] = useState(o.cultura || "")
+  const [gerando, setGerando] = useState(false)
+  // sem mexer nos dias, mantém a data que já estava no orçamento
+  const dataValidade = validadeDias === diasAte(o.data_validade) ? (o.data_validade || "") : validadeDias.trim() ? (() => { const d = new Date(hojeISO() + "T12:00:00"); d.setDate(d.getDate() + Math.max(0, Math.round(Number(validadeDias) || 0))); return d.toISOString().slice(0, 10) })() : ""
   const [forma, setForma] = useState(o.forma_pagamento || "")
   const [meio, setMeio] = useState("")
   const [meioParcelas, setMeioParcelas] = useState("")
@@ -801,6 +813,18 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const mudou = forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
     || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
     || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
+    || descricao !== (o.descricao_proposta || "") || numeroPedido !== (o.numero_pedido || "") || cultura !== (o.cultura || "")
+    || dataValidade !== (o.data_validade || "")
+
+  // o que falta para gerar a proposta (calcula na tela com o que já foi digitado)
+  const faltaCliente = (o.faltam_para_proposta || []).filter(f => /cliente/i.test(f))
+  const faltaAqui = [
+    !cultura.trim() && "Cultura / uso da estufa",
+    !endereco.trim() && "Endereço de entrega",
+    !forma.trim() && "Forma de pagamento",
+    !prazoTexto.trim() && "Prazo de entrega",
+  ].filter(Boolean) as string[]
+  const faltam = [...faltaAqui, ...faltaCliente]
 
   // monta o texto da forma de pagamento a partir das escolhas (dá para editar o texto depois)
   const montar = (c: typeof condicao, m: string, mp: string, pct: string, n: string) => {
@@ -821,25 +845,34 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
     if (c) setForma(montar(c, m, mp, pct, n))
   }
 
-  const salvar = async () => {
-    if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return
+  const salvar = async (): Promise<boolean> => {
+    if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return false
     setSalvando(true)
     const r = await salvarNegociacao(leadId, o.id, {
       forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete,
       endereco_entrega: endereco, prazo_texto: prazoTexto,
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
+      descricao_proposta: descricao, numero_pedido: numeroPedido, data_validade: dataValidade || null, cultura,
     })
     setSalvando(false)
-    if (!r.ok) return toast.error(r.erro)
+    if (!r.ok) { toast.error(r.erro); return false }
     toast.success("Negociação salva")
     onSalvo()
+    return true
+  }
+  // gera a proposta direto daqui: salva o que mudou e abre a geração
+  const gerarProposta = async () => {
+    if (faltam.length) return toast.error(`Para gerar a proposta falta: ${faltam.join(", ")}.`)
+    setGerando(true)
+    if (mudou && !(await salvar())) { setGerando(false); return }
+    router.push(`/orcamentos/${o.id}/proposta`)
   }
   const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "bg-background text-muted-foreground hover:text-foreground"}`
 
   return (
     <Cartao titulo="Itens da negociação" icone={<ClipboardList className="h-4 w-4 text-muted-foreground" />}
       acoes={podeEditar && (
-        <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando || !mudou} onClick={salvar}>
+        <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando || !mudou} onClick={() => salvar()}>
           <Save className="h-3.5 w-3.5" /> {salvando ? "Salvando..." : "Salvar negociação"}
         </Button>
       )}>
@@ -965,12 +998,65 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
         </div>
       </div>
 
+      {/* ---- proposta */}
+      <div className="mt-5 space-y-3 border-t pt-4">
+        <div className="text-sm font-semibold">Proposta</div>
+        <div className="space-y-1.5">
+          <span className="text-xs text-muted-foreground">Descrição da proposta</span>
+          <textarea className={`${inputClasse} min-h-[56px] py-2`} value={descricao} onChange={e => setDescricao(e.target.value)}
+            placeholder="Ex.: 48L x 52C x 3A, secagem de café, 3 cortinas..." />
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Cultura / uso da estufa</span>
+            <CulturaSelect value={cultura} onChange={setCultura} />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Número do pedido (opcional)</span>
+            <input className={inputClasse} value={numeroPedido} onChange={e => setNumeroPedido(e.target.value)} placeholder={`Em branco usa ${o.id.slice(0, 8).toUpperCase()}`} />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Validade da proposta</span>
+            <div className="flex items-center gap-2">
+              <input className={`${inputClasse} w-20`} inputMode="numeric" value={validadeDias} onChange={e => setValidadeDias(e.target.value.replace(/\D/g, ""))} placeholder="5" />
+              <span className="text-xs text-muted-foreground">dias{dataValidade ? ` — vence em ${formatarData(dataValidade)}` : ""}</span>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Croqui:</span>
+          {o.croqui_url
+            ? <a href={o.croqui_url} target="_blank" rel="noreferrer" className="font-medium text-[#d97021] hover:underline">ver o croqui da estufa</a>
+            : <span className="text-muted-foreground">nenhum ainda</span>}
+          <Link href={`/croquis?orc=${o.id}`} className="rounded-md border border-[#d97021]/50 px-2 py-0.5 font-medium text-[#d97021] hover:bg-orange-50">
+            {o.croqui_url ? "Refazer no 3D" : "Gerar croqui no 3D"}
+          </Link>
+        </div>
+      </div>
+
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         <span className="text-muted-foreground">Estufa <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
         <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b>{valorFrete && tipoFrete.includes("incluso") ? " (incluso)" : ""}</span>
         <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
         {mudou && <span className="ml-auto text-xs font-medium text-[#d97021]">alterações não salvas</span>}
       </div>
+
+      {podeEditar && (
+        <div className={`mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 ${faltam.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}`}>
+          <FileSignature className={`h-5 w-5 shrink-0 ${faltam.length ? "text-amber-600" : "text-emerald-600"}`} />
+          <div className="min-w-0 flex-1 text-sm">
+            {faltam.length ? (
+              <><b>Para gerar a proposta falta:</b> {faltam.join(", ")}.{faltaCliente.length ? <span className="text-xs text-muted-foreground"> Os dados do cliente se completam no cartão Cliente, ao lado.</span> : null}</>
+            ) : o.proposta ? (
+              <><b>Proposta já gerada</b> ({o.proposta.status} · {formatarData(o.proposta.criado_em)}). Gere de novo se mudou algo.</>
+            ) : <b>Tudo pronto para gerar a proposta.</b>}
+          </div>
+          {o.proposta && <Link href={`/propostas/${o.proposta.id}`} className="text-xs font-medium text-[#d97021] hover:underline">ver proposta</Link>}
+          <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" disabled={gerando || !!faltam.length} onClick={gerarProposta}>
+            <FileSignature className="h-3.5 w-3.5" /> {gerando ? "Abrindo..." : mudou ? "Salvar e gerar proposta" : "Gerar proposta"}
+          </Button>
+        </div>
+      )}
     </Cartao>
   )
 }
