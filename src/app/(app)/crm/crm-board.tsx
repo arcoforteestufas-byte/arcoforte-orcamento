@@ -847,7 +847,7 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
             {abertas.map(e => <option key={e.id} value={e.id}>{e.nome}</option>)}
           </select>
         </div>
-        <LeadCampos valores={valores} onChange={setValores} origens={quadro.origens} usuarios={quadro.usuarios} podeTrocarVendedor={quadro.isAdmin} autoFocar />
+        <LeadCampos valores={valores} onChange={setValores} origens={quadro.origens} usuarios={quadro.usuarios} podeTrocarVendedor={quadro.isAdmin} autoFocar criando />
 
         {temCampos && (
           <div className="rounded-lg border">

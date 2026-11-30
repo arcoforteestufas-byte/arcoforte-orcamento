@@ -36,6 +36,7 @@ export function LeadCampos({
   podeTrocarVendedor,
   autoFocar = false,
   prazoTravado = false,
+  criando = false,
 }: {
   valores: LeadFormValores
   onChange: (v: LeadFormValores) => void
@@ -45,6 +46,8 @@ export function LeadCampos({
   autoFocar?: boolean
   /** venda fechada: prazo contratual, só o admin altera */
   prazoTravado?: boolean
+  /** criando o cartão: só o básico (e-mail, valor, próximo contato e prazo ficam para a ficha do lead) */
+  criando?: boolean
 }) {
   const set = (campo: keyof LeadFormValores) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -64,11 +67,13 @@ export function LeadCampos({
         <Label>Telefone / WhatsApp</Label>
         <input className={inputClasse} value={valores.telefone} onChange={set("telefone")} placeholder="(00) 00000-0000" />
       </div>
-      <div className="sm:col-span-3 grid gap-1.5">
-        <Label>E-mail</Label>
-        <input className={inputClasse} type="email" value={valores.email} onChange={set("email")} />
-      </div>
-      <div className="sm:col-span-2 grid gap-1.5">
+      {!criando && (
+        <div className="sm:col-span-3 grid gap-1.5">
+          <Label>E-mail</Label>
+          <input className={inputClasse} type="email" value={valores.email} onChange={set("email")} />
+        </div>
+      )}
+      <div className={`${criando ? "sm:col-span-5" : "sm:col-span-2"} grid gap-1.5`}>
         <Label>Cidade</Label>
         <input className={inputClasse} value={valores.cidade} onChange={set("cidade")} />
       </div>
@@ -94,6 +99,7 @@ export function LeadCampos({
         <Label>Área desejada (m²)</Label>
         <input className={inputClasse} inputMode="decimal" value={valores.area_m2} onChange={set("area_m2")} />
       </div>
+      {!criando && <>
       <div className="sm:col-span-3 grid gap-1.5">
         <Label>Valor estimado (R$)</Label>
         <input className={inputClasse} inputMode="decimal" value={valores.valor_estimado} onChange={set("valor_estimado")} placeholder="Usa o maior orçamento se ficar vazio" />
@@ -109,6 +115,7 @@ export function LeadCampos({
           {prazoTravado ? "Prazo do contrato: para mudar, use \"Alterar prazo\" no cartão Prazo do contrato (só administrador)." : "Obrigatório para marcar Ganho. Vai para o contrato."}
         </span>
       </div>
+      </>}
       {podeTrocarVendedor && (
         <div className="sm:col-span-6 grid gap-1.5">
           <Label>Vendedor responsável</Label>
