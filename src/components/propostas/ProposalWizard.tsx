@@ -481,7 +481,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
               </div>
               <div className="space-y-2">
                 <Label>Prazo de Entrega (Dias Úteis)</Label>
-                <Input type="number" value={formData.prazoEntrega} onChange={e => handleChange('prazoEntrega', e.target.value)} placeholder="Ex: 45" />
+                <Input value={formData.prazoEntrega} onChange={e => handleChange('prazoEntrega', e.target.value)} placeholder="Ex: 45 ou 30 dias corridos a contar da assinatura do contrato" />
               </div>
               <div className="space-y-2">
                 <Label>Variante de Pagamento</Label>

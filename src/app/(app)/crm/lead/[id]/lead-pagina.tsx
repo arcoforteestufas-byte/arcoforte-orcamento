@@ -469,8 +469,10 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={principal.id + (principal.forma_pagamento || "") + (principal.tipo_frete || "") + (principal.frete || 0)}
-            leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar} />}
+          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista].join("|")}
+            leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
+            lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
+            enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")} />}
           </>)}
           {aba === "orcamentos" && (<>
           <Cartao titulo="Orçamentos: opções para o cliente" icone={<Layers className="h-4 w-4 text-muted-foreground" />}
@@ -736,8 +738,54 @@ const FRETES = [
   "A combinar",
 ]
 
-/** Itens da negociação: forma de pagamento e frete combinado (gravam no orçamento do lead e vão para a proposta) */
-function ItensNegociacao({ leadId, o, podeEditar, onSalvo }: { leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void }) {
+const BASES_PRAZO = [
+  { v: "pagamento", r: "do pagamento da entrada", texto: "a contar do efetivo pagamento da primeira parcela do valor ajustado" },
+  { v: "assinatura", r: "da assinatura do contrato", texto: "a contar da assinatura do contrato" },
+  { v: "projeto", r: "da aprovação do projeto", texto: "a contar da aprovação do projeto" },
+] as const
+
+/** Soma dias à data (úteis: pula sábado e domingo; feriados não entram na conta) */
+function somarPrazo(inicio: string, dias: number, uteis: boolean) {
+  const d = new Date(inicio + "T12:00:00")
+  if (!uteis) d.setDate(d.getDate() + dias)
+  else {
+    let falta = dias
+    while (falta > 0) {
+      d.setDate(d.getDate() + 1)
+      const s = d.getDay()
+      if (s !== 0 && s !== 6) falta--
+    }
+  }
+  return d.toISOString().slice(0, 10)
+}
+
+/** Lê "30 dias úteis a contar da assinatura do contrato" de volta para os campos */
+function lerPrazo(t: string | null | undefined) {
+  const s = (t || "").toLowerCase()
+  const n = s.match(/(\d+)/)?.[1]
+  const base = BASES_PRAZO.find(b => s.includes(b.v === "pagamento" ? "pagamento" : b.v === "assinatura" ? "assinatura" : "projeto"))?.v
+  return { dias: n || "30", uteis: !/corrid/.test(s), base: (base || "pagamento") as (typeof BASES_PRAZO)[number]["v"] }
+}
+
+/** Itens da negociação: forma de pagamento, frete combinado e entrega (gravam no orçamento do lead e vão para a proposta) */
+function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente }: {
+  leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void
+  lead: { status: string; prazo_entrega: string | null; entrega_prevista: string | null }
+  enderecoCliente: string
+}) {
+  const inicial = lerPrazo(o.prazo_texto)
+  const [endereco, setEndereco] = useState(o.endereco_entrega || "")
+  const [dias, setDias] = useState(inicial.dias)
+  const [uteis, setUteis] = useState(inicial.uteis)
+  const [basePrazo, setBasePrazo] = useState(inicial.base)
+  const [inicioPrazo, setInicioPrazo] = useState(hojeISO())
+  const [prazoFinal, setPrazoFinal] = useState(lead.prazo_entrega || "")
+  const [prevista, setPrevista] = useState(lead.entrega_prevista || "")
+  const fechado = lead.status === "ganho"
+  const nDias = Math.max(1, Math.round(Number(dias) || 0))
+  const prazoTexto = `${nDias} dias ${uteis ? "úteis" : "corridos"} ${BASES_PRAZO.find(b => b.v === basePrazo)!.texto}`
+  const calcularFinal = (n = nDias, u = uteis, ini = inicioPrazo) => { if (!fechado) setPrazoFinal(somarPrazo(ini, n, u)) }
+  const previstaDepois = !!prevista && !!prazoFinal && prevista > prazoFinal
   const [forma, setForma] = useState(o.forma_pagamento || "")
   const [meio, setMeio] = useState("")
   const [meioParcelas, setMeioParcelas] = useState("")
@@ -751,6 +799,8 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo }: { leadId: string; o
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
   const total = o.valor_total + (tipoFrete.includes("à parte") ? valorFrete : 0)
   const mudou = forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
+    || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
+    || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
 
   // monta o texto da forma de pagamento a partir das escolhas (dá para editar o texto depois)
   const montar = (c: typeof condicao, m: string, mp: string, pct: string, n: string) => {
@@ -772,14 +822,18 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo }: { leadId: string; o
   }
 
   const salvar = async () => {
+    if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return
     setSalvando(true)
-    const r = await salvarNegociacao(leadId, o.id, { forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete })
+    const r = await salvarNegociacao(leadId, o.id, {
+      forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete,
+      endereco_entrega: endereco, prazo_texto: prazoTexto,
+      prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
+    })
     setSalvando(false)
     if (!r.ok) return toast.error(r.erro)
-    toast.success("Negociação salva no orçamento")
+    toast.success("Negociação salva")
     onSalvo()
   }
-
   const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "bg-background text-muted-foreground hover:text-foreground"}`
 
   return (
@@ -849,6 +903,65 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo }: { leadId: string; o
             Para calcular pela tabela de frete, use os detalhes comerciais do orçamento.{" "}
             <Link href={`/orcamentos/${o.id}`} className="font-medium text-[#d97021] hover:underline">Abrir</Link>
           </p>
+        </div>
+      </div>
+
+      {/* ---- entrega */}
+      <div className="mt-5 space-y-3 border-t pt-4">
+        <div className="text-sm font-semibold">Entrega</div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Endereço de entrega</span>
+              {enderecoCliente && endereco !== enderecoCliente && (
+                <button type="button" className="text-[11px] font-medium text-[#d97021] hover:underline" onClick={() => setEndereco(enderecoCliente)}>usar o do cliente</button>
+              )}
+            </div>
+            <textarea className={`${inputClasse} min-h-[64px] py-2`} value={endereco} onChange={e => setEndereco(e.target.value)}
+              placeholder="Rua, número, zona rural / referência, cidade - UF" />
+            {!endereco && <p className="text-[11px] text-amber-700">Confirme o endereço com o cliente: ele é obrigatório para a proposta.</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Prazo do contrato</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-sm">
+              <input className={`${inputClasse} h-8 w-16`} inputMode="numeric" value={dias} disabled={fechado}
+                onChange={e => { setDias(e.target.value); calcularFinal(Math.max(1, Math.round(Number(e.target.value) || 0))) }} />
+              <span className="text-muted-foreground">dias</span>
+              {([true, false] as const).map(u => (
+                <button key={String(u)} type="button" disabled={fechado} className={chip(uteis === u)} onClick={() => { setUteis(u); calcularFinal(nDias, u) }}>{u ? "úteis" : "corridos"}</button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">a contar</span>
+              {BASES_PRAZO.map(b => <button key={b.v} type="button" disabled={fechado} className={chip(basePrazo === b.v)} onClick={() => setBasePrazo(b.v)}>{b.r}</button>)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">Na proposta: “no prazo de até {prazoTexto.toUpperCase()}”.</p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Começa a contar em</span>
+            <input type="date" className={inputClasse} value={inicioPrazo} disabled={fechado}
+              onChange={e => { setInicioPrazo(e.target.value); if (e.target.value) calcularFinal(nDias, uteis, e.target.value) }} />
+            <p className="text-[11px] text-muted-foreground">Data prevista {BASES_PRAZO.find(b => b.v === basePrazo)!.r}.</p>
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-foreground">Data final da entrega (contrato)</span>
+            <input type="date" className={inputClasse} value={prazoFinal} disabled={fechado} onChange={e => setPrazoFinal(e.target.value)} />
+            <p className="text-[11px] text-muted-foreground">
+              {fechado ? "Venda fechada: para mudar, use “Alterar prazo” no cartão Prazo do contrato."
+                : <>Calculada pelo prazo{uteis ? " (sem sábados e domingos; feriados não contam)" : ""}. <button type="button" className="font-medium text-[#d97021] hover:underline" onClick={() => calcularFinal()}>recalcular</button></>}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs text-muted-foreground">Data de entrega prevista</span>
+            <input type="date" className={inputClasse} value={prevista} onChange={e => setPrevista(e.target.value)} />
+            <p className={`text-[11px] ${previstaDepois ? "font-medium text-red-600" : "text-muted-foreground"}`}>
+              {previstaDepois ? "Depois da data final do contrato!" : "Quando o vendedor combinou entregar (pode ser antes do prazo final)."}
+            </p>
+          </div>
         </div>
       </div>
 

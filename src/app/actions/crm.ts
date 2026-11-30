@@ -347,6 +347,8 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     frete: Number(o.frete) || 0,
     tipo_frete: o.tipo_frete ?? null,
     forma_pagamento: o.forma_pagamento ?? null,
+    endereco_entrega: o.endereco_entrega ?? null,
+    prazo_texto: o.prazo_entrega ?? null,
   }))
 
   const { clientes, ...resto } = lead as Record<string, any>
@@ -1166,23 +1168,57 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
  * Itens da negociação do orçamento do lead: forma de pagamento e frete combinado.
  * Grava nos mesmos campos dos detalhes comerciais do orçamento (vão para a proposta).
  */
-export async function salvarNegociacao(leadId: string, orcamentoId: string, dados: { forma_pagamento: string; tipo_frete: string; frete: number | null }): Promise<Resultado> {
+export async function salvarNegociacao(leadId: string, orcamentoId: string, dados: {
+  forma_pagamento: string; tipo_frete: string; frete: number | null
+  /** entrega: endereço, prazo do contrato em texto (vai para a proposta), data final (contrato) e data prevista */
+  endereco_entrega?: string; prazo_texto?: string; prazo_final?: string | null; entrega_prevista?: string | null
+}): Promise<Resultado> {
   const { supabase, user } = await sessao()
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
   if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
-  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete").eq("id", orcamentoId).maybeSingle()
+  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete, endereco_entrega, prazo_entrega").eq("id", orcamentoId).maybeSingle()
   if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
   const forma = (dados.forma_pagamento || "").trim().slice(0, 600)
   const tipo = (dados.tipo_frete || "").trim().slice(0, 600)
   const frete = dados.frete == null || !Number.isFinite(Number(dados.frete)) ? 0 : Math.max(0, Math.round(Number(dados.frete) * 100) / 100)
-  const { data, error } = await supabase.from("orcamentos").update({ forma_pagamento: forma || null, tipo_frete: tipo || null, frete }).eq("id", orcamentoId).select("id")
+  const endereco = (dados.endereco_entrega ?? orc.endereco_entrega ?? "").trim().slice(0, 600)
+  const prazoTexto = (dados.prazo_texto ?? orc.prazo_entrega ?? "").trim().slice(0, 200)
+  const dataOk = (d: string | null | undefined) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d)
+  if (!dataOk(dados.prazo_final) || !dataOk(dados.entrega_prevista)) return { ok: false, erro: "Data inválida." }
+
+  // datas do lead: prazo final (contrato) e data prevista
+  const { data: lead } = await supabase.from("crm_leads").select("*").eq("id", leadId).maybeSingle()
+  if (!lead) return { ok: false, erro: "Lead não encontrado." }
+  const camposLead: Record<string, unknown> = {}
+  if (dados.prazo_final !== undefined && (dados.prazo_final || null) !== (lead.prazo_entrega || null)) {
+    if (lead.status === "ganho") return { ok: false, erro: "Venda fechada: o prazo final do contrato só muda pelo \"Alterar prazo\" no cartão Prazo do contrato (administrador)." }
+    camposLead.prazo_entrega = dados.prazo_final || null
+  }
+  if (dados.entrega_prevista !== undefined && (dados.entrega_prevista || null) !== (lead.entrega_prevista || null)) {
+    if (!("entrega_prevista" in lead)) return { ok: false, erro: "Para guardar a data de entrega prevista, rode a migração 20261204000000_crm_v12_entrega_prevista.sql no Supabase." }
+    camposLead.entrega_prevista = dados.entrega_prevista || null
+  }
+
+  const { data, error } = await supabase.from("orcamentos").update({
+    forma_pagamento: forma || null, tipo_frete: tipo || null, frete,
+    endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
+  }).eq("id", orcamentoId).select("id")
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }
+  if (Object.keys(camposLead).length) {
+    const { error: eLead } = await supabase.from("crm_leads").update({ ...camposLead, atualizado_em: new Date().toISOString() }).eq("id", leadId)
+    if (eLead) return { ok: false, erro: eLead.message }
+  }
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
   const mudou: string[] = []
   if ((orc.forma_pagamento || "") !== forma) mudou.push(`pagamento: ${forma || "—"}`)
   if ((orc.tipo_frete || "") !== tipo || (Number(orc.frete) || 0) !== frete) mudou.push(`frete: ${tipo || "—"}${frete ? ` (${brl.format(frete)})` : ""}`)
+  const br = (d: unknown) => d ? String(d).split("-").reverse().join("/") : "—"
+  if ((orc.endereco_entrega || "") !== endereco) mudou.push(`endereço de entrega: ${endereco || "—"}`)
+  if ((orc.prazo_entrega || "") !== prazoTexto) mudou.push(`prazo: ${prazoTexto || "—"}`)
+  if ("prazo_entrega" in camposLead) mudou.push(`data final da entrega: ${br(camposLead.prazo_entrega)}`)
+  if ("entrega_prevista" in camposLead) mudou.push(`entrega prevista: ${br(camposLead.entrega_prevista)}`)
   if (mudou.length) await registrar(supabase, leadId, "sistema", `Negociação combinada — ${mudou.join(" · ")}`)
   revalidar(leadId)
   return { ok: true }

@@ -49,8 +49,14 @@ AX NA MONTAGEM COM VÍDEOS E MANUAIS DE MONTAGEM.`,
   },
 
   gerarClausulasFixas: (prazoEntrega: string) => {
+    // só o número (ex.: "45"): mantém o texto padrão; prazo escrito (ex.: "30 dias corridos a contar da assinatura do contrato"): usa como foi combinado
+    const p = String(prazoEntrega || "").trim()
+    const escrito = /dia/i.test(p)
+    const prazo = !escrito
+      ? `${p.toUpperCase()} DIAS UTEIS, a contar do efetivo pagamento da primeira parcela do valor ajustado`
+      : /a contar|a partir/i.test(p) ? p.toUpperCase() : `${p.toUpperCase()}, a contar do efetivo pagamento da primeira parcela do valor ajustado`
     return [
-      `1 - A Arco Forte irá realizar a entrega dos produtos no prazo de até ${prazoEntrega.toUpperCase()}DIAS UTEIS, a contar do efetivo pagamento da primeira parcela do valor ajustado.`,
+      `1 - A Arco Forte irá realizar a entrega dos produtos no prazo de até ${prazo}.`,
       `2 - O prazo de vigência deste Contrato será até a entrega do produto e o pagamento integral correspondente.`,
       `3 - Acontecimentos extraordinários como por exemplo, incêndio, guerra, greves, falta de matéria –prima, ações militares, catástrofes naturais como inundações, relâmpagos não serão considerados como descumprimento de obrigação, possibilitando às partes a renegociação do prazo de entrega dos bens e conclusão do serviço.`
     ]

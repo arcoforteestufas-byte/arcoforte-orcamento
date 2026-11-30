@@ -391,7 +391,8 @@ export async function dadosEntregaDoLead(leadId: string): Promise<Resultado<Part
       uf: escolhida?.uf || lead.uf || ufCliente || null,
       cidade_ibge: escolhida?.ibge ?? null,
       peso_kg: peso,
-      chegada_prevista: lead.prazo_entrega || null,
+      // data combinada com o cliente; sem ela, o prazo final do contrato
+      chegada_prevista: lead.entrega_prevista || lead.prazo_entrega || null,
       prazo_entrega: lead.prazo_entrega || null,
       descricao_carga: pedidos.length ? pedidos.join(" + ") : null,
       observacoes: obs || null,
@@ -492,7 +493,7 @@ export async function criarEntregaDoGanho(leadId: string, prazoEntrega: string):
   if (!d.ok) return { ok: false, erro: d.erro }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { aviso, ...dados } = d.dados!
-  const r = await salvarEntrega({ ...dados, destinatario: dados.destinatario || "Cliente", chegada_prevista: prazoEntrega, viagem_id: null })
+  const r = await salvarEntrega({ ...dados, destinatario: dados.destinatario || "Cliente", chegada_prevista: dados.chegada_prevista || prazoEntrega, viagem_id: null })
   if (!r.ok) return { ok: false, erro: r.erro }
   return { ok: true, dados: { id: r.dados!.id } }
 }

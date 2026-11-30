@@ -107,6 +107,8 @@ export interface CrmLead {
   etapa_desde: string
   proxima_acao_em: string | null
   prazo_entrega: string | null // data prometida ao cliente (obrigatória para Ganho)
+  /** data em que o vendedor combinou entregar (SQL v12) */
+  entrega_prevista?: string | null
   observacoes: string | null
   ordem: number
   criado_em: string
@@ -150,6 +152,9 @@ export interface CrmOrcamentoResumo {
   frete?: number
   tipo_frete?: string | null
   forma_pagamento?: string | null
+  endereco_entrega?: string | null
+  /** prazo de entrega escrito no orçamento (vai para a cláusula da proposta), ex.: "30 dias úteis a contar da assinatura do contrato" */
+  prazo_texto?: string | null
   proposta?: { id: string; status: string; criado_em: string } | null
 }
 
