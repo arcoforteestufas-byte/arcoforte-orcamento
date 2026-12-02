@@ -19,7 +19,7 @@ const navigation = [
   // vendedor faz orçamento e proposta só pelo cartão do lead no CRM
   { name: "Orçamentos", href: "/orcamentos", icon: FileText, adminOnly: false, escondeVendedor: true, escondeLogistica: true },
   { name: "Propostas", href: "/propostas", icon: FileText, adminOnly: false, escondeVendedor: true, escondeLogistica: true },
-  // vendedor não vê a lista geral de propostas, mas pode gerar uma proposta avulsa (sem orçamento)
+  // vendedor (só o cargo Vendedor, não o SDR) não vê a lista geral, mas pode gerar uma proposta avulsa
   { name: "Proposta avulsa", href: "/propostas/nova", icon: FilePlus, adminOnly: false, soVendedor: true },
   { name: "Entregas", href: "/entregas", icon: Truck, adminOnly: false },
   { name: "Expedição", href: "/expedicao", icon: ClipboardCheck, adminOnly: false, soExpedicao: true },
@@ -46,7 +46,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
     : (!item.adminOnly || isAdministrador)
       && !(isVendedor && item.escondeVendedor) && !(isLogistica && item.escondeLogistica)
       && !(item.soExpedicao && !isAdministrador && !isLogistica)
-      && !(item.soVendedor && !isVendedor))
+      // só o cargo Vendedor (o SDR não faz orçamento nem proposta)
+      && !(item.soVendedor && cargo !== 'Vendedor'))
 
   // alerta de prazo do contrato no item Entregas (admin e logística), atualizado ao navegar (no máx. a cada 2 min)
   const [resumo, setResumo] = useState<ResumoPrazos | null>(null)

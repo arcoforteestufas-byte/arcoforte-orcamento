@@ -32,7 +32,9 @@ export async function middleware(request: NextRequest) {
   if (user && ehVendedor) {
     const p = request.nextUrl.pathname
     const semLead = p === '/orcamentos/novo' && !request.nextUrl.searchParams.get('lead')
-    if (p === '/orcamentos' || p === '/propostas' || semLead) {
+    // proposta avulsa: só o cargo Vendedor (o SDR não faz orçamento nem proposta)
+    const avulsaBloqueada = cargoUsuario === 'SDR' && p.startsWith('/propostas/nova')
+    if (p === '/orcamentos' || p === '/propostas' || semLead || avulsaBloqueada) {
       return NextResponse.redirect(new URL('/crm', request.url))
     }
   }
