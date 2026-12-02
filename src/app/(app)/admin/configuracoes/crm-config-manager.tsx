@@ -284,9 +284,12 @@ function FunilEditor({ funil, funis, usuarios, onSalvar, onExcluir }: {
 
       <div className="flex items-center justify-between">
         <Button size="sm" variant="ghost" className="text-red-600 gap-1" onClick={onExcluir}><Trash2 className="h-4 w-4" /> Excluir funil</Button>
-        <Button size="sm" disabled={!mudou || !f.nome.trim()} className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => onSalvar(f)}>
-          <Save className="h-4 w-4" /> Salvar funil
-        </Button>
+        <div className="flex items-center gap-3">
+          {mudou && <span className="text-xs font-medium text-[#a8541a]">Alterações não salvas</span>}
+          <Button size="sm" disabled={!mudou || !f.nome.trim()} className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => onSalvar(f)}>
+            <Save className="h-4 w-4" /> Salvar funil
+          </Button>
+        </div>
       </div>
     </div>
   )
@@ -305,6 +308,10 @@ function EtapaLinha({ etapa, uso, primeira, ultima, onSubir, onDescer, onSalvar,
   const [e, setE] = useState(etapa)
   useEffect(() => setE(etapa), [etapa])
   const mudou = JSON.stringify(e) !== JSON.stringify(etapa)
+  // salva sozinho ao sair do campo (ou ao trocar o tipo), sem precisar procurar o botão
+  const salvarSeMudou = (prox: CrmEtapa) => {
+    if (JSON.stringify(prox) !== JSON.stringify(etapa) && prox.nome.trim()) onSalvar(prox)
+  }
   return (
     <div className="grid grid-cols-[auto_1fr_130px_90px_70px_auto] gap-2 items-center px-3 py-2">
       <div className="flex w-14">
@@ -312,18 +319,20 @@ function EtapaLinha({ etapa, uso, primeira, ultima, onSubir, onDescer, onSalvar,
         <Button size="icon" variant="ghost" className="h-7 w-7" disabled={ultima} onClick={onDescer}><ArrowDown className="h-3.5 w-3.5" /></Button>
       </div>
       <div className="flex items-center gap-2">
-        <input className={inp} value={e.nome} onChange={x => setE({ ...e, nome: x.target.value })} />
+        <input className={inp} value={e.nome} onChange={x => setE({ ...e, nome: x.target.value })}
+          onBlur={() => salvarSeMudou(e)} onKeyDown={x => { if (x.key === "Enter") (x.target as HTMLInputElement).blur() }} />
         {uso > 0 && <span className="text-xs text-muted-foreground whitespace-nowrap">{uso} lead(s)</span>}
       </div>
-      <select className={inp} value={e.tipo} onChange={x => setE({ ...e, tipo: x.target.value as CrmEtapa["tipo"] })}>
+      <select className={inp} value={e.tipo} onChange={x => { const p = { ...e, tipo: x.target.value as CrmEtapa["tipo"] }; setE(p); salvarSeMudou(p) }}>
         <option value="aberta">Em andamento</option>
         <option value="ganho">Ganho</option>
         <option value="perdido">Perdido</option>
       </select>
-      <input className={inp} type="number" min={0} max={100} value={e.probabilidade} onChange={x => setE({ ...e, probabilidade: Number(x.target.value) })} />
-      <input type="color" className="h-9 w-full cursor-pointer rounded border" value={e.cor} onChange={x => setE({ ...e, cor: x.target.value })} />
+      <input className={inp} type="number" min={0} max={100} value={e.probabilidade} onChange={x => setE({ ...e, probabilidade: Number(x.target.value) })}
+        onBlur={() => salvarSeMudou(e)} onKeyDown={x => { if (x.key === "Enter") (x.target as HTMLInputElement).blur() }} />
+      <input type="color" className="h-9 w-full cursor-pointer rounded border" value={e.cor} onChange={x => setE({ ...e, cor: x.target.value })} onBlur={() => salvarSeMudou(e)} />
       <div className="flex w-20 justify-end">
-        <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!mudou} onClick={() => onSalvar(e)} title="Salvar"><Save className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" className={`h-8 w-8 ${mudou ? "text-[#d97021]" : ""}`} disabled={!mudou} onMouseDown={x => x.preventDefault()} onClick={() => onSalvar(e)} title="Salvar (também salva sozinho ao sair do campo)"><Save className="h-4 w-4" /></Button>
         <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" onClick={onExcluir} title="Excluir"><Trash2 className="h-4 w-4" /></Button>
       </div>
     </div>

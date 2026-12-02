@@ -296,7 +296,9 @@ export function ConfiguracoesClient({
         </TabsContent>
       </Tabs>
 
-      {/* FOOTER FIXO PARA SALVAR */}
+      {/* FOOTER FIXO PARA SALVAR — só nas abas que este botão salva. As outras abas
+          (CRM, Usuários, Regras, Pacote...) salvam cada item no próprio botão. */}
+      {["geral", "designer", "pdf", "proposta"].includes(tabAtiva) && (<>
       <div className="fixed bottom-0 left-0 right-0 md:left-72 p-4 bg-white/80 backdrop-blur-md border-t border-slate-200 flex justify-end gap-4 z-30 px-4 sm:px-8 shadow-[0_-4px_24px_rgba(0,0,0,0.02)]">
         {savedMsg && (
           <span className="text-green-600 font-medium flex items-center gap-2 animate-in fade-in slide-in-from-right-4">
@@ -308,6 +310,7 @@ export function ConfiguracoesClient({
         </Button>
       </div>
       <div className="h-20"></div> {/* Espaçador para o footer fixed */}
+      </>)}
     </div>
   )
 }
