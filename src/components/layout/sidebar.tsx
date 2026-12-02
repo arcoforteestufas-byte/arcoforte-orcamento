@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { resumoPrazos } from "@/app/actions/entregas"
 import type { ResumoPrazos } from "@/lib/entregas-types"
-import { Tractor, Home, Users, Package, Settings, LogOut, FileText, Search, FileSearch, BookOpen, Kanban, Truck, ClipboardCheck } from "lucide-react"
+import { Tractor, Home, Users, Package, Settings, LogOut, FileText, Search, FileSearch, BookOpen, Kanban, Truck, ClipboardCheck, FilePlus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,8 @@ const navigation = [
   // vendedor faz orçamento e proposta só pelo cartão do lead no CRM
   { name: "Orçamentos", href: "/orcamentos", icon: FileText, adminOnly: false, escondeVendedor: true, escondeLogistica: true },
   { name: "Propostas", href: "/propostas", icon: FileText, adminOnly: false, escondeVendedor: true, escondeLogistica: true },
+  // vendedor não vê a lista geral de propostas, mas pode gerar uma proposta avulsa (sem orçamento)
+  { name: "Proposta avulsa", href: "/propostas/nova", icon: FilePlus, adminOnly: false, soVendedor: true },
   { name: "Entregas", href: "/entregas", icon: Truck, adminOnly: false },
   { name: "Expedição", href: "/expedicao", icon: ClipboardCheck, adminOnly: false, soExpedicao: true },
   { name: "Croquis", href: "/croquis", icon: FileSearch, adminOnly: false },
@@ -43,7 +45,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
     ? item.href === "/expedicao"
     : (!item.adminOnly || isAdministrador)
       && !(isVendedor && item.escondeVendedor) && !(isLogistica && item.escondeLogistica)
-      && !(item.soExpedicao && !isAdministrador && !isLogistica))
+      && !(item.soExpedicao && !isAdministrador && !isLogistica)
+      && !(item.soVendedor && !isVendedor))
 
   // alerta de prazo do contrato no item Entregas (admin e logística), atualizado ao navegar (no máx. a cada 2 min)
   const [resumo, setResumo] = useState<ResumoPrazos | null>(null)
@@ -83,7 +86,7 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
           {filteredNavigation.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))
               // vendedor dentro de um orçamento/proposta continua "no CRM"
-              || (isVendedor && item.href === "/crm" && (pathname.startsWith("/orcamentos") || pathname.startsWith("/propostas")))
+              || (isVendedor && item.href === "/crm" && (pathname.startsWith("/orcamentos") || (pathname.startsWith("/propostas") && !pathname.startsWith("/propostas/nova"))))
               // logística abrindo um lead ganho (ou o orçamento dele) continua "em Entregas"
               || (isLogistica && item.href === "/entregas" && (pathname.startsWith("/crm") || pathname.startsWith("/orcamentos") || pathname.startsWith("/propostas")))
             return (
