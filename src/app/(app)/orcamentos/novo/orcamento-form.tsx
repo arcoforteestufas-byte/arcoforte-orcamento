@@ -1988,6 +1988,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos, clientes, orcam
                                 <Label className="uppercase text-xs font-semibold text-slate-600">
                                   Perfil na divisa:
                                 </Label>
+                                <p className="text-[11px] text-slate-500 -mt-1">Vai nos postes do arco de divisa e nas divisas da frente e do fundo, 1 perfil por divisa.</p>
                                 <Select
                                   value={paramsForm['fechamento_divisa_perfil']?.toString() || 'MOLAS JUNTAS'}
                                   onValueChange={(val) => handleParamChange('fechamento_divisa_perfil', val)}
@@ -1995,13 +1996,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos, clientes, orcam
                                   <SelectTrigger className="bg-white w-full">
                                     <SelectValue placeholder="Selecione...">
                                       {paramsForm['fechamento_divisa_perfil'] === 'MOLAS SEPARADAS'
-                                        ? 'Molas separadas (5078)'
-                                        : 'Molas juntas (5084)'}
+                                        ? 'Perfil duplo de mola separada (5078)'
+                                        : paramsForm['fechamento_divisa_perfil'] === 'SIMPLES'
+                                          ? 'Perfil simples (5085)'
+                                          : 'Perfil duplo de molas juntas (5084)'}
                                     </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="MOLAS JUNTAS">Molas juntas (5084)</SelectItem>
-                                    <SelectItem value="MOLAS SEPARADAS">Molas separadas (5078)</SelectItem>
+                                    <SelectItem value="MOLAS JUNTAS">Perfil duplo de molas juntas (5084)</SelectItem>
+                                    <SelectItem value="MOLAS SEPARADAS">Perfil duplo de mola separada (5078)</SelectItem>
+                                    <SelectItem value="SIMPLES">Perfil simples (5085)</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>

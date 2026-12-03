@@ -114,7 +114,7 @@ export const VARIAVEIS_FORMULARIO: { nome: string; descricao: string; requer?: s
   { nome: "produto_filme_fechamento", descricao: "Produto escolhido para o fechamento (troca TELA-XXX/FILME-XXX)", requer: "fechamento_lateral" },
   { nome: "divisas_frente", descricao: "Divisas do fechamento na frente (máx. n_modulos - 1)", requer: "fechamento_lateral" },
   { nome: "divisas_fundo", descricao: "Divisas do fechamento no fundo (máx. n_modulos - 1)", requer: "fechamento_lateral" },
-  { nome: "fechamento_divisa_perfil", descricao: "Perfil na divisa do fechamento", requer: "fechamento_lateral", valores: ["MOLAS JUNTAS", "MOLAS SEPARADAS"] },
+  { nome: "fechamento_divisa_perfil", descricao: "Perfil na divisa do fechamento", requer: "fechamento_lateral", valores: ["MOLAS JUNTAS", "MOLAS SEPARADAS", "SIMPLES"] },
   { nome: "tela_largura_rolo", descricao: "Largura do rolo da tela escolhida (m)", requer: "fechamento_lateral" },
   { nome: "meia_lua_material", descricao: "Material da meia lua dos arcos frontais", requer: "fechamento_lateral", valores: ["filme", "tela"] },
   { nome: "produto_meia_lua", descricao: "Produto da meia lua quando o material é diferente do fechamento", requer: "fechamento_lateral" },
