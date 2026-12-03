@@ -1981,14 +1981,13 @@ export function OrcamentoForm({ parametrosDef, regras, produtos, clientes, orcam
                               )
                             })()}
 
-                            {((Number(paramsForm['n_divisas_por_modulo']) || 0) > 0 ||
-                              (Number(paramsForm['divisas_frente']) || 0) > 0 ||
+                            {((Number(paramsForm['divisas_frente']) || 0) > 0 ||
                               (Number(paramsForm['divisas_fundo']) || 0) > 0) && (
                               <div className="grid gap-2 pt-2 border-t border-slate-200">
                                 <Label className="uppercase text-xs font-semibold text-slate-600">
-                                  Perfil na divisa:
+                                  Perfil nas divisas da frente e do fundo:
                                 </Label>
-                                <p className="text-[11px] text-slate-500 -mt-1">Vai nos postes do arco de divisa e nas divisas da frente e do fundo, 1 perfil por divisa.</p>
+                                <p className="text-[11px] text-slate-500 -mt-1">1 perfil em cada divisa da frente e do fundo. O perfil dos postes do arco de divisa é escolhido em "Tem Arco de Divisa?".</p>
                                 <Select
                                   value={paramsForm['fechamento_divisa_perfil']?.toString() || 'MOLAS JUNTAS'}
                                   onValueChange={(val) => handleParamChange('fechamento_divisa_perfil', val)}
@@ -2087,6 +2086,42 @@ export function OrcamentoForm({ parametrosDef, regras, produtos, clientes, orcam
                             className={`bg-white ${obterErroVisivel('n_divisas_por_modulo') ? 'border-red-500' : ''}`}
                           />
                           {renderErroCampo('n_divisas_por_modulo')}
+                        </div>
+                        <div className="grid gap-2 border-t border-slate-200 pt-3">
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              id="campo-perfil-arco-divisa"
+                              checked={!paramsForm['sem_perfil_arco_divisa']}
+                              onCheckedChange={(c) => handleParamChange('sem_perfil_arco_divisa', !c)}
+                            />
+                            <Label htmlFor="campo-perfil-arco-divisa" className="text-sm font-medium text-slate-700 cursor-pointer">
+                              Perfil nos postes do arco de divisa
+                            </Label>
+                          </div>
+                          {!paramsForm['sem_perfil_arco_divisa'] && (
+                            <Select
+                              value={paramsForm['perfil_arco_divisa_tipo']?.toString() || 'MOLAS SEPARADAS'}
+                              onValueChange={(val) => handleParamChange('perfil_arco_divisa_tipo', val)}
+                            >
+                              <SelectTrigger className="bg-white w-full" aria-label="Tipo de perfil nos postes do arco de divisa">
+                                <SelectValue>
+                                  {paramsForm['perfil_arco_divisa_tipo'] === 'MOLAS JUNTAS'
+                                    ? 'Perfil duplo de molas juntas (5084)'
+                                    : paramsForm['perfil_arco_divisa_tipo'] === 'SIMPLES'
+                                      ? 'Perfil simples (5085)'
+                                      : 'Perfil duplo de mola separada (5078)'}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="MOLAS SEPARADAS">Perfil duplo de mola separada (5078)</SelectItem>
+                                <SelectItem value="MOLAS JUNTAS">Perfil duplo de molas juntas (5084)</SelectItem>
+                                <SelectItem value="SIMPLES">Perfil simples (5085)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          )}
+                          <p className="text-[11px] text-slate-500">
+                            Vai em cada poste do arco de divisa, nas duas laterais, na altura do pé-direito. Só entra quando a estufa tem fechamento lateral.
+                          </p>
                         </div>
                       </div>
                     )}

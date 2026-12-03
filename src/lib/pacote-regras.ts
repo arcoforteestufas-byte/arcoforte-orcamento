@@ -103,6 +103,8 @@ export const VARIAVEIS_FORMULARIO: { nome: string; descricao: string; requer?: s
   { nome: "n_div_lanternim", descricao: "Calculada: n_divisas_por_modulo * n_mod_lanternim" },
   { nome: "arco_por_modulo", descricao: "Opção avançada 'Escolher o arco de cada módulo'", requer: "tipo_arco" },
   { nome: "arcos_modulos", descricao: "Arco de cada módulo, separado por vírgula (ex.: DUPLO,LANTERNIM,DUPLO)", requer: "tipo_arco" },
+  { nome: "sem_perfil_arco_divisa", descricao: "Caixinha 'Perfil nos postes do arco de divisa' DESMARCADA (true = não vai perfil)", requer: "arco_divisa" },
+  { nome: "perfil_arco_divisa_tipo", descricao: "Perfil dos postes do arco de divisa (vazio = MOLAS SEPARADAS)", requer: "arco_divisa", valores: ["MOLAS SEPARADAS", "MOLAS JUNTAS", "SIMPLES"] },
   { nome: "n_divisas_por_modulo", descricao: "Campo 'Quantos arcos de divisa por módulo?'", requer: "arco_divisa" },
   { nome: "portas_abrir", descricao: "Soma das portas do tipo 'Porta de Abrir'" },
   { nome: "portas_correr", descricao: "Soma das portas de correr (pequena + grande)" },
