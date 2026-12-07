@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, PackageCheck, Printer, RotateCcw, Truck, Undo2 } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, PackageCheck, Printer, RotateCcw, Tag, Truck, Undo2 } from "lucide-react"
 import { ListaImpressaEntrega } from "../lista-impressa"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -88,7 +88,10 @@ export function SeparacaoClient({ entrega: e, userId, gerente }: TelaSeparacao) 
     <div className="print:hidden mx-auto w-full max-w-3xl space-y-4 pb-28">
       <div className="flex items-center justify-between gap-2 print:hidden">
         <Link href="/expedicao" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Expedição</Link>
-        <button onClick={() => window.print()} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><Printer className="h-4 w-4" /> Imprimir lista</button>
+        <div className="flex items-center gap-4">
+          <Link href={`/expedicao/${e.id}/etiquetas`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><Tag className="h-4 w-4" /> Etiquetas</Link>
+          <button onClick={() => window.print()} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><Printer className="h-4 w-4" /> Imprimir lista</button>
+        </div>
       </div>
 
       <header className="rounded-xl border bg-background p-4 shadow-sm">
