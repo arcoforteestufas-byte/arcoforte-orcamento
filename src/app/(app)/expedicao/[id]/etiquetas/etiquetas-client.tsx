@@ -14,6 +14,7 @@ import { chavesDosItens, type EntregaExpedicao } from "@/lib/entregas-types"
 const TAMANHOS = {
   "100x50": { w: 100, h: 50, qr: 20, esc: 1, rotulo: "100 x 50 mm" },
   "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, rotulo: "100 x 75 mm" },
+  "100x150": { w: 100, h: 150, qr: 45, esc: 1.9, rotulo: "100 x 150 mm (etiqueta de envio)" },
   "60x40": { w: 60, h: 40, qr: 14, esc: 0.72, rotulo: "60 x 40 mm" },
 } as const
 type Tamanho = keyof typeof TAMANHOS
