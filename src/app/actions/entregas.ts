@@ -1253,3 +1253,19 @@ export async function entregasNaRegiao(
     || a.distancia_km - b.distancia_km)
   return { centro, itens: itens.slice(0, 60) }
 }
+
+/** Etiquetas lidas pelo motorista (QR code) nas entregas de uma viagem, agrupadas por entrega */
+export async function leiturasDaViagem(viagemId: string): Promise<Record<string, { etapa: "carga" | "entrega"; item: number; etiqueta: number; total: number }[]>> {
+  const { supabase, user } = await sessao()
+  if (!user) return {}
+  const { data: entregas } = await supabase.from("ent_entregas").select("id").eq("viagem_id", viagemId)
+  const ids = (entregas || []).map(e => e.id as string)
+  if (!ids.length) return {}
+  const { data, error } = await supabase.from("ent_leituras").select("entrega_id, etapa, item, etiqueta, total").in("entrega_id", ids)
+  if (error || !data) return {} // tabela ainda não criada (SQL da conferência por QR)
+  const porEntrega: Record<string, { etapa: "carga" | "entrega"; item: number; etiqueta: number; total: number }[]> = {}
+  for (const l of data) {
+    ;(porEntrega[l.entrega_id] ||= []).push({ etapa: l.etapa, item: l.item, etiqueta: l.etiqueta, total: l.total })
+  }
+  return porEntrega
+}

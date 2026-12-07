@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, MapPin, Navigation, Phone, Radio, RefreshCw, Truck } from "lucide-react"
+import { CheckCircle2, MapPin, Navigation, Phone, QrCode, Radio, RefreshCw, Truck } from "lucide-react"
 import { createClient } from "@/utils/supabase/client"
+import { LeitorQr, type ResultadoLeitura } from "@/components/leitor-qr"
+import { lerTextoQr, progressoConferencia, type EtapaConferencia, type Leitura } from "@/lib/conferencia-qr"
 
 export type Roteiro = {
   id: string
@@ -20,6 +22,7 @@ export type Roteiro = {
     descricao_carga: string | null; peso_kg: number | null; observacoes: string | null
     itens?: { codigo: string | null; descricao: string; unidade: string | null; quantidade: number }[] | null
     pedido_erp?: string | null
+    leituras?: Leitura[] | null
   }[]
 }
 
@@ -39,6 +42,8 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
   const ultimoEnvioRef = useRef(0)
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null)
   const encerrada = roteiro.status === "concluida" || roteiro.status === "cancelada"
+  // leitor de etiquetas aberto: carga (caminhão inteiro) ou descarga de um cliente (alvo)
+  const [leitor, setLeitor] = useState<{ etapa: EtapaConferencia; alvo: string | null } | null>(null)
 
   const recarregar = async () => {
     const { data: r } = await supabase.rpc("ent_motorista_roteiro", { p_token: token })
@@ -89,8 +94,42 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
 
   useEffect(() => () => parar(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Uma etiqueta lida pela câmera */
+  const lerEtiqueta = async (texto: string): Promise<ResultadoLeitura> => {
+    if (!leitor) return { tipo: "erro", titulo: "Leitor fechado" }
+    const et = lerTextoQr(texto)
+    if (!et) return { tipo: "erro", titulo: "QR code não reconhecido", detalhe: "Leia a etiqueta da ArcoForte impressa na Expedição." }
+    const { data: r, error } = await supabase.rpc("ent_motorista_ler", {
+      p_token: token, p_entrega: et.entrega, p_item: et.item, p_etiqueta: et.etiqueta, p_total: et.total,
+      p_etapa: leitor.etapa, p_alvo: leitor.alvo,
+    })
+    if (error || !r) return { tipo: "erro", titulo: "Não consegui registrar a leitura", detalhe: error?.message || "Verifique a internet e leia de novo." }
+    const res = r as { tipo: ResultadoLeitura["tipo"]; msg: string; destinatario?: string; produto?: string }
+    if (res.tipo === "ok" || res.tipo === "repetida") {
+      const nova: Leitura = { etapa: leitor.etapa, item: et.item, etiqueta: et.etiqueta, total: et.total }
+      setRoteiro(rt => ({ ...rt, entregas: rt.entregas.map(e => e.id === et.entrega ? { ...e, leituras: [...(e.leituras || []), nova] } : e) }))
+      return {
+        tipo: res.tipo,
+        titulo: res.tipo === "ok" ? `✓ ${res.produto || "Peça conferida"}` : "Esta etiqueta já foi lida",
+        detalhe: `${res.destinatario || ""} · etiqueta ${et.etiqueta} de ${et.total}`,
+      }
+    }
+    return { tipo: res.tipo === "alerta" ? "alerta" : "erro", titulo: res.msg, detalhe: res.produto || undefined }
+  }
+
+  const prog = (e: Roteiro["entregas"][number], etapa: EtapaConferencia) => progressoConferencia(e.itens?.length || 0, e.leituras, etapa)
+  const comItens = roteiro.entregas.filter(e => e.itens?.length)
+  const totalProdutos = comItens.reduce((s, e) => s + (e.itens?.length || 0), 0)
+  const cargaCompletos = comItens.reduce((s, e) => s + prog(e, "carga").completos, 0)
+  const cargaEtiquetas = comItens.reduce((s, e) => s + prog(e, "carga").etiquetasLidas, 0)
+
   const marcarEntregue = async (id: string, nome: string) => {
-    const obs = prompt(`Confirmar entrega para ${nome}?\n\nObservação (opcional, ex.: quem recebeu):`)
+    const ent = roteiro.entregas.find(x => x.id === id)
+    const p = ent && ent.itens?.length ? prog(ent, "entrega") : null
+    const aviso = p && p.etiquetasLidas > 0 && p.completos < p.produtos
+      ? `\n\nATENÇÃO: ${p.produtos - p.completos} produto(s) ainda sem todas as etiquetas conferidas na descarga.`
+      : ""
+    const obs = prompt(`Confirmar entrega para ${nome}?${aviso}\n\nObservação (opcional, ex.: quem recebeu):`)
     if (obs === null) return
     const { data: erro, error } = await supabase.rpc("ent_motorista_entregue", { p_token: token, p_entrega: id, p_obs: obs })
     if (error || erro) return toast.error(String(erro || error?.message))
@@ -129,6 +168,22 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
           <button onClick={compartilhando ? parar : iniciar}
             className={`mt-3 w-full rounded-lg py-3 text-base font-semibold text-white ${compartilhando ? "bg-slate-500" : "bg-blue-600"}`}>
             {compartilhando ? "Parar de enviar localização" : "Ligar localização"}
+          </button>
+        </section>
+      )}
+
+      {!encerrada && totalProdutos > 0 && (
+        <section className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-2 font-semibold"><QrCode className="h-5 w-5 text-[#d97021]" /> Conferência da carga</div>
+          <p className="mt-1 text-sm text-slate-600">
+            Antes de sair, leia o QR code de cada etiqueta que subir no caminhão. <b>{cargaCompletos} de {totalProdutos}</b> produtos conferidos ({cargaEtiquetas} etiqueta(s) lida(s)).
+          </p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${totalProdutos ? Math.round((cargaCompletos / totalProdutos) * 100) : 0}%` }} />
+          </div>
+          <button onClick={() => setLeitor({ etapa: "carga", alvo: null })}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#d97021] py-3 text-base font-semibold text-white">
+            <QrCode className="h-5 w-5" /> Ler etiquetas da carga
           </button>
         </section>
       )}
@@ -172,6 +227,15 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
                       </ul>
                     </details>
                   )}
+                  {!!e.itens?.length && (() => {
+                    const pc = prog(e, "carga"), pe = prog(e, "entrega")
+                    return (
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                        <span className={pc.completos === pc.produtos ? "font-semibold text-emerald-700" : "text-slate-500"}>Carregado: {pc.completos}/{pc.produtos}</span>
+                        <span className={pe.completos === pe.produtos ? "font-semibold text-emerald-700" : "text-slate-500"}>Descarregado: {pe.completos}/{pe.produtos}</span>
+                      </div>
+                    )
+                  })()}
                   {e.observacoes && <div className="mt-1 rounded bg-amber-50 p-2 text-sm text-amber-900">{e.observacoes}</div>}
                   {feita && e.entregue_em && <div className="mt-1 text-sm text-emerald-700">Entregue em {new Date(e.entregue_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</div>}
                 </div>
@@ -184,6 +248,12 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
                     className="flex items-center justify-center gap-1 rounded-lg border py-2.5 text-sm font-medium"><MapPin className="h-4 w-4" /> Waze</a>
                   {e.telefone && (
                     <a href={`tel:${e.telefone}`} className="flex items-center justify-center gap-1 rounded-lg border py-2.5 text-sm font-medium"><Phone className="h-4 w-4" /> Ligar</a>
+                  )}
+                  {!encerrada && !!e.itens?.length && (
+                    <button onClick={() => setLeitor({ etapa: "entrega", alvo: e.id })}
+                      className="col-span-2 flex items-center justify-center gap-1 rounded-lg border-2 border-[#d97021] py-2.5 text-sm font-semibold text-[#d97021]">
+                      <QrCode className="h-4 w-4" /> Conferir descarga (ler etiquetas)
+                    </button>
                   )}
                   {!encerrada && (
                     <button onClick={() => marcarEntregue(e.id, e.destinatario)}
@@ -198,6 +268,26 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
         })}
       </ol>
       {roteiro.entregas.length === 0 && <p className="text-center text-sm text-slate-500">Nenhuma entrega nesta viagem ainda.</p>}
+
+      {leitor && (() => {
+        const alvo = leitor.alvo ? roteiro.entregas.find(x => x.id === leitor.alvo) : null
+        const p = alvo ? prog(alvo, "entrega") : null
+        return (
+          <LeitorQr
+            titulo={leitor.etapa === "carga" ? "Conferência da carga" : `Descarga · ${alvo?.destinatario || ""}`}
+            subtitulo="Aponte a câmera para o QR code de cada etiqueta"
+            onLer={lerEtiqueta}
+            onFechar={() => { setLeitor(null); recarregar() }}
+            rodape={
+              <div className="rounded-lg bg-white/10 p-3 text-sm">
+                {p
+                  ? <><b>{p.completos} de {p.produtos}</b> produtos deste cliente conferidos · {p.etiquetasLidas} etiqueta(s)</>
+                  : <><b>{cargaCompletos} de {totalProdutos}</b> produtos da viagem conferidos · {cargaEtiquetas} etiqueta(s)</>}
+              </div>
+            }
+          />
+        )
+      })()}
     </main>
   )
 }

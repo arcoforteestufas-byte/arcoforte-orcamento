@@ -10,6 +10,7 @@ import qrcode from "qrcode-generator"
 import { ArrowLeft, Printer, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { chavesDosItens, type EntregaExpedicao } from "@/lib/entregas-types"
+import { textoQrEtiqueta } from "@/lib/conferencia-qr"
 
 const TAMANHOS = {
   "33x22x3": { w: 33, h: 22, qr: 11, esc: 0.6, colunas: 3, mini: true, rotulo: "33 x 22 mm · 3 colunas" },
@@ -29,8 +30,9 @@ function dataCurta(iso: string | null | undefined) {
 
 function Qr({ texto, mm }: { texto: string; mm: number }) {
   const { n, d } = useMemo(() => {
-    const qr = qrcode(0, "M")
-    qr.addData(texto)
+    // texto só com maiúsculas, números e ":" (modo alfanumérico) e correção L: QR menor, legível na etiqueta de 33 mm
+    const qr = qrcode(0, "L")
+    qr.addData(texto, "Alphanumeric")
     qr.make()
     const n = qr.getModuleCount()
     let d = ""
@@ -45,7 +47,7 @@ function Qr({ texto, mm }: { texto: string; mm: number }) {
   )
 }
 
-type Etiqueta = { chave: string; codigo: string | null; descricao: string; unidade: string | null; quantidade: number; i: number; n: number }
+type Etiqueta = { k: number; chave: string; codigo: string | null; descricao: string; unidade: string | null; quantidade: number; i: number; n: number }
 
 export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const [tamanho, setTamanhoEstado] = useState<Tamanho>("33x22x3")
@@ -69,8 +71,6 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const setEspaco = (v: number) => { setEspacoEstado(v); guardar({ espaco: v }) }
   const chaves = useMemo(() => chavesDosItens(e.itens), [e.itens])
   const [qtds, setQtds] = useState<number[]>(() => e.itens.map(() => 1))
-  const [origem, setOrigem] = useState("")
-  useEffect(() => { setOrigem(window.location.origin) }, [])
 
   // tamanho do papel só desta página (o resto do sistema imprime em A4)
   const t = TAMANHOS[tamanho]
@@ -81,7 +81,7 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const etiquetas: Etiqueta[] = e.itens.flatMap((it, k) => {
     const n = Math.max(0, Math.min(500, Math.floor(qtds[k] || 0)))
     return Array.from({ length: n }, (_, i) => ({
-      chave: chaves[k], codigo: it.codigo, descricao: it.descricao, unidade: it.unidade, quantidade: Number(it.quantidade) || 0, i: i + 1, n,
+      k, chave: chaves[k], codigo: it.codigo, descricao: it.descricao, unidade: it.unidade, quantidade: Number(it.quantidade) || 0, i: i + 1, n,
     }))
   })
 
@@ -94,14 +94,13 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
 
   const local = [e.cidade, e.uf].filter(Boolean).join(" - ")
   const linhaInfo = [local, e.viagem ? `Saída ${dataCurta(e.viagem.saida_prevista)}` : null, e.pedido_erp ? `Ped. ${e.pedido_erp}` : null].filter(Boolean).join(" · ")
-  const linkQr = `${origem}/expedicao/${e.id}`
   const f = (mm: number) => `${(mm * t.esc).toFixed(2)}mm`
 
   const etiquetaMini = (et: Etiqueta, idx: number) => (
     <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta bg-white text-black"
       style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: "1.2mm", boxSizing: "border-box", overflow: "hidden", lineHeight: 1.1 }}>
       <div className="flex" style={{ gap: "1.2mm" }}>
-        {origem ? <Qr texto={linkQr} mm={t.qr} /> : <div style={{ width: `${t.qr}mm`, height: `${t.qr}mm` }} />}
+        <Qr texto={textoQrEtiqueta(e.id, et.k, et.i, et.n)} mm={t.qr} />
         <div className="min-w-0 flex-1">
           <div className="font-bold uppercase line-clamp-2" style={{ fontSize: "2.1mm" }}>{e.destinatario}</div>
           <div className="truncate" style={{ fontSize: "1.7mm", marginTop: "0.3mm" }}>{[e.cidade, e.pedido_erp ? `Ped. ${e.pedido_erp}` : null].filter(Boolean).join(" · ")}</div>
@@ -144,7 +143,7 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-center justify-between">
-          {origem ? <Qr texto={linkQr} mm={t.qr} /> : <div style={{ width: `${t.qr}mm`, height: `${t.qr}mm` }} />}
+          <Qr texto={textoQrEtiqueta(e.id, et.k, et.i, et.n)} mm={t.qr} />
           <div className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: f(2.6), gap: f(1) }}>
             <span className="inline-block border-black" style={{ width: f(3.6), height: f(3.6), borderWidth: "0.35mm" }} /> Conferido
           </div>
@@ -180,7 +179,7 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {larguraPapel} x {t.h} mm</b>{t.colunas > 1 ? " (a fileira inteira)" : ""} e <b>margens: nenhuma</b>. O QR code abre esta separação no celular.
+            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {larguraPapel} x {t.h} mm</b>{t.colunas > 1 ? " (a fileira inteira)" : ""} e <b>margens: nenhuma</b>. O motorista lê o QR code de cada etiqueta na página dele para conferir a carga e a descarga.
           </p>
           {t.colunas > 1 && (
             <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">

@@ -12,6 +12,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import {
   alterarStatusViagem, excluirViagem, marcarEntregue, ordenarPorProximidade, programarEntrega, recalcularRotaViagem, reordenarEntregas,
 } from "@/app/actions/entregas"
+import { leiturasDaViagem } from "@/app/actions/entregas"
+import { progressoConferencia, type Leitura } from "@/lib/conferencia-qr"
 import { STATUS_ENTREGA, STATUS_SEPARACAO, STATUS_VIAGEM, type StatusSeparacao, formatarDuracao, formatarKm, posicaoRecente, type EntEntrega, type EntPainel, type EntViagem } from "@/lib/entregas-types"
 import { cn } from "@/lib/utils"
 import { brlCentavos, formatarData, inputClasse, linkWhatsApp } from "../../../crm/crm-utils"
@@ -27,6 +29,9 @@ export function ViagemClient({ painel, viagem, trilha }: {
   const [editViagem, setEditViagem] = useState(false)
   const [entregaEdit, setEntregaEdit] = useState<EntregaInicial | null>(null)
   const [linkMotorista, setLinkMotorista] = useState("")
+  // etiquetas lidas pelo motorista (carga e descarga), por entrega
+  const [leituras, setLeituras] = useState<Record<string, Leitura[]>>({})
+  useEffect(() => { leiturasDaViagem(viagem.id).then(setLeituras).catch(() => {}) }, [viagem.id])
   const gerente = painel.podeGerenciar
 
   useEffect(() => { setLinkMotorista(`${window.location.origin}/motorista/${viagem.token_motorista}`) }, [viagem.token_motorista])
@@ -200,6 +205,7 @@ export function ViagemClient({ painel, viagem, trilha }: {
             <ol className="divide-y">
               {paradas.map((e, i) => <Parada key={e.id} e={e} i={i} total={paradas.length} gerente={gerente} cor={cor} trechoKm={trechoDe(e)} origemNome={origem.nome}
                 sep={e.itens?.length ? (painel.separacoes?.[e.id] || { status: "pendente", divergencia: false }) : null}
+                leituras={leituras[e.id] || []}
                 onSubir={() => mover(i, -1)} onDescer={() => mover(i, 1)} onEditar={() => setEntregaEdit(e)}
                 onEntregue={(v) => executar(marcarEntregue(e.id, v), v ? "Marcada como entregue" : "Desmarcada")}
                 onTirar={() => { if (confirm(`Tirar "${e.destinatario}" desta viagem? Ela volta para "a programar".`)) executar(programarEntrega(e.id, null), "Entrega voltou para a programar") }} />)}
@@ -275,9 +281,10 @@ export function ViagemClient({ painel, viagem, trilha }: {
   )
 }
 
-function Parada({ e, i, total, gerente, cor, trechoKm, origemNome, sep, onSubir, onDescer, onEditar, onEntregue, onTirar }: {
+function Parada({ e, i, total, gerente, cor, trechoKm, origemNome, sep, leituras, onSubir, onDescer, onEditar, onEntregue, onTirar }: {
   e: EntEntrega; i: number; total: number; gerente: boolean; cor: string; trechoKm: number | null; origemNome: string
   sep: { status: StatusSeparacao; divergencia: boolean } | null
+  leituras: Leitura[]
   onSubir: () => void; onDescer: () => void; onEditar: () => void; onEntregue: (v: boolean) => void; onTirar: () => void
 }) {
   const st = STATUS_ENTREGA[e.status]
@@ -326,6 +333,15 @@ function Parada({ e, i, total, gerente, cor, trechoKm, origemNome, sep, onSubir,
             </ul>
           </details>
         )}
+        {!!e.itens?.length && leituras.length > 0 && (() => {
+          const pc = progressoConferencia(e.itens.length, leituras, "carga"), pe = progressoConferencia(e.itens.length, leituras, "entrega")
+          return (
+            <div className="mt-1 flex flex-wrap gap-x-3 text-xs" title="Etiquetas lidas pelo motorista no QR code">
+              <span className={pc.completos === pc.produtos ? "font-medium text-emerald-700" : "text-muted-foreground"}>QR carga: {pc.completos}/{pc.produtos} produtos{pc.parciais ? ` (${pc.parciais} incompleto)` : ""}</span>
+              <span className={pe.completos === pe.produtos ? "font-medium text-emerald-700" : "text-muted-foreground"}>QR descarga: {pe.completos}/{pe.produtos}</span>
+            </div>
+          )
+        })()}
         {e.obs_motorista && <div className="mt-1 rounded bg-blue-50 px-2 py-1 text-xs text-blue-800">Motorista: {e.obs_motorista}</div>}
       </div>
       {gerente && (
