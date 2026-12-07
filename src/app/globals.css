@@ -132,4 +132,10 @@
   body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .proposta-print-container { width: 100%; max-width: none; background: white; color: black; }
   .prose { max-width: none !important; }
+  /* o app ocupa a tela com rolagem interna (h-screen + overflow): no papel precisa crescer para as páginas seguintes saírem */
+  html, body { height: auto !important; overflow: visible !important; }
+  .app-shell { display: block !important; height: auto !important; overflow: visible !important; }
+  /* lista de separação da Expedição: cada folha começa em página nova */
+  .folha-impressa + .folha-impressa { break-before: page; }
+  .folha-impressa thead { display: table-header-group; }
 }

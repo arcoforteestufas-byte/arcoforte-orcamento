@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { ArrowLeft, Check, Layers, PackageCheck, Printer } from "lucide-react"
+import { ListaImpressaLote } from "../lista-impressa"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { finalizarSeparacaoLote, iniciarSeparacaoLote, marcarSeparacaoLote } from "@/app/actions/expedicao"
@@ -110,7 +111,9 @@ export function LoteClient({ entregas }: { entregas: EntregaExpedicao[] }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 pb-28">
+    <>
+    <ListaImpressaLote entregas={doLote} marcas={marcas} />
+    <div className="print:hidden mx-auto w-full max-w-3xl space-y-4 pb-28">
       <div className="flex items-center justify-between gap-2 print:hidden">
         <Link href="/expedicao" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Expedição</Link>
         <button onClick={() => window.print()} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><Printer className="h-4 w-4" /> Imprimir lista</button>
@@ -280,5 +283,6 @@ export function LoteClient({ entregas }: { entregas: EntregaExpedicao[] }) {
         </div>
       )}
     </div>
+    </>
   )
 }
