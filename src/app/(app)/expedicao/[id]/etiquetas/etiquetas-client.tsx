@@ -12,10 +12,11 @@ import { Button } from "@/components/ui/button"
 import { chavesDosItens, type EntregaExpedicao } from "@/lib/entregas-types"
 
 const TAMANHOS = {
-  "100x50": { w: 100, h: 50, qr: 20, esc: 1, rotulo: "100 x 50 mm" },
-  "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, rotulo: "100 x 75 mm" },
-  "100x150": { w: 100, h: 150, qr: 45, esc: 1.9, rotulo: "100 x 150 mm (etiqueta de envio)" },
-  "60x40": { w: 60, h: 40, qr: 14, esc: 0.72, rotulo: "60 x 40 mm" },
+  "33x22x3": { w: 33, h: 22, qr: 11, esc: 0.6, colunas: 3, mini: true, rotulo: "33 x 22 mm · 3 colunas" },
+  "100x50": { w: 100, h: 50, qr: 20, esc: 1, colunas: 1, mini: false, rotulo: "100 x 50 mm" },
+  "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, colunas: 1, mini: false, rotulo: "100 x 75 mm" },
+  "100x150": { w: 100, h: 150, qr: 45, esc: 1.9, colunas: 1, mini: false, rotulo: "100 x 150 mm (etiqueta de envio)" },
+  "60x40": { w: 60, h: 40, qr: 14, esc: 0.72, colunas: 1, mini: false, rotulo: "60 x 40 mm" },
 } as const
 type Tamanho = keyof typeof TAMANHOS
 
@@ -47,7 +48,25 @@ function Qr({ texto, mm }: { texto: string; mm: number }) {
 type Etiqueta = { chave: string; codigo: string | null; descricao: string; unidade: string | null; quantidade: number; i: number; n: number }
 
 export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
-  const [tamanho, setTamanho] = useState<Tamanho>("100x50")
+  const [tamanho, setTamanhoEstado] = useState<Tamanho>("33x22x3")
+  // rolo de várias colunas: margem da esquerda e espaço entre as etiquetas (mm), para calibrar
+  const [margem, setMargemEstado] = useState(2)
+  const [espaco, setEspacoEstado] = useState(3)
+  // lembra o tamanho e a calibração neste computador
+  useEffect(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem("etiquetas-expedicao") || "{}")
+      if (g.tamanho && g.tamanho in TAMANHOS) setTamanhoEstado(g.tamanho)
+      if (typeof g.margem === "number") setMargemEstado(g.margem)
+      if (typeof g.espaco === "number") setEspacoEstado(g.espaco)
+    } catch { /* sem armazenamento: usa o padrão */ }
+  }, [])
+  const guardar = (p: Record<string, unknown>) => {
+    try { localStorage.setItem("etiquetas-expedicao", JSON.stringify({ tamanho, margem, espaco, ...p })) } catch { /* ignora */ }
+  }
+  const setTamanho = (v: Tamanho) => { setTamanhoEstado(v); guardar({ tamanho: v }) }
+  const setMargem = (v: number) => { setMargemEstado(v); guardar({ margem: v }) }
+  const setEspaco = (v: number) => { setEspacoEstado(v); guardar({ espaco: v }) }
   const chaves = useMemo(() => chavesDosItens(e.itens), [e.itens])
   const [qtds, setQtds] = useState<number[]>(() => e.itens.map(() => 1))
   const [origem, setOrigem] = useState("")
@@ -55,7 +74,9 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
 
   // tamanho do papel só desta página (o resto do sistema imprime em A4)
   const t = TAMANHOS[tamanho]
-  const estiloPagina = `@media print { @page { size: ${t.w}mm ${t.h}mm; margin: 0; } }`
+  // largura do papel: uma fileira de etiquetas (no rolo de 3 colunas, as 3 lado a lado)
+  const larguraPapel = t.colunas > 1 ? Math.round((margem * 2 + t.w * t.colunas + espaco * (t.colunas - 1)) * 10) / 10 : t.w
+  const estiloPagina = `@media print { @page { size: ${larguraPapel}mm ${t.h}mm; margin: 0; } }`
 
   const etiquetas: Etiqueta[] = e.itens.flatMap((it, k) => {
     const n = Math.max(0, Math.min(500, Math.floor(qtds[k] || 0)))
@@ -64,12 +85,46 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
     }))
   })
 
+  // cada página do rolo é uma fileira (1 etiqueta, ou 3 no rolo de 3 colunas)
+  const fileiras: { et: Etiqueta; idx: number }[][] = []
+  etiquetas.forEach((et, idx) => {
+    if (idx % t.colunas === 0) fileiras.push([])
+    fileiras[fileiras.length - 1].push({ et, idx })
+  })
+
   const local = [e.cidade, e.uf].filter(Boolean).join(" - ")
   const linhaInfo = [local, e.viagem ? `Saída ${dataCurta(e.viagem.saida_prevista)}` : null, e.pedido_erp ? `Ped. ${e.pedido_erp}` : null].filter(Boolean).join(" · ")
   const linkQr = `${origem}/expedicao/${e.id}`
   const f = (mm: number) => `${(mm * t.esc).toFixed(2)}mm`
 
-  const etiquetaJsx = (et: Etiqueta, idx: number) => (
+  const etiquetaMini = (et: Etiqueta, idx: number) => (
+    <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta bg-white text-black"
+      style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: "1.2mm", boxSizing: "border-box", overflow: "hidden", lineHeight: 1.1 }}>
+      <div className="flex" style={{ gap: "1.2mm" }}>
+        {origem ? <Qr texto={linkQr} mm={t.qr} /> : <div style={{ width: `${t.qr}mm`, height: `${t.qr}mm` }} />}
+        <div className="min-w-0 flex-1">
+          <div className="font-bold uppercase line-clamp-2" style={{ fontSize: "2.1mm" }}>{e.destinatario}</div>
+          <div className="truncate" style={{ fontSize: "1.7mm", marginTop: "0.3mm" }}>{[e.cidade, e.pedido_erp ? `Ped. ${e.pedido_erp}` : null].filter(Boolean).join(" · ")}</div>
+          {e.viagem && <div className="truncate" style={{ fontSize: "1.7mm" }}>Saída {dataCurta(e.viagem.saida_prevista)}</div>}
+        </div>
+      </div>
+      <div className="line-clamp-2" style={{ fontSize: "1.75mm", marginTop: "0.6mm" }}>
+        {et.codigo && <b>{et.codigo} </b>}{et.descricao}
+      </div>
+      <div className="flex items-end justify-between" style={{ marginTop: "0.4mm" }}>
+        <div className="whitespace-nowrap">
+          <b style={{ fontSize: "3.2mm" }}>{num(et.quantidade)}</b>
+          <span style={{ fontSize: "1.7mm", marginLeft: "0.5mm" }}>{et.unidade || ""}</span>
+          {et.n > 1 && <span style={{ fontSize: "1.6mm", marginLeft: "1mm" }}>{et.i}/{et.n}</span>}
+        </div>
+        <div className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: "1.6mm", gap: "0.6mm" }}>
+          <span className="inline-block border-black" style={{ width: "2.4mm", height: "2.4mm", borderWidth: "0.25mm" }} /> Conf.
+        </div>
+      </div>
+    </div>
+  )
+
+  const etiquetaJsx = (et: Etiqueta, idx: number) => t.mini ? etiquetaMini(et, idx) : (
     <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta bg-white text-black"
       style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: `${(2.5 * t.esc).toFixed(2)}mm`, boxSizing: "border-box", overflow: "hidden" }}>
       <div className="flex h-full" style={{ gap: f(2) }}>
@@ -125,8 +180,23 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {TAMANHOS[tamanho].rotulo}</b> e <b>margens: nenhuma</b>. O QR code abre esta separação no celular.
+            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {larguraPapel} x {t.h} mm</b>{t.colunas > 1 ? " (a fileira inteira)" : ""} e <b>margens: nenhuma</b>. O QR code abre esta separação no celular.
           </p>
+          {t.colunas > 1 && (
+            <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                Margem esquerda (mm)
+                <input type="number" step={0.5} min={0} max={20} className="h-9 w-24 rounded-md border bg-background px-2 text-right text-sm text-foreground"
+                  value={margem} onChange={x => setMargem(Math.max(0, Math.min(20, Number(x.target.value) || 0)))} />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                Espaço entre colunas (mm)
+                <input type="number" step={0.5} min={0} max={20} className="h-9 w-24 rounded-md border bg-background px-2 text-right text-sm text-foreground"
+                  value={espaco} onChange={x => setEspaco(Math.max(0, Math.min(20, Number(x.target.value) || 0)))} />
+              </label>
+              <p className="max-w-xs text-xs text-muted-foreground">Se a impressão sair deslocada da etiqueta, ajuste aqui (meça o rolo com uma régua). Fica guardado neste computador.</p>
+            </div>
+          )}
         </header>
 
         <section className="rounded-xl border bg-background shadow-sm">
@@ -153,19 +223,21 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">Prévia</h2>
             <div className="flex flex-wrap gap-3">
-              {etiquetas.slice(0, 2).map((et, idx) => (
+              {etiquetas.slice(0, Math.max(2, t.colunas)).map((et, idx) => (
                 <div key={idx} className="rounded-sm shadow ring-1 ring-black/10">{etiquetaJsx(et, idx)}</div>
               ))}
             </div>
-            {etiquetas.length > 2 && <p className="text-xs text-muted-foreground">Mostrando 2 de {etiquetas.length} etiquetas.</p>}
+            {etiquetas.length > Math.max(2, t.colunas) && <p className="text-xs text-muted-foreground">Mostrando {Math.max(2, t.colunas)} de {etiquetas.length} etiquetas{t.colunas > 1 ? ` · ${fileiras.length} fileira(s) de ${t.colunas}` : ""}.</p>}
           </section>
         )}
       </div>
 
       {/* ---------------- Papel: uma etiqueta por página ---------------- */}
       <div className="hidden print:block">
-        {etiquetas.map((et, idx) => (
-          <div key={idx} style={{ breakAfter: idx < etiquetas.length - 1 ? "page" : "auto" }}>{etiquetaJsx(et, idx)}</div>
+        {fileiras.map((fila, r) => (
+          <div key={r} className="flex" style={{ width: `${larguraPapel}mm`, height: `${t.h}mm`, paddingLeft: t.colunas > 1 ? `${margem}mm` : 0, gap: t.colunas > 1 ? `${espaco}mm` : 0, boxSizing: "border-box", overflow: "hidden", breakAfter: r < fileiras.length - 1 ? "page" : "auto" }}>
+            {fila.map(({ et, idx }) => etiquetaJsx(et, idx))}
+          </div>
         ))}
       </div>
     </>
