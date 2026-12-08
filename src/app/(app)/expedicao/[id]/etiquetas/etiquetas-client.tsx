@@ -13,7 +13,7 @@ import { chavesDosItens, type EntregaExpedicao } from "@/lib/entregas-types"
 import { textoQrEtiqueta } from "@/lib/conferencia-qr"
 
 const TAMANHOS = {
-  "33x22x3": { w: 33, h: 22, qr: 11, esc: 0.6, colunas: 3, mini: true, faixa: false, rotulo: "33 x 22 mm · 3 colunas" },
+  "33x22x3": { w: 33, h: 22, qr: 14.5, esc: 0.6, colunas: 3, mini: true, faixa: false, rotulo: "33 x 22 mm · 3 colunas" },
   "103x30": { w: 103, h: 30, qr: 24, esc: 0.85, colunas: 1, mini: false, faixa: true, rotulo: "103 x 30 mm" },
   "100x50": { w: 100, h: 50, qr: 20, esc: 1, colunas: 1, mini: false, faixa: false, rotulo: "100 x 50 mm" },
   "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, colunas: 1, mini: false, faixa: false, rotulo: "100 x 75 mm" },
@@ -40,9 +40,16 @@ function Qr({ texto, mm }: { texto: string; mm: number }) {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`
     return { n, d }
   }, [texto])
+  // Cada quadradinho do QR com um número INTEIRO de pontos da impressora térmica (203 dpi = 0,125 mm por ponto):
+  // quadradinhos de tamanhos desiguais deixam o QR ilegível. Margem branca de 2 quadradinhos em volta.
+  const ponto = 0.125
+  const margem = 2
+  const modulo = Math.max(2 * ponto, Math.floor(mm / (n + 2 * margem) / ponto) * ponto)
+  const lado = modulo * (n + 2 * margem)
   return (
-    <svg viewBox={`-1 -1 ${n + 2} ${n + 2}`} style={{ width: `${mm}mm`, height: `${mm}mm` }} shapeRendering="crispEdges" aria-label="QR code">
-      <rect x={-1} y={-1} width={n + 2} height={n + 2} fill="#fff" />
+    <svg viewBox={`${-margem} ${-margem} ${n + 2 * margem} ${n + 2 * margem}`} style={{ width: `${lado}mm`, height: `${lado}mm`, flex: "none" }}
+      shapeRendering="crispEdges" aria-label="QR code">
+      <rect x={-margem} y={-margem} width={n + 2 * margem} height={n + 2 * margem} fill="#fff" />
       <path d={d} fill="#000" />
     </svg>
   )
@@ -98,28 +105,25 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const f = (mm: number) => `${(mm * t.esc).toFixed(2)}mm`
 
   const etiquetaMini = (et: Etiqueta, idx: number) => (
-    <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta bg-white text-black"
-      style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: "1.2mm", boxSizing: "border-box", overflow: "hidden", lineHeight: 1.1 }}>
-      <div className="flex" style={{ gap: "1.2mm" }}>
+    <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta flex flex-col bg-white text-black"
+      style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: "1mm", boxSizing: "border-box", overflow: "hidden", lineHeight: 1.1 }}>
+      <div className="flex" style={{ gap: "0.8mm" }}>
         <Qr texto={textoQrEtiqueta(e.id, et.k, et.i, et.n)} mm={t.qr} />
-        <div className="min-w-0 flex-1">
-          <div className="font-bold uppercase line-clamp-2" style={{ fontSize: "2.1mm" }}>{e.destinatario}</div>
-          <div className="truncate" style={{ fontSize: "1.7mm", marginTop: "0.3mm" }}>{[e.cidade, e.pedido_erp ? `Ped. ${e.pedido_erp}` : null].filter(Boolean).join(" · ")}</div>
-          {e.viagem && <div className="truncate" style={{ fontSize: "1.7mm" }}>Saída {dataCurta(e.viagem.saida_prevista)}</div>}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="font-bold uppercase line-clamp-2" style={{ fontSize: "1.9mm" }}>{e.destinatario}</div>
+          <div className="truncate" style={{ fontSize: "1.6mm", marginTop: "0.2mm" }}>{[e.pedido_erp ? `Ped. ${e.pedido_erp}` : null, e.viagem ? `Saída ${dataCurta(e.viagem.saida_prevista)}` : null].filter(Boolean).join(" · ") || e.cidade}</div>
+          <div className="mt-auto whitespace-nowrap leading-none">
+            <b style={{ fontSize: "3.2mm" }}>{num(et.quantidade)}</b>
+            <span style={{ fontSize: "1.6mm", marginLeft: "0.4mm" }}>{et.unidade || ""}</span>
+            {et.n > 1 && <span style={{ fontSize: "1.6mm", marginLeft: "0.8mm" }}>{et.i}/{et.n}</span>}
+          </div>
+          <div className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: "1.6mm", gap: "0.5mm", marginTop: "0.4mm" }}>
+            <span className="inline-block border-black" style={{ width: "2.2mm", height: "2.2mm", borderWidth: "0.25mm" }} /> Conf.
+          </div>
         </div>
       </div>
-      <div className="line-clamp-2" style={{ fontSize: "1.75mm", marginTop: "0.6mm" }}>
+      <div className="line-clamp-2" style={{ fontSize: "1.6mm", marginTop: "0.4mm" }}>
         {et.codigo && <b>{et.codigo} </b>}{et.descricao}
-      </div>
-      <div className="flex items-end justify-between" style={{ marginTop: "0.4mm" }}>
-        <div className="whitespace-nowrap">
-          <b style={{ fontSize: "3.2mm" }}>{num(et.quantidade)}</b>
-          <span style={{ fontSize: "1.7mm", marginLeft: "0.5mm" }}>{et.unidade || ""}</span>
-          {et.n > 1 && <span style={{ fontSize: "1.6mm", marginLeft: "1mm" }}>{et.i}/{et.n}</span>}
-        </div>
-        <div className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: "1.6mm", gap: "0.6mm" }}>
-          <span className="inline-block border-black" style={{ width: "2.4mm", height: "2.4mm", borderWidth: "0.25mm" }} /> Conf.
-        </div>
       </div>
     </div>
   )
