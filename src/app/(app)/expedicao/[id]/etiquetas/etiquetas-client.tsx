@@ -14,6 +14,7 @@ import { textoQrEtiqueta } from "@/lib/conferencia-qr"
 
 const TAMANHOS = {
   "33x22x3": { w: 33, h: 22, qr: 14.5, esc: 0.6, colunas: 3, mini: true, faixa: false, rotulo: "33 x 22 mm · 3 colunas" },
+  "100x30": { w: 100, h: 30, qr: 24, esc: 0.85, colunas: 1, mini: false, faixa: true, rotulo: "100 x 30 mm (rolo de 103 mm)" },
   "103x30": { w: 103, h: 30, qr: 24, esc: 0.85, colunas: 1, mini: false, faixa: true, rotulo: "103 x 30 mm" },
   "100x50": { w: 100, h: 50, qr: 20, esc: 1, colunas: 1, mini: false, faixa: false, rotulo: "100 x 50 mm" },
   "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, colunas: 1, mini: false, faixa: false, rotulo: "100 x 75 mm" },
