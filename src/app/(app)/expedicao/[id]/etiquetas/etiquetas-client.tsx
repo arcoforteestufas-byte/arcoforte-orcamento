@@ -13,11 +13,12 @@ import { chavesDosItens, type EntregaExpedicao } from "@/lib/entregas-types"
 import { textoQrEtiqueta } from "@/lib/conferencia-qr"
 
 const TAMANHOS = {
-  "33x22x3": { w: 33, h: 22, qr: 11, esc: 0.6, colunas: 3, mini: true, rotulo: "33 x 22 mm · 3 colunas" },
-  "100x50": { w: 100, h: 50, qr: 20, esc: 1, colunas: 1, mini: false, rotulo: "100 x 50 mm" },
-  "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, colunas: 1, mini: false, rotulo: "100 x 75 mm" },
-  "100x150": { w: 100, h: 150, qr: 45, esc: 1.9, colunas: 1, mini: false, rotulo: "100 x 150 mm (etiqueta de envio)" },
-  "60x40": { w: 60, h: 40, qr: 14, esc: 0.72, colunas: 1, mini: false, rotulo: "60 x 40 mm" },
+  "33x22x3": { w: 33, h: 22, qr: 11, esc: 0.6, colunas: 3, mini: true, faixa: false, rotulo: "33 x 22 mm · 3 colunas" },
+  "103x30": { w: 103, h: 30, qr: 24, esc: 0.85, colunas: 1, mini: false, faixa: true, rotulo: "103 x 30 mm" },
+  "100x50": { w: 100, h: 50, qr: 20, esc: 1, colunas: 1, mini: false, faixa: false, rotulo: "100 x 50 mm" },
+  "100x75": { w: 100, h: 75, qr: 28, esc: 1.25, colunas: 1, mini: false, faixa: false, rotulo: "100 x 75 mm" },
+  "100x150": { w: 100, h: 150, qr: 45, esc: 1.9, colunas: 1, mini: false, faixa: false, rotulo: "100 x 150 mm (etiqueta de envio)" },
+  "60x40": { w: 60, h: 40, qr: 14, esc: 0.72, colunas: 1, mini: false, faixa: false, rotulo: "60 x 40 mm" },
 } as const
 type Tamanho = keyof typeof TAMANHOS
 
@@ -123,7 +124,37 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
     </div>
   )
 
-  const etiquetaJsx = (et: Etiqueta, idx: number) => t.mini ? etiquetaMini(et, idx) : (
+  // etiqueta baixa e comprida (103 x 30 mm): QR à esquerda e o texto em linhas ao lado
+  const etiquetaFaixa = (et: Etiqueta, idx: number) => (
+    <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta flex bg-white text-black"
+      style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: "2mm", gap: "2.5mm", boxSizing: "border-box", overflow: "hidden", lineHeight: 1.15 }}>
+      <Qr texto={textoQrEtiqueta(e.id, et.k, et.i, et.n)} mm={t.qr} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-start justify-between" style={{ gap: "2mm" }}>
+          <div className="truncate font-bold uppercase" style={{ fontSize: "3.4mm" }}>{e.destinatario}</div>
+          {e.pedido_erp && <div className="whitespace-nowrap font-semibold" style={{ fontSize: "2.6mm" }}>Ped. {e.pedido_erp}</div>}
+        </div>
+        <div className="truncate" style={{ fontSize: "2.4mm" }}>
+          {[[e.cidade, e.uf].filter(Boolean).join(" - "), e.viagem ? `Saída ${dataCurta(e.viagem.saida_prevista)}` : null].filter(Boolean).join(" · ")}
+        </div>
+        <div className="line-clamp-2 border-t border-black" style={{ fontSize: "2.7mm", marginTop: "0.8mm", paddingTop: "0.8mm" }}>
+          {et.codigo && <b>{et.codigo} </b>}{et.descricao}
+        </div>
+        <div className="mt-auto flex items-end justify-between" style={{ gap: "2mm" }}>
+          <div className="whitespace-nowrap leading-none">
+            <b style={{ fontSize: "5mm" }}>{num(et.quantidade)}</b>
+            <span style={{ fontSize: "2.6mm", marginLeft: "0.8mm" }}>{et.unidade || ""}</span>
+            {et.n > 1 && <span className="font-semibold" style={{ fontSize: "2.5mm", marginLeft: "2.5mm" }}>Etiqueta {et.i}/{et.n}</span>}
+          </div>
+          <div className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: "2.5mm", gap: "1mm" }}>
+            <span className="inline-block border-black" style={{ width: "3.4mm", height: "3.4mm", borderWidth: "0.3mm" }} /> Conferido
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  const etiquetaJsx = (et: Etiqueta, idx: number) => t.mini ? etiquetaMini(et, idx) : t.faixa ? etiquetaFaixa(et, idx) : (
     <div key={`${et.chave}-${et.i}-${idx}`} className="etiqueta bg-white text-black"
       style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: `${(2.5 * t.esc).toFixed(2)}mm`, boxSizing: "border-box", overflow: "hidden" }}>
       <div className="flex h-full" style={{ gap: f(2) }}>
