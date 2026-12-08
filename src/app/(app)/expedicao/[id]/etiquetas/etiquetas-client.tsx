@@ -95,7 +95,15 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const giro = rotacao === 90 ? `translateX(${t.h}mm) rotate(90deg)`
     : rotacao === 270 ? `translateY(${larguraPapel}mm) rotate(-90deg)`
     : rotacao === 180 ? `translate(${larguraPapel}mm, ${t.h}mm) rotate(180deg)` : undefined
-  const estiloPagina = `@media print { @page { size: ${paginaW}mm ${paginaH}mm; margin: 0; } }`
+  const estiloPagina = `@media print { @page { size: ${paginaW}mm ${paginaH}mm !important; margin: 0 !important; } html, body { margin: 0 !important; padding: 0 !important; } }`
+  // o tamanho do papel vai no FIM do <head>, depois do CSS geral do sistema (que imprime em A4 com margem)
+  useEffect(() => {
+    const el = document.createElement("style")
+    el.id = "etiquetas-pagina"
+    el.textContent = estiloPagina
+    document.head.appendChild(el)
+    return () => { el.remove() }
+  }, [estiloPagina])
 
   const etiquetas: Etiqueta[] = e.itens.flatMap((it, k) => {
     const n = Math.max(0, Math.min(500, Math.floor(qtds[k] || 0)))
@@ -200,7 +208,6 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
 
   return (
     <>
-      <style>{estiloPagina}</style>
 
       {/* ---------------- Tela: escolher quantas etiquetas e o tamanho ---------------- */}
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-16 print:hidden">
