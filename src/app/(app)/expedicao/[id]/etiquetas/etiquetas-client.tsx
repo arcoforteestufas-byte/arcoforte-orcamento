@@ -62,6 +62,8 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   // rolo de várias colunas: margem da esquerda e espaço entre as etiquetas (mm), para calibrar
   const [margem, setMargemEstado] = useState(2)
   const [espaco, setEspacoEstado] = useState(3)
+  // giro da impressão (alguns drivers de impressora térmica giram a página): 0, 90, 180 ou 270 graus
+  const [rotacao, setRotacaoEstado] = useState<0 | 90 | 180 | 270>(0)
   // lembra o tamanho e a calibração neste computador
   useEffect(() => {
     try {
@@ -69,14 +71,16 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
       if (g.tamanho && g.tamanho in TAMANHOS) setTamanhoEstado(g.tamanho)
       if (typeof g.margem === "number") setMargemEstado(g.margem)
       if (typeof g.espaco === "number") setEspacoEstado(g.espaco)
+      if ([0, 90, 180, 270].includes(g.rotacao)) setRotacaoEstado(g.rotacao)
     } catch { /* sem armazenamento: usa o padrão */ }
   }, [])
   const guardar = (p: Record<string, unknown>) => {
-    try { localStorage.setItem("etiquetas-expedicao", JSON.stringify({ tamanho, margem, espaco, ...p })) } catch { /* ignora */ }
+    try { localStorage.setItem("etiquetas-expedicao", JSON.stringify({ tamanho, margem, espaco, rotacao, ...p })) } catch { /* ignora */ }
   }
   const setTamanho = (v: Tamanho) => { setTamanhoEstado(v); guardar({ tamanho: v }) }
   const setMargem = (v: number) => { setMargemEstado(v); guardar({ margem: v }) }
   const setEspaco = (v: number) => { setEspacoEstado(v); guardar({ espaco: v }) }
+  const setRotacao = (v: 0 | 90 | 180 | 270) => { setRotacaoEstado(v); guardar({ rotacao: v }) }
   const chaves = useMemo(() => chavesDosItens(e.itens), [e.itens])
   const [qtds, setQtds] = useState<number[]>(() => e.itens.map(() => 1))
 
@@ -84,7 +88,14 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
   const t = TAMANHOS[tamanho]
   // largura do papel: uma fileira de etiquetas (no rolo de 3 colunas, as 3 lado a lado)
   const larguraPapel = t.colunas > 1 ? Math.round((margem * 2 + t.w * t.colunas + espaco * (t.colunas - 1)) * 10) / 10 : t.w
-  const estiloPagina = `@media print { @page { size: ${larguraPapel}mm ${t.h}mm; margin: 0; } }`
+  // de lado (90/270): a página vai em pé e o conteúdo gira dentro dela
+  const deLado = rotacao === 90 || rotacao === 270
+  const paginaW = deLado ? t.h : larguraPapel
+  const paginaH = deLado ? larguraPapel : t.h
+  const giro = rotacao === 90 ? `translateX(${t.h}mm) rotate(90deg)`
+    : rotacao === 270 ? `translateY(${larguraPapel}mm) rotate(-90deg)`
+    : rotacao === 180 ? `translate(${larguraPapel}mm, ${t.h}mm) rotate(180deg)` : undefined
+  const estiloPagina = `@media print { @page { size: ${paginaW}mm ${paginaH}mm; margin: 0; } }`
 
   const etiquetas: Etiqueta[] = e.itens.flatMap((it, k) => {
     const n = Math.max(0, Math.min(500, Math.floor(qtds[k] || 0)))
@@ -207,6 +218,15 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
                 {(Object.keys(TAMANHOS) as Tamanho[]).map(k => <option key={k} value={k}>{TAMANHOS[k].rotulo}</option>)}
               </select>
             </label>
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Direção da impressão
+              <select className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={rotacao} onChange={x => setRotacao(Number(x.target.value) as 0 | 90 | 180 | 270)}>
+                <option value={0}>Normal</option>
+                <option value={90}>Girar 90° (sentido horário)</option>
+                <option value={270}>Girar 90° (sentido anti-horário)</option>
+                <option value={180}>Virar de cabeça para baixo</option>
+              </select>
+            </label>
             <Button variant="outline" size="sm" className="h-9" onClick={() => setQtds(e.itens.map(() => 1))}>1 por produto</Button>
             <Button variant="outline" size="sm" className="h-9" onClick={() => setQtds(e.itens.map(it => Math.max(1, Math.min(500, Math.ceil(Number(it.quantidade) || 1)))))}>1 por peça</Button>
             <Button className="ml-auto h-9 gap-1.5 bg-[#d97021] text-white hover:bg-[#c3631b]" disabled={!etiquetas.length} onClick={() => window.print()}>
@@ -214,7 +234,7 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {larguraPapel} x {t.h} mm</b>{t.colunas > 1 ? " (a fileira inteira)" : ""} e <b>margens: nenhuma</b>. O motorista lê o QR code de cada etiqueta na página dele para conferir a carga e a descarga.
+            Na janela de impressão escolha a impressora de etiquetas, com <b>tamanho do papel {paginaW} x {paginaH} mm</b>{t.colunas > 1 ? " (a fileira inteira)" : ""} e <b>margens: nenhuma</b>. O motorista lê o QR code de cada etiqueta na página dele para conferir a carga e a descarga. Se sair torta ou atravessada, troque a <b>Direção da impressão</b>.
           </p>
           {t.colunas > 1 && (
             <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">
@@ -269,8 +289,10 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
       {/* ---------------- Papel: uma etiqueta por página ---------------- */}
       <div className="hidden print:block">
         {fileiras.map((fila, r) => (
-          <div key={r} className="flex" style={{ width: `${larguraPapel}mm`, height: `${t.h}mm`, paddingLeft: t.colunas > 1 ? `${margem}mm` : 0, gap: t.colunas > 1 ? `${espaco}mm` : 0, boxSizing: "border-box", overflow: "hidden", breakAfter: r < fileiras.length - 1 ? "page" : "auto" }}>
-            {fila.map(({ et, idx }) => etiquetaJsx(et, idx))}
+          <div key={r} style={{ width: `${paginaW}mm`, height: `${paginaH}mm`, overflow: "hidden", breakAfter: r < fileiras.length - 1 ? "page" : "auto" }}>
+            <div className="flex" style={{ width: `${larguraPapel}mm`, height: `${t.h}mm`, paddingLeft: t.colunas > 1 ? `${margem}mm` : 0, gap: t.colunas > 1 ? `${espaco}mm` : 0, boxSizing: "border-box", overflow: "hidden", transform: giro, transformOrigin: "top left" }}>
+              {fila.map(({ et, idx }) => etiquetaJsx(et, idx))}
+            </div>
           </div>
         ))}
       </div>
