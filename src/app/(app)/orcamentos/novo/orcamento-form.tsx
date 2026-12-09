@@ -237,10 +237,9 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     if (margemTabela === null || margemTabela === 0) return produtosBase
     return produtosBase.map(p => ({ ...p, preco_unitario: precoComMargem(Number(p.preco_unitario) || 0, margemTabela) }))
   }, [produtosBase, margemTabela])
-  const fmtPct = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 })
   const nomeTabelaPreco = tabelaPreco
-    ? `${tabelaPreco.nome} (${tabelaPreco.margem >= 0 ? "+" : ""}${fmtPct(tabelaPreco.margem)}%)`
-    : (tabelaPrecoId ? "Tabela removida ou desativada" : "Preço de venda do cadastro")
+    ? tabelaPreco.nome
+    : (tabelaPrecoId ? "Tabela removida ou desativada" : "Sem tabela")
   const searchParams = useSearchParams()
   
   const initialCroquiUrl = searchParams.get('croqui_url') || undefined
@@ -1192,16 +1191,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                   <SelectContent>
                     {tabelasPreco.map(t => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.nome} ({t.margem >= 0 ? "+" : ""}{fmtPct(t.margem)}%){t.padrao ? " · padrão" : ""}
+                        {t.nome}
                       </SelectItem>
                     ))}
-                    <SelectItem value="__cadastro">Preço de venda do cadastro (sem tabela)</SelectItem>
+                    {!tabelaPrecoId && <SelectItem value="__cadastro">Sem tabela</SelectItem>}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {resultado.length > 0
                     ? "Ao trocar a tabela, os preços da lista abaixo mudam na hora (as quantidades continuam as mesmas)."
-                    : "Preço de cada item = preço de venda do produto + a margem da tabela, como no Sensio."}
+                    : "Os preços da lista de materiais saem desta tabela."}
                 </p>
               </div>
             )}
