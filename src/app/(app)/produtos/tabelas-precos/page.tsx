@@ -15,7 +15,7 @@ export default async function TabelasPrecosPage() {
         </Link>
         <h2 className="text-3xl font-bold tracking-tight">Tabelas de preços</h2>
         <p className="text-muted-foreground">
-          Importe as tabelas exportadas do Sensio (Vendas → Tabelas de Preços → Ações → Exportar XLSX). No orçamento, o vendedor escolhe qual tabela usar.
+          Igual ao Sensio: cada tabela tem uma margem, aplicada sobre o preço de venda do produto. Ex.: À vista com 3% → R$ 105,00 vira R$ 108,15. No orçamento, o vendedor escolhe a tabela.
         </p>
       </div>
       <TabelasPrecosClient tabelas={tabelas} />

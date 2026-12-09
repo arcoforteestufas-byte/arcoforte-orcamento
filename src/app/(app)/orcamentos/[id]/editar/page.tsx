@@ -99,7 +99,7 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
 
   const { data: clientes } = await clientesQuery
 
-  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao }))
+  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao, margem: t.margem }))
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">
@@ -127,6 +127,7 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
           id: orcamento.id,
           cliente_id: orcamento.cliente_id,
           tabela_preco_id: orcamento.tabela_preco_id ?? null,
+          tabela_preco_margem: orcamento.tabela_preco_margem != null ? Number(orcamento.tabela_preco_margem) : null,
           status: orcamento.status,
           parametros_utilizados: orcamento.parametros_utilizados || {},
           itens: itensFormatados

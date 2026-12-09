@@ -53,7 +53,7 @@ export default async function NovoOrcamentoPage() {
 
   const { data: clientes } = await clientesQuery
 
-  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao }))
+  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao, margem: t.margem }))
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">

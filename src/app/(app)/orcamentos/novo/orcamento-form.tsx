@@ -13,7 +13,7 @@ import { calcularOrcamento, ItemOrcamento, ParametrosEstufa, Produto, RegraCalcu
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { useRouter, useSearchParams } from "next/navigation"
 import { registrarOrcamentoNoLead } from "@/app/actions/crm"
-import { precosDaTabela } from "@/app/actions/tabelas-precos"
+import { precoComMargem } from "@/lib/tabela-preco"
 import { createClient } from "@/utils/supabase/client"
 import { toast } from "sonner"
 import { Previa3D, usePrevia3D } from "./previa-3d"
@@ -206,11 +206,12 @@ type Props = {
   produtos: Produto[]
   clientes: { id: string, nome: string, documento: string | null, cidade_uf: string | null }[]
   /** Tabelas de preços importadas do Sensio (ativas) */
-  tabelasPreco?: { id: string, nome: string, padrao: boolean }[]
+  tabelasPreco?: { id: string, nome: string, padrao: boolean, margem: number }[]
   orcamentoInicial?: {
     id: string
     cliente_id: string
     tabela_preco_id?: string | null
+    tabela_preco_margem?: number | null
     status?: string
     parametros_utilizados: ParametrosEstufa
     itens?: ItemOrcamento[]
@@ -226,29 +227,20 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     if (orcamentoInicial) return orcamentoInicial.tabela_preco_id || ""
     return tabelasPreco.find(t => t.padrao)?.id || ""
   })
-  const [precosTabela, setPrecosTabela] = useState<Record<string, number> | null>(null)
-  const [carregandoPrecos, setCarregandoPrecos] = useState(false)
-  useEffect(() => {
-    let vivo = true
-    if (!tabelaPrecoId) { setPrecosTabela(null); return }
-    setCarregandoPrecos(true)
-    precosDaTabela(tabelaPrecoId)
-      .then(m => { if (vivo) setPrecosTabela(m) })
-      .catch(e => { if (vivo) { setPrecosTabela(null); toast.error("Não consegui carregar a tabela de preços: " + (e?.message || e)) } })
-      .finally(() => { if (vivo) setCarregandoPrecos(false) })
-    return () => { vivo = false }
-  }, [tabelaPrecoId])
-  // Produtos com o preço da tabela escolhida (produto fora da tabela fica com o preço do cadastro)
+  const tabelaPreco = tabelasPreco.find(t => t.id === tabelaPrecoId)
+  // margem da tabela (preço = preço de venda × (1 + margem/100)). Tabela que sumiu: usa a margem salva no orçamento.
+  const margemTabela: number | null = tabelaPreco
+    ? tabelaPreco.margem
+    : (tabelaPrecoId && orcamentoInicial?.tabela_preco_id === tabelaPrecoId ? (orcamentoInicial.tabela_preco_margem ?? null) : null)
+  // Produtos com o preço da tabela escolhida
   const produtos = useMemo<Produto[]>(() => {
-    if (!precosTabela) return produtosBase
-    return produtosBase.map(p => {
-      const preco = precosTabela[String(p.codigo)]
-      return preco === undefined ? p : { ...p, preco_unitario: preco }
-    })
-  }, [produtosBase, precosTabela])
-  const nomeTabelaPreco = tabelasPreco.find(t => t.id === tabelaPrecoId)?.nome
-    || (tabelaPrecoId ? "Tabela removida ou desativada" : "Preço do cadastro de produtos")
-  const semPrecoNaTabela = (codigo: string) => !!precosTabela && precosTabela[String(codigo)] === undefined
+    if (margemTabela === null || margemTabela === 0) return produtosBase
+    return produtosBase.map(p => ({ ...p, preco_unitario: precoComMargem(Number(p.preco_unitario) || 0, margemTabela) }))
+  }, [produtosBase, margemTabela])
+  const fmtPct = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 })
+  const nomeTabelaPreco = tabelaPreco
+    ? `${tabelaPreco.nome} (${tabelaPreco.margem >= 0 ? "+" : ""}${fmtPct(tabelaPreco.margem)}%)`
+    : (tabelaPrecoId ? "Tabela removida ou desativada" : "Preço de venda do cadastro")
   const searchParams = useSearchParams()
   
   const initialCroquiUrl = searchParams.get('croqui_url') || undefined
@@ -278,14 +270,8 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
   // Trocou a tabela de preços: reprecifica a lista já calculada (sem recalcular quantidades)
   const tabelaAplicada = useRef<string | null>(null)
   useEffect(() => {
-    if (carregandoPrecos) return
-    const chave = `${tabelaPrecoId}|${precosTabela ? Object.keys(precosTabela).length : 0}`
-    if (tabelaAplicada.current === null) {
-      // abertura: espera a primeira carga da tabela e mantém os preços já salvos
-      if (tabelaPrecoId && !precosTabela) return
-      tabelaAplicada.current = chave
-      return
-    }
+    const chave = `${tabelaPrecoId}|${margemTabela}`
+    if (tabelaAplicada.current === null) { tabelaAplicada.current = chave; return } // abertura: mantém os preços salvos
     if (tabelaAplicada.current === chave) return
     tabelaAplicada.current = chave
     const porCodigo = new Map(produtos.map(p => [String(p.codigo), p.preco_unitario]))
@@ -293,7 +279,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
       const preco = porCodigo.get(String(item.produto_codigo))
       return preco === undefined ? item : { ...item, preco_unitario: preco, valor_total: preco * item.quantidade_final }
     }))
-  }, [produtos, carregandoPrecos, tabelaPrecoId, precosTabela])
+  }, [produtos, tabelaPrecoId, margemTabela])
   // Estufa em 3D ao lado (tela dividida em telas grandes; janela flutuante nas pequenas)
   const previa = usePrevia3D()
   const dividir = previa.larga && previa.aberta
@@ -982,7 +968,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
             cliente_id: selectedCliente,
             parametros_utilizados: paramsForm,
             valor_total: valorTotal,
-            ...(tabelasPreco.length > 0 ? { tabela_preco_id: tabelaPrecoId || null } : {})
+            ...(tabelasPreco.length > 0 ? { tabela_preco_id: tabelaPrecoId || null, tabela_preco_margem: tabelaPrecoId ? margemTabela : null } : {})
           })
           .eq('id', orcamentoId)
 
@@ -1005,7 +991,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
             status: 'Rascunho',
             parametros_utilizados: paramsForm,
             valor_total: valorTotal,
-            ...(tabelaPrecoId ? { tabela_preco_id: tabelaPrecoId } : {}),
+            ...(tabelaPrecoId ? { tabela_preco_id: tabelaPrecoId, tabela_preco_margem: margemTabela } : {}),
             ...(leadIdCrm ? { lead_id: leadIdCrm } : {})
           })
           .select('id')
@@ -1206,18 +1192,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                   <SelectContent>
                     {tabelasPreco.map(t => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.nome}{t.padrao ? " (padrão)" : ""}
+                        {t.nome} ({t.margem >= 0 ? "+" : ""}{fmtPct(t.margem)}%){t.padrao ? " · padrão" : ""}
                       </SelectItem>
                     ))}
-                    {!tabelaPrecoId && <SelectItem value="__cadastro">Preço do cadastro de produtos</SelectItem>}
+                    <SelectItem value="__cadastro">Preço de venda do cadastro (sem tabela)</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {carregandoPrecos
-                    ? "Carregando preços…"
-                    : resultado.length > 0
-                      ? "Ao trocar a tabela, os preços da lista abaixo mudam na hora (as quantidades continuam as mesmas)."
-                      : "Os preços da lista de materiais vêm desta tabela, exportada do Sensio."}
+                  {resultado.length > 0
+                    ? "Ao trocar a tabela, os preços da lista abaixo mudam na hora (as quantidades continuam as mesmas)."
+                    : "Preço de cada item = preço de venda do produto + a margem da tabela, como no Sensio."}
                 </p>
               </div>
             )}
@@ -2649,12 +2633,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 {tabelasPreco.length > 0 && (
                   <CardDescription className="mt-1 text-xs">
                     Preços: <b className="text-slate-700">{nomeTabelaPreco}</b>
-                    {(() => {
-                      const fora = resultado.filter(i => semPrecoNaTabela(i.produto_codigo)).length
-                      return fora > 0
-                        ? <span className="ml-2 text-amber-700">· {fora} item(ns) fora desta tabela (usando o preço do cadastro)</span>
-                        : null
-                    })()}
+
                   </CardDescription>
                 )}
               </div>
