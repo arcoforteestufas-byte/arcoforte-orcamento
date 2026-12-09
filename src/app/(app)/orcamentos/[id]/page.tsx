@@ -92,6 +92,11 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
               <Badge variant="outline" className={insumos ? "border-sky-300 bg-sky-50 text-sky-800 text-sm" : "border-orange-300 bg-orange-50 text-orange-800 text-sm"}>
                 {insumos ? "Insumos" : "Estufa"}
               </Badge>
+              {orcamento.parametros_utilizados?.pedido_sensio && (
+                <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 text-sm">
+                  Pedido Sensio {orcamento.parametros_utilizados.pedido_sensio}
+                </Badge>
+              )}
             </h2>
             <p className="text-muted-foreground">
               ID: #{orcamento.id.split('-')[0].toUpperCase()}
