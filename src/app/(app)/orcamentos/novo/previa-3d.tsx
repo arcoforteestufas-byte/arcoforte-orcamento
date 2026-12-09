@@ -109,7 +109,7 @@ export function Previa3D({ params, aberta, setAberta, encaixada }: {
 
   // o mesmo elemento muda de classe (encaixado / flutuante / tela cheia) para o 3D não recarregar
   const classe = cheia
-    ? "fixed inset-3 z-[60] md:inset-6"
+    ? "fixed inset-x-3 bottom-3 top-[4.25rem] z-[60] md:inset-x-6 md:bottom-6 md:top-[4.75rem]"
     : encaixada
       ? "relative h-full"
       : "fixed bottom-40 right-3 z-40 h-[260px] w-[calc(100vw-1.5rem)] sm:w-[420px] md:bottom-6 md:right-6 md:h-[320px]"
@@ -123,19 +123,25 @@ export function Previa3D({ params, aberta, setAberta, encaixada }: {
             {params["n_modulos"]} × {String(params["largura_modulo"]).replace(".", ",")} m · {params["n_vaos"]} vãos
           </span>
         </span>
-        <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => setCheia(!cheia)} title={cheia ? "Voltar (Esc)" : "Tela cheia"}>
+        <button type="button"
+          className={cheia
+            ? "inline-flex items-center gap-1.5 rounded-lg bg-[#d97021] px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-[#c3631b]"
+            : "inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-slate-700 hover:bg-muted hover:text-foreground"}
+          onClick={() => setCheia(!cheia)} title={cheia ? "Sair da tela cheia (Esc)" : "Tela cheia"}>
           {cheia ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          <span className="hidden sm:inline">{cheia ? "Voltar" : "Tela cheia"}</span>
+          <span className={cheia ? "" : "hidden sm:inline"}>{cheia ? "Sair da tela cheia" : "Tela cheia"}</span>
         </button>
-        <button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={esconder} title="Esconder o 3D">
-          <X className="h-4 w-4" />
+        <button type="button" className="rounded p-1 text-slate-700 hover:bg-muted hover:text-foreground" onClick={esconder} title="Esconder o 3D" aria-label="Esconder o 3D">
+          <X className="h-5 w-5" />
         </button>
       </div>
       <div className="relative min-h-0 flex-1 bg-slate-100">
         {src && (
           <iframe ref={frame} src={src} title="Estufa em 3D" className="h-full w-full border-0"
             onLoad={() => {
+              try {
+                frame.current?.contentWindow?.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Escape") setCheia(false) })
+              } catch { /* outro site: só o Esc da página funciona */ }
               pronto.current = true
               setCarregado(true)
               // o 3D abriu com as medidas da hora em que foi aberto: manda as atuais
