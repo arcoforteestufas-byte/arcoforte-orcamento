@@ -124,6 +124,13 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
   const [fotoSalva, setFotoSalva] = useState<string | null>(() => (orcamentoInicial ? "__inicial" : null))
   useEffect(() => { if (fotoSalva === "__inicial") setFotoSalva(foto) }, [fotoSalva, foto])
   const salvoSemAlteracoes = !!idSalvo && fotoSalva === foto
+  // avisa a chave Estufa/Insumos que há dados não salvos
+  const alterado = linhas.length > 0 && !salvoSemAlteracoes
+  useEffect(() => {
+    if (alterado) document.body.dataset.orcamentoAlterado = "1"
+    else delete document.body.dataset.orcamentoAlterado
+    return () => { delete document.body.dataset.orcamentoAlterado }
+  }, [alterado])
   const destinoAvancar = (id: string) => (leadIdCrm ? `/crm/lead/${leadIdCrm}?salvo=${id}` : `/orcamentos/${id}`)
 
   const salvar = async (avancar: boolean) => {
@@ -205,7 +212,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
   }
 
   const botoes = (grande = false) => (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn("grid gap-2", grande ? "grid-cols-2" : "grid-cols-1")}>
       <Button variant="outline" onClick={() => salvar(false)} disabled={salvando || salvoSemAlteracoes}
         className={cn("gap-2 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white", grande && "py-6")}>
         {salvoSemAlteracoes ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}

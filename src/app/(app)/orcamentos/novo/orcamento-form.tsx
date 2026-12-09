@@ -940,6 +940,14 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
   useEffect(() => { if (fotoSalva === "__inicial") setFotoSalva(fotoAtual) }, [fotoSalva, fotoAtual])
   const salvoSemAlteracoes = !!idSalvo && fotoSalva === fotoAtual
 
+  // avisa a chave Estufa/Insumos que há dados não salvos
+  const alteradoNaoSalvo = (resultado.length > 0 || !!larguraTotal || !!paramsForm['n_modulos']) && !salvoSemAlteracoes
+  useEffect(() => {
+    if (alteradoNaoSalvo) document.body.dataset.orcamentoAlterado = "1"
+    else delete document.body.dataset.orcamentoAlterado
+    return () => { delete document.body.dataset.orcamentoAlterado }
+  }, [alteradoNaoSalvo])
+
   /** Para onde vai o botão Avançar */
   const destinoAvancar = (id: string) => (leadIdCrm ? `/crm/lead/${leadIdCrm}?salvo=${id}` : `/orcamentos/${id}`)
   const rotuloAvancar = leadIdCrm ? "Avançar para o lead" : "Avançar"

@@ -3,6 +3,7 @@ import { OrcamentoForm } from "./orcamento-form"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
 import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
 import { EscolherTipoOrcamento } from "./escolher-tipo"
+import { TrocarTipoOrcamento } from "./trocar-tipo"
 import { InsumosForm } from "./insumos-form"
 import { buscarTodosProdutosAtivos } from "@/lib/produtos-todos"
 
@@ -68,9 +69,12 @@ export default async function NovoOrcamentoPage({ searchParams }: { searchParams
   if (tipo === "insumos") {
     return (
       <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos</h2>
-          <p className="text-muted-foreground">Escolha os produtos e as quantidades: plástico filme, tela ou qualquer item.</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos</h2>
+            <p className="text-muted-foreground">Escolha os produtos e as quantidades: plástico filme, tela ou qualquer item.</p>
+          </div>
+          <TrocarTipoOrcamento atual="insumos" query={query} />
         </div>
         <InsumosForm produtos={(await buscarTodosProdutosAtivos(supabaseAdmin)) as any} clientes={clientes || []} tabelasPreco={tabelasPreco} />
       </div>
@@ -79,13 +83,14 @@ export default async function NovoOrcamentoPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Novo Orçamento Rápido</h2>
+          <h2 className="text-3xl font-bold tracking-tight">Orçamento de estufa</h2>
           <p className="text-muted-foreground">
             Preencha as especificações técnicas da estufa para gerar a lista de materiais.
           </p>
         </div>
+        <TrocarTipoOrcamento atual="estufa" query={query} />
       </div>
 
       <OrcamentoForm 
