@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CalculadoraFrete, type DestinoFrete } from "../../entregas/calculadora-frete"
 import { CroquiPicker } from "./croqui-picker"
 import { CulturaSelect } from "./cultura-select"
+import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
 
 // Helpers de data em horário local, pra não sofrer o desvio de fuso
 // que "new Date('YYYY-MM-DD')" (interpretado como UTC) costuma causar.
@@ -53,6 +54,7 @@ function enderecoDoCliente(orcamento: any) {
 }
 
 export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orcamento: any; somenteLeitura?: boolean }) {
+  const insumos = ehOrcamentoInsumos(orcamento)
   const router = useRouter()
   const clienteEndereco = enderecoDoCliente(orcamento)
 
@@ -295,6 +297,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
             )}
           </div>
           <div className="grid grid-cols-2 gap-4">
+            {!insumos && (
             <div className="space-y-2">
               <Label>Cultura / Uso da Estufa</Label>
               <CulturaSelect
@@ -302,6 +305,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
                 onChange={v => setFormData({ ...formData, cultura: v })}
               />
             </div>
+            )}
             <div className="space-y-2">
               <Label>Prazo de Entrega</Label>
               <Input
@@ -311,7 +315,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
               />
             </div>
           </div>
-          <CroquiPicker orcamentoId={orcamento.id} parametrosUtilizados={orcamento.parametros_utilizados} />
+          {!insumos && <CroquiPicker orcamentoId={orcamento.id} parametrosUtilizados={orcamento.parametros_utilizados} />}
         </CardContent>
       </Card>
 

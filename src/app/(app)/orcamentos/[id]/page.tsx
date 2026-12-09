@@ -9,6 +9,7 @@ import { PdfButtons } from "./pdf-buttons"
 import { ItemOrcamento } from "@/utils/engine"
 import { OrcamentoComercial } from "./orcamento-comercial-client"
 import { CompletarClienteDialog } from "./completar-cliente-dialog"
+import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
 
 export default async function OrcamentoViewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -74,6 +75,7 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
     manualOriginalProduto: item.descricao_customizada?.replace('Substituiu: ', '') || ''
   }))
 
+  const insumos = ehOrcamentoInsumos(orcamento)
   const formatadorMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
   const dataCriacao = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(orcamento.criado_em))
 
@@ -85,7 +87,12 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">Detalhes do Orçamento</h2>
+            <h2 className="flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight">
+              Detalhes do Orçamento
+              <Badge variant="outline" className={insumos ? "border-sky-300 bg-sky-50 text-sky-800 text-sm" : "border-orange-300 bg-orange-50 text-orange-800 text-sm"}>
+                {insumos ? "Insumos" : "Estufa"}
+              </Badge>
+            </h2>
             <p className="text-muted-foreground">
               ID: #{orcamento.id.split('-')[0].toUpperCase()}
               {orcamento.lead_id && (
@@ -95,6 +102,7 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+        {!insumos && (
         <Link
           href={`/croquis?orc=${orcamento.id}`}
           className={buttonVariants({ variant: "outline", className: "gap-2" })}
@@ -102,6 +110,7 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
           <Box className="h-4 w-4" />
           Ver em 3D
         </Link>
+        )}
         {somenteLeitura ? (
           <Badge variant="outline" className="w-fit bg-slate-50 text-slate-600">Somente leitura</Badge>
         ) : (
@@ -156,20 +165,20 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
 
       <details className="group flex flex-col overflow-hidden rounded-xl bg-card text-sm text-card-foreground ring-1 ring-foreground/10">
         <summary className="cursor-pointer select-none list-none flex items-center justify-between px-4 py-4 font-medium text-base [&::-webkit-details-marker]:hidden">
-          <span>Lista de Materiais Salva</span>
+          <span>{insumos ? "Itens do orçamento" : "Lista de Materiais Salva"}</span>
           <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
         <div className="px-4 pb-4">
           <div className="space-y-6">
             {Array.from(new Set(itensFormatados.map(i => i.grupo_nome))).map(grupo => (
               <div key={grupo}>
-                <h3 className="font-bold border-b pb-2 mb-3 text-slate-700">{grupo}</h3>
+                {!insumos && <h3 className="font-bold border-b pb-2 mb-3 text-slate-700">{grupo}</h3>}
                 <div className="space-y-2">
                   {itensFormatados.filter(i => i.grupo_nome === grupo).map((item, idx) => (
                     <div key={idx} className="flex justify-between items-center text-sm bg-slate-50 p-2 rounded">
                       <div>
                         <span className="font-medium">{item.produto_descricao}</span>
-                        <span className="text-xs text-muted-foreground ml-2">({item.posicao_nome})</span>
+                        {!insumos && <span className="text-xs text-muted-foreground ml-2">({item.posicao_nome})</span>}
                         {item.isManualChange && (
                           <Badge variant="outline" className="ml-2 text-[10px] h-5 bg-orange-50 text-orange-600 border-orange-200">
                             Substituído

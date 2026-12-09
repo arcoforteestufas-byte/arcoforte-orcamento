@@ -2,12 +2,22 @@ import { createAdminClient, obterUsuario } from "@/utils/supabase/server"
 import { OrcamentoForm } from "./orcamento-form"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
 import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
+import { EscolherTipoOrcamento } from "./escolher-tipo"
+import { InsumosForm } from "./insumos-form"
+import { buscarTodosProdutosAtivos } from "@/lib/produtos-todos"
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 export const revalidate = 0
 
-export default async function NovoOrcamentoPage() {
+export default async function NovoOrcamentoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams
+  const query: Record<string, string> = {}
+  for (const [k, v] of Object.entries(sp)) if (typeof v === "string") query[k] = v
+  // vindo de um croqui é sempre estufa; sem tipo escolhido, mostra a escolha
+  const tipo = query.tipo === "insumos" ? "insumos" : (query.tipo === "estufa" || query.croqui_url || query.croqui_id) ? "estufa" : null
+  if (!tipo) return <EscolherTipoOrcamento query={query} />
+
   const supabaseAdmin = await createAdminClient()
 
   const user = await obterUsuario()
@@ -54,6 +64,18 @@ export default async function NovoOrcamentoPage() {
   const { data: clientes } = await clientesQuery
 
   const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao, margem: t.margem }))
+
+  if (tipo === "insumos") {
+    return (
+      <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos</h2>
+          <p className="text-muted-foreground">Escolha os produtos e as quantidades: plástico filme, tela ou qualquer item.</p>
+        </div>
+        <InsumosForm produtos={(await buscarTodosProdutosAtivos(supabaseAdmin)) as any} clientes={clientes || []} tabelasPreco={tabelasPreco} />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">

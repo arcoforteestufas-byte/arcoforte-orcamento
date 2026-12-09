@@ -7,6 +7,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
 import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
+import { InsumosForm } from "../../novo/insumos-form"
+import { buscarTodosProdutosAtivos } from "@/lib/produtos-todos"
+import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -100,6 +103,37 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
   const { data: clientes } = await clientesQuery
 
   const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao, margem: t.margem }))
+
+  if (ehOrcamentoInsumos(orcamento)) {
+    return (
+      <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
+        <div className="flex items-center gap-4">
+          <Link href={`/orcamentos/${orcamento.id}`} className={buttonVariants({ variant: "outline", size: "icon" })} aria-label="Voltar ao orçamento">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos #ORC-{orcamento.id.split('-')[0].toUpperCase()}</h2>
+            <p className="text-muted-foreground">Altere o cliente, os produtos ou as quantidades.</p>
+          </div>
+        </div>
+        <InsumosForm
+          produtos={(await buscarTodosProdutosAtivos(supabaseAdmin)) as any}
+          clientes={clientes || []}
+          tabelasPreco={tabelasPreco}
+          orcamentoInicial={{
+            id: orcamento.id,
+            cliente_id: orcamento.cliente_id,
+            tabela_preco_id: orcamento.tabela_preco_id ?? null,
+            tabela_preco_margem: orcamento.tabela_preco_margem != null ? Number(orcamento.tabela_preco_margem) : null,
+            itens: itensFormatados.map(i => ({
+              produto_codigo: i.produto_codigo, produto_descricao: i.produto_descricao, unidade: i.unidade,
+              quantidade: i.quantidade_final, preco_unitario: i.preco_unitario,
+            })),
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">

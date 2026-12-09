@@ -25,6 +25,7 @@ export default async function OrcamentosPage() {
       valor_total,
       status,
       criado_em,
+      tipo_orcamento:parametros_utilizados->>tipo_orcamento,
       clientes (
         nome
       )
@@ -105,6 +106,11 @@ export default async function OrcamentosPage() {
                   <TableRow key={orc.id}>
                     <TableCell className="font-medium">
                       #ORC-{orc.id.split('-')[0].toUpperCase()}
+                      <span className={orc.tipo_orcamento === "insumos"
+                        ? "ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800 ring-1 ring-sky-200"
+                        : "ml-2 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 ring-1 ring-orange-200"}>
+                        {orc.tipo_orcamento === "insumos" ? "Insumos" : "Estufa"}
+                      </span>
                     </TableCell>
                     <TableCell>{orc.clientes?.nome}</TableCell>
                     <TableCell>{formatadorData.format(new Date(orc.criado_em))}</TableCell>

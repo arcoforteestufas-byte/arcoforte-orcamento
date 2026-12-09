@@ -1,3 +1,5 @@
+import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
+
 // Campos que não são pedidos na criação do orçamento, mas são obrigatórios
 // para gerar a proposta comercial (preenchidos em "Detalhes Comerciais & Logística").
 // Usado tanto no popup de aviso (clique do botão) quanto na trava da página /proposta.
@@ -18,7 +20,9 @@ export const CAMPOS_OBRIGATORIOS_CLIENTE: { campo: string; label: string }[] = [
 ]
 
 export function getCamposFaltando(orcamento: any) {
-  const faltandoOrcamento = CAMPOS_OBRIGATORIOS_PROPOSTA.filter(
+  // orçamento de insumos não tem "cultura / uso da estufa"
+  const insumos = ehOrcamentoInsumos(orcamento)
+  const faltandoOrcamento = CAMPOS_OBRIGATORIOS_PROPOSTA.filter(c => !(insumos && c.campo === "cultura")).filter(
     ({ campo }) => !orcamento?.[campo] || String(orcamento[campo]).trim() === ""
   )
 
