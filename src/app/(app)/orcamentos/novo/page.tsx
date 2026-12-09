@@ -1,6 +1,7 @@
 import { createAdminClient, obterUsuario } from "@/utils/supabase/server"
 import { OrcamentoForm } from "./orcamento-form"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
+import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -52,6 +53,8 @@ export default async function NovoOrcamentoPage() {
 
   const { data: clientes } = await clientesQuery
 
+  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao }))
+
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">
       <div className="flex items-center justify-between">
@@ -68,6 +71,7 @@ export default async function NovoOrcamentoPage() {
         regras={regrasComExplicacao as any} 
         produtos={produtos || []} 
         clientes={clientes || []}
+        tabelasPreco={tabelasPreco}
       />
     </div>
   )

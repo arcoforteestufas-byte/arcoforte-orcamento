@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Boxes } from "lucide-react"
+import { Boxes, Tags } from "lucide-react"
 import { createClient } from "@/utils/supabase/server"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -24,6 +24,10 @@ export default async function ProdutosPage() {
           <Link href="/produtos/catalogo-3d" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
             <Boxes className="h-4 w-4" />
             Catálogo de peças 3D
+          </Link>
+          <Link href="/produtos/tabelas-precos" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+            <Tags className="h-4 w-4" />
+            Tabelas de preços
           </Link>
           <XlsxUploader />
         </div>

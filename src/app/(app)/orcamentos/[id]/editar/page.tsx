@@ -6,6 +6,7 @@ import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
+import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -98,6 +99,8 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
 
   const { data: clientes } = await clientesQuery
 
+  const tabelasPreco = (await listarTabelasPrecos(true)).map(t => ({ id: t.id, nome: t.nome, padrao: t.padrao }))
+
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">
       <div className="flex items-center gap-4">
@@ -119,9 +122,11 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
         regras={regrasComExplicacao as any}
         produtos={produtos || []}
         clientes={clientes || []}
+        tabelasPreco={tabelasPreco}
         orcamentoInicial={{
           id: orcamento.id,
           cliente_id: orcamento.cliente_id,
+          tabela_preco_id: orcamento.tabela_preco_id ?? null,
           status: orcamento.status,
           parametros_utilizados: orcamento.parametros_utilizados || {},
           itens: itensFormatados
