@@ -28,6 +28,7 @@ import { STATUS_ENTREGA, formatarKm, posicaoRecente, type EntregaDoLead, type En
 import { entregasNaRegiao } from "@/app/actions/entregas"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
+import { ImportarPedidoSensio } from "../../importar-pedido-sensio"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
 
 const ROTULO_ATIVIDADE: Record<string, string> = {
@@ -421,8 +422,9 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           {aba === "negocio" && (<>
           <Cartao titulo="Negócio: orçamento → proposta → contrato" icone={<FileText className="h-4 w-4 text-muted-foreground" />}
             acoes={podeEditar && (
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap justify-end gap-1.5">
                 <LigarOrcamento leadId={lead.id} clienteId={lead.cliente_id} onLigado={atualizar} />
+                {(quadro.cargo === "Vendedor" || quadro.isAdmin) && <ImportarPedidoSensio leadId={lead.id} onImportado={atualizar} />}
                 <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={novoOrcamento}>
                   <Plus className="h-4 w-4" /> Novo orçamento
                 </Button>

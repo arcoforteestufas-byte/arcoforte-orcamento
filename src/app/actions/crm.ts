@@ -203,7 +203,7 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
   if (funisR.error || acessosR.error) {
     const msg = (funisR.error || acessosR.error)!.message
     return {
-      ...vazio, userId: user.id, isAdmin, restrito, liberadoVerTodos, ehLogistica,
+      ...vazio, userId: user.id, isAdmin, restrito, liberadoVerTodos, ehLogistica, cargo: String(user.user_metadata?.cargo || ""),
       erro: /crm_funis|crm_funil_usuarios|membros_veem_todos|column/.test(msg) ? MSG_SEM_TABELAS : msg,
     }
   }
@@ -283,6 +283,7 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
     restrito,
     liberadoVerTodos,
     ehLogistica,
+    cargo: String(user.user_metadata?.cargo || ""),
     funisDaFuncao: proprios ? [...proprios] : null,
     somenteLeitura,
   }
