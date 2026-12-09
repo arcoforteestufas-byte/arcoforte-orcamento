@@ -4,6 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Espaçamentos e larguras em px: ao aumentar o TEXTO (preferência de acessibilidade),
+   só as letras crescem e a tela mantém o desenho. Em 100% fica idêntico ao padrão (4px = 0.25rem). */
+@theme {
+  --spacing: 4px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -60,13 +66,13 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.46 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.89 0 0);
+  --input: oklch(0.84 0 0);
+  --ring: oklch(0.6 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -127,7 +133,50 @@
   html {
     font-family: var(--font-geist-sans);
   }
-}@media print {
+}
+
+/* =====================================================================
+   ACESSIBILIDADE
+   - html[data-texto]: tamanho do texto escolhido pelo usuário (botão "Aa" no topo)
+   - html[data-contraste="alto"]: cores mais fortes, ícones mais grossos, bordas visíveis
+   ===================================================================== */
+html[data-texto="grande"] { font-size: 112.5%; }
+html[data-texto="maior"] { font-size: 125%; }
+html[data-texto="maximo"] { font-size: 140%; }
+
+/* textos pequenos escritos em px passam a acompanhar o tamanho escolhido; nada menor que 10px */
+.text-\[8px\], .text-\[9px\] { font-size: 0.625rem; }
+.text-\[10px\] { font-size: 0.625rem; }
+.text-\[11px\] { font-size: 0.6875rem; }
+.text-\[12px\] { font-size: 0.75rem; }
+
+/* foco do teclado sempre visível */
+:focus-visible { outline: 3px solid oklch(0.55 0.2 255); outline-offset: 2px; }
+
+html[data-contraste="alto"] {
+  --foreground: oklch(0.1 0 0);
+  --muted-foreground: oklch(0.3 0 0);
+  --border: oklch(0.62 0 0);
+  --input: oklch(0.45 0 0);
+  --ring: oklch(0.35 0 0);
+}
+/* textos cinza-claros em fundo claro ficam escuros */
+html[data-contraste="alto"] :is(.text-slate-300, .text-slate-400, .text-slate-500, .text-slate-600, .text-gray-400, .text-gray-500, .text-gray-600, .text-neutral-400, .text-neutral-500) { color: oklch(0.3 0.02 260) !important; }
+html[data-contraste="alto"] :is(.text-muted-foreground) { color: oklch(0.3 0 0) !important; }
+/* textos cinza em fundo escuro (resumo do orçamento, barra do celular) ficam claros */
+html[data-contraste="alto"] :is(.text-zinc-400, .text-zinc-500, .text-zinc-300) { color: oklch(0.93 0 0) !important; }
+html[data-contraste="alto"] :is(.text-white\/70, .text-white\/80) { color: #fff !important; }
+/* bordas quase invisíveis passam a aparecer */
+html[data-contraste="alto"] :is(.border-slate-100, .border-slate-200, .border-gray-100, .border-gray-200, .border-zinc-200) { border-color: oklch(0.62 0 0) !important; }
+html[data-contraste="alto"] input, html[data-contraste="alto"] textarea, html[data-contraste="alto"] select,
+html[data-contraste="alto"] [data-slot="select-trigger"], html[data-contraste="alto"] [data-slot="checkbox"] { border-color: oklch(0.42 0 0) !important; }
+html[data-contraste="alto"] ::placeholder { color: oklch(0.42 0 0) !important; opacity: 1; }
+/* ícones mais grossos */
+html[data-contraste="alto"] svg.lucide { stroke-width: 2.5; }
+/* links e botões só com texto ganham sublinhado ao passar o mouse */
+html[data-contraste="alto"] a:hover { text-decoration: underline; }
+
+@media print {
   @page { margin: 15mm; size: A4; }
   body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .proposta-print-container { width: 100%; max-width: none; background: white; color: black; }

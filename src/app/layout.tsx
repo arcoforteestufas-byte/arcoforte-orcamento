@@ -27,7 +27,16 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Acessibilidade: aplica o tamanho do texto e o contraste escolhidos antes de desenhar a tela */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var a=JSON.parse(localStorage.getItem("acessibilidade")||"{}");if(a.texto&&a.texto!=="normal")document.documentElement.dataset.texto=a.texto;if(a.contraste==="alto")document.documentElement.dataset.contraste="alto"}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-slate-50" suppressHydrationWarning>
         {children}
         <Toaster richColors position="top-right" />

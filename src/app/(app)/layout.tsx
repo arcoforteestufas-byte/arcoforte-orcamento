@@ -16,7 +16,7 @@ export default async function AppLayout({
   return (
     <SettingsProvider>
       <div className="app-shell flex h-screen w-full bg-slate-50 overflow-hidden font-sans selection:bg-primary/20 selection:text-primary">
-        <div className="hidden md:block print:hidden">
+        <div className="hidden lg:block print:hidden">
         <Sidebar user={user} />
       </div>
       

@@ -63,8 +63,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
 
   return (
     <div className="flex h-full w-72 flex-col border-r border-slate-200 bg-white shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40">
-      <div className="flex flex-col items-center justify-center border-b border-slate-100 px-4 py-8 bg-gradient-to-b from-slate-50/50 to-transparent">
-        <div className="w-36 max-h-24 flex items-center justify-center rounded-xl mb-1 text-primary relative min-h-[60px]">
+      <div className="flex flex-col items-center justify-center border-b border-slate-200 px-4 py-8 [@media(max-height:760px)]:py-3 bg-gradient-to-b from-slate-50/50 to-transparent">
+        <div className="w-36 max-h-24 flex items-center justify-center rounded-xl mb-1 text-primary relative min-h-[60px] [@media(max-height:760px)]:min-h-[36px] [@media(max-height:760px)]:w-24">
           {settings.logo_url ? (
             <Image
               src={settings.logo_url}
@@ -79,10 +79,10 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
           )}
         </div>
         <span className="font-black text-base tracking-tight text-slate-800">{settings.nome_empresa.toUpperCase()}</span>
-        <span className="text-[10px] text-primary uppercase tracking-widest mt-0.5 font-bold">Orçamento</span>
+        <span className="text-[11px] text-primary uppercase tracking-widest mt-0.5 font-bold [@media(max-height:760px)]:hidden">Orçamento</span>
       </div>
 
-      <div className="flex-1 overflow-auto py-6">
+      <div className="flex-1 overflow-auto py-6 [@media(max-height:760px)]:py-3">
         <nav className="grid gap-1.5 px-4 text-sm font-medium">
           {filteredNavigation.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))
@@ -98,11 +98,11 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all",
                   isActive
                     ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                 )}
                 onClick={() => onClose?.()}
               >
-                <item.icon className={cn("h-4 w-4", isActive ? "text-primary-foreground" : "text-slate-400")} />
+                <item.icon className={cn("h-5 w-5 shrink-0", isActive ? "text-primary-foreground" : "text-slate-600")} aria-hidden />
                 {item.name}
                 {item.href === "/entregas" && alerta > 0 && (
                   <span title="Vendas com prazo do contrato atrasado ou em risco"
@@ -117,8 +117,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
         </nav>
       </div>
 
-      <div className="mt-auto p-4 border-t border-slate-100 bg-white">
-        <div className="flex items-center gap-3 mb-4 px-2 py-2 rounded-xl bg-slate-50 border border-slate-100">
+      <div className="mt-auto p-4 [@media(max-height:760px)]:p-2 border-t border-slate-200 bg-white">
+        <div className="flex items-center gap-3 mb-4 [@media(max-height:760px)]:mb-1 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200">
           {user?.user_metadata?.foto_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.user_metadata.foto_url} alt={nome} className="h-10 w-10 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
@@ -129,12 +129,12 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
           )}
           <div className="flex flex-col overflow-hidden">
             <span className="text-sm font-bold text-slate-800 leading-tight truncate" title={nome}>{nome}</span>
-            <span className="text-[10px] text-primary font-bold truncate" title={cargo.toUpperCase()}>{cargo.toUpperCase()}</span>
+            <span className="text-[11px] text-primary font-bold truncate" title={cargo.toUpperCase()}>{cargo.toUpperCase()}</span>
           </div>
         </div>
         <Button
           variant="ghost"
-          className="w-full justify-start gap-2 text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+          className="w-full justify-start gap-2 text-slate-700 hover:text-slate-950 hover:bg-slate-100"
           onClick={async () => {
             const { createClient } = await import('@/utils/supabase/client')
             const supabase = createClient()
@@ -145,8 +145,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
           <LogOut className="h-4 w-4" />
           Desconectar
         </Button>
-        <div className="mt-3 text-center flex flex-col items-center">
-          <span className="text-[10px] text-slate-400 font-medium">
+        <div className="mt-3 text-center flex flex-col items-center [@media(max-height:760px)]:hidden">
+          <span className="text-[10px] text-slate-500 font-medium">
             v{require("../../../package.json").version}
           </span>
           {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA && (
