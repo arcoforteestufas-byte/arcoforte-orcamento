@@ -75,7 +75,7 @@ export function EntregasNaRegiao({ leadId, cidade, uf }: { leadId: string; cidad
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">
           {carregando
-            ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Procurando entregas...</span>
+            ? <span className="inline-flex items-center gap-1"><Loader2 className="h-4 w-4 animate-spin" /> Procurando entregas...</span>
             : !dados?.centro
               ? <>Não achei a cidade <b>{cidade} - {uf}</b> na lista do IBGE. Confira o nome da cidade no lead.</>
               : dados.itens.length === 0
@@ -96,7 +96,7 @@ export function EntregasNaRegiao({ leadId, cidade, uf }: { leadId: string; cidad
       )}
 
       {dados?.centro && dados.itens.length > 0 && (
-        <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: COR_LEAD }} /> Lead</span>
           {(["em_rota", "programada", "a_programar"] as const).map(s => (
             <span key={s} className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS_ENTREGA[s].cor }} /> {STATUS_ENTREGA[s].rotulo}</span>
@@ -110,19 +110,19 @@ export function EntregasNaRegiao({ leadId, cidade, uf }: { leadId: string; cidad
             const pz = situacaoPrazoEntrega(en.prazo_entrega, hoje, en.status)
             return (
             <li key={en.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STATUS_ENTREGA[en.status]?.classe || ""}`}>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_ENTREGA[en.status]?.classe || ""}`}>
                 {STATUS_ENTREGA[en.status]?.rotulo || en.status}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1 font-medium"><MapPin className="h-3.5 w-3.5 text-muted-foreground" />{[en.cidade, en.uf].filter(Boolean).join(" - ") || en.destinatario}</span>
+                <span className="inline-flex items-center gap-1 font-medium"><MapPin className="h-4 w-4 text-muted-foreground" />{[en.cidade, en.uf].filter(Boolean).join(" - ") || en.destinatario}</span>
                 <span className="text-muted-foreground"> · ~{en.distancia_km} km</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                   {pz ? (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${pz.classe}`} title="Prazo final de entrega previsto no contrato">
-                      <CalendarClock className="h-3 w-3" /> {pz.texto}
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${pz.classe}`} title="Prazo final de entrega previsto no contrato">
+                      <CalendarClock className="h-3.5 w-3.5" /> {pz.texto}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground">Sem prazo de contrato</span>
+                    <span className="text-xs text-muted-foreground">Sem prazo de contrato</span>
                   )}
                 </span>
                 <span className="block text-xs text-muted-foreground">

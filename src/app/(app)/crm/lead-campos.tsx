@@ -113,7 +113,7 @@ export function LeadCampos({
       <div className="sm:col-span-3 grid gap-1.5">
         <Label>Prazo de entrega</Label>
         <input className={inputClasse} type="date" value={valores.prazo_entrega} onChange={set("prazo_entrega")} disabled={prazoTravado} />
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {prazoTravado ? "Prazo do contrato: para mudar, use \"Alterar prazo\" no cartão Prazo do contrato (só administrador)." : "Obrigatório para marcar Ganho. Vai para o contrato."}
         </span>
       </div>

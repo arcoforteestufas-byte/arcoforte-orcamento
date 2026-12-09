@@ -150,6 +150,11 @@ html[data-texto="maximo"] { font-size: 140%; }
 .text-\[11px\] { font-size: 0.6875rem; }
 .text-\[12px\] { font-size: 0.75rem; }
 
+/* ícones crescem junto com o texto escolhido (os tamanhos deles são em px) */
+html[data-texto="grande"] svg.lucide { zoom: 1.125; }
+html[data-texto="maior"] svg.lucide { zoom: 1.25; }
+html[data-texto="maximo"] svg.lucide { zoom: 1.4; }
+
 /* foco do teclado sempre visível */
 :focus-visible { outline: 3px solid oklch(0.55 0.2 255); outline-offset: 2px; }
 

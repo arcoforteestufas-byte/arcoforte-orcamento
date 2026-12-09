@@ -17,9 +17,9 @@ export function ScoreBadge({ score, config, compacto = false }: { score: number;
   const info = TEMPERATURA_INFO[t]
   const Icone = ICONE[t]
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${info.classe}`}
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${info.classe}`}
       title={`Score ${score} — ${info.rotulo}`}>
-      <Icone className="h-3 w-3" />
+      <Icone className="h-3.5 w-3.5" />
       {compacto ? score : `${info.rotulo} · ${score}`}
     </span>
   )
@@ -51,7 +51,7 @@ export function ScoreBarra({ score, maximo, config }: { score: number; maximo: n
         <div className="absolute inset-y-0 bg-red-100" style={{ left: pct(config.score_quente), right: 0 }} />
         <div className="absolute inset-y-0 left-0 rounded-full transition-all" style={{ width: pct(score), backgroundColor: info.cor }} />
       </div>
-      <div className="relative h-4 text-[10px] text-muted-foreground">
+      <div className="relative h-4 text-[11px] text-muted-foreground">
         <span className="absolute left-0">Frio</span>
         <span className="absolute -translate-x-1/2" style={{ left: pct(config.score_morno) }}>Morno {config.score_morno}</span>
         <span className="absolute -translate-x-1/2" style={{ left: pct(config.score_quente) }}>Quente {config.score_quente}</span>
@@ -96,7 +96,7 @@ export function CamposQualificacao({
               <div className="flex items-start justify-between gap-2">
                 <label className="text-sm font-medium leading-tight">{c.nome}</label>
                 {max > 0 && (
-                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${pts ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
+                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${pts ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
                     {pts}/{max} pts
                   </span>
                 )}

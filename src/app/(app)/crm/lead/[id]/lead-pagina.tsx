@@ -284,12 +284,12 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               <h1 className="mt-1.5 text-2xl font-semibold tracking-tight break-words">{lead.titulo}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#d97021]/15 text-[9px] font-bold text-[#a8541a]">{iniciais(nomeUsuario(lead.vendedor_id))}</span>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#d97021]/15 text-[11px] font-bold text-[#a8541a]">{iniciais(nomeUsuario(lead.vendedor_id))}</span>
                   {nomeUsuario(lead.vendedor_id)}
                 </span>
-                {(lead.cidade || lead.uf) && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{[lead.cidade, lead.uf].filter(Boolean).join(" - ")}</span>}
-                {lead.telefone && <a href={`tel:${lead.telefone}`} className="inline-flex items-center gap-1 hover:text-foreground"><Phone className="h-3.5 w-3.5" />{lead.telefone}</a>}
-                {whats && <a href={whats} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
+                {(lead.cidade || lead.uf) && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" />{[lead.cidade, lead.uf].filter(Boolean).join(" - ")}</span>}
+                {lead.telefone && <a href={`tel:${lead.telefone}`} className="inline-flex items-center gap-1 hover:text-foreground"><Phone className="h-4 w-4" />{lead.telefone}</a>}
+                {whats && <a href={whats} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
                 <span>{diasDesde(lead.etapa_desde)}d nesta etapa</span>
               </div>
             </div>
@@ -380,10 +380,10 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                         ? "text-white shadow-sm"
                         : feita ? "bg-background text-foreground ring-1 ring-inset ring-border" : "text-muted-foreground hover:bg-background"}`}
                       style={atual ? { backgroundColor: e.cor } : undefined}>
-                      {feita && !atual ? <Check className="h-3 w-3" style={{ color: e.cor }} /> : <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: atual ? "#fff" : e.cor }} />}
+                      {feita && !atual ? <Check className="h-3.5 w-3.5" style={{ color: e.cor }} /> : <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: atual ? "#fff" : e.cor }} />}
                       {e.nome}
                     </button>
-                    {i < etapasAbertas.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />}
+                    {i < etapasAbertas.length - 1 && <ChevronRight className="h-4 w-4 text-muted-foreground/50" />}
                   </li>
                 )
               })}
@@ -412,8 +412,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
                 className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2 pt-1 text-sm font-medium transition-colors ${aba === k ? "border-[#d97021] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
                 {rotulo}
-                {k === "orcamentos" && orcamentos.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{orcamentos.length}</span>}
-                {k === "entrega" && entregas.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{entregas.length}</span>}
+                {k === "orcamentos" && orcamentos.length > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{orcamentos.length}</span>}
+                {k === "entrega" && entregas.length > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{entregas.length}</span>}
                 {sujo && <span className="h-1.5 w-1.5 rounded-full bg-[#d97021]" title="Alterações não salvas" />}
               </button>
             ))}
@@ -452,7 +452,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               <div className="space-y-3">
                 {orcamentos.length > 1 && (
                   <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                    <Layers className="h-3.5 w-3.5" />
+                    <Layers className="h-4 w-4" />
                     <span className="flex-1">Mostrando o orçamento do lead{lead.status === "ganho" ? " e os que o cliente fechou" : ""}. Há {orcamentos.length} opções no total.</span>
                     <button className="font-semibold text-[#d97021] hover:underline" onClick={() => setAba("orcamentos")}>ver as opções</button>
                   </div>
@@ -510,8 +510,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                   return (
                     <div key={o.id} className={`relative flex flex-col rounded-xl border p-3 transition-colors ${ehPrincipal ? "border-[#d97021] bg-orange-50/50 ring-1 ring-[#d97021]" : "hover:border-slate-300"}`}>
                       {ehPrincipal && (
-                        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-[#d97021] px-2 py-0.5 text-[10px] font-semibold text-white shadow">
-                          <Star className="h-3 w-3 fill-white" /> Orçamento do lead
+                        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-[#d97021] px-2 py-0.5 text-[11px] font-semibold text-white shadow">
+                          <Star className="h-3.5 w-3.5 fill-white" /> Orçamento do lead
                         </span>
                       )}
                       <div className="flex items-start justify-between gap-2">
@@ -523,7 +523,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                             {area ? `${area.toLocaleString("pt-BR")} m²` : ""}{o.pe_direito ? ` · pé-direito ${String(o.pe_direito).replace(".", ",")} m` : ""}
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
                       </div>
                       <div className="mt-2 text-xl font-semibold tabular-nums text-[#d97021]">{brlCentavos.format(o.valor_total)}</div>
                       {orcamentos.length > 1 && referencia && referencia.id !== o.id && (() => {
@@ -545,24 +545,24 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                             const f = frase(k, o.escolhas?.[k] ?? "—")
                             return (
                               <span key={k} title={`${k}: ${o.escolhas?.[k] ?? "—"}`}
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${f.tem ? "bg-blue-50 text-blue-800 ring-blue-200" : "bg-slate-100 text-slate-600 ring-slate-200 line-through decoration-slate-400"}`}>
+                                className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${f.tem ? "bg-blue-50 text-blue-800 ring-blue-200" : "bg-slate-100 text-slate-600 ring-slate-200 line-through decoration-slate-400"}`}>
                                 {f.texto}
                               </span>
                             )
                           })}
                         </div>
                       )}
-                      <div className="mt-1 text-[11px] text-muted-foreground">
+                      <div className="mt-1 text-xs text-muted-foreground">
                         {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {formatarData(o.criado_em)}
                         {area && o.valor_total ? ` · ${brlCentavos.format(o.valor_total / area)}/m²` : ""}
                         {o.proposta ? " · com proposta" : ""}
                       </div>
                       <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
                         {ehPrincipal ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97021]"><Check className="h-3.5 w-3.5" /> Escolhido</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97021]"><Check className="h-4 w-4" /> Escolhido</span>
                         ) : podeEditar && (
                           <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={escolhendo === o.id} onClick={() => escolherPrincipal(o.id)}>
-                            <Star className="h-3.5 w-3.5" /> {escolhendo === o.id ? "Escolhendo..." : "Escolher como orçamento do lead"}
+                            <Star className="h-4 w-4" /> {escolhendo === o.id ? "Escolhendo..." : "Escolher como orçamento do lead"}
                           </Button>
                         )}
                         <Link href={`/orcamentos/${o.id}`} className="ml-auto text-xs font-medium text-[#d97021] hover:underline">Abrir</Link>
@@ -588,7 +588,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           <Cartao titulo="Entrega e frete" icone={<Truck className="h-4 w-4 text-muted-foreground" />}
             acoes={lead.status === "ganho" && (
               <Link href={`/entregas?lead=${lead.id}`} className={buttonVariants({ size: "sm", className: "gap-1 bg-emerald-600 hover:bg-emerald-700" })}>
-                <Truck className="h-3.5 w-3.5" /> Programar entrega
+                <Truck className="h-4 w-4" /> Programar entrega
               </Link>
             )}>
             <div className="space-y-5">
@@ -610,7 +610,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           <Cartao titulo="Qualificação do lead" icone={<ClipboardList className="h-4 w-4 text-muted-foreground" />}
             acoes={podeEditar && camposMudaram && (
               <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando === "campos"} onClick={() => salvar("campos")}>
-                <Save className="h-3.5 w-3.5" /> {salvando === "campos" ? "Salvando..." : "Salvar qualificação"}
+                <Save className="h-4 w-4" /> {salvando === "campos" ? "Salvando..." : "Salvar qualificação"}
               </Button>
             )}>
             <CamposQualificacao campos={quadro.campos} funilId={lead.funil_id} valores={campos} onChange={setCampos}
@@ -621,7 +621,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           <Cartao titulo="Dados do lead" icone={<UserRound className="h-4 w-4 text-muted-foreground" />}
             acoes={podeEditar && dadosMudaram && (
               <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando === "dados"} onClick={() => salvar("dados")}>
-                <Save className="h-3.5 w-3.5" /> {salvando === "dados" ? "Salvando..." : "Salvar dados"}
+                <Save className="h-4 w-4" /> {salvando === "dados" ? "Salvando..." : "Salvar dados"}
               </Button>
             )}>
             <fieldset disabled={!podeEditar}>
@@ -638,7 +638,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                   toast.success("Lead excluído")
                   router.push(`/crm?funil=${lead.funil_id}`)
                 }}>
-                  <Trash2 className="h-3.5 w-3.5" /> Excluir lead
+                  <Trash2 className="h-4 w-4" /> Excluir lead
                 </Button>
               )}
             </div>
@@ -872,7 +872,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
     <Cartao titulo="Itens da negociação" icone={<ClipboardList className="h-4 w-4 text-muted-foreground" />}
       acoes={podeEditar && (
         <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando || !mudou} onClick={() => salvar()}>
-          <Save className="h-3.5 w-3.5" /> {salvando ? "Salvando..." : "Salvar negociação"}
+          <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar negociação"}
         </Button>
       )}>
       <p className="mb-4 text-xs text-muted-foreground">
@@ -917,7 +917,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           )}
           <textarea className={`${inputClasse} min-h-[64px] py-2`} value={forma} onChange={e => setForma(e.target.value)}
             placeholder="Ex.: Entrada de 30% no PIX + 3x no boleto" />
-          <p className="text-[11px] text-muted-foreground">As escolhas acima montam o texto; você pode ajustar à mão.</p>
+          <p className="text-xs text-muted-foreground">As escolhas acima montam o texto; você pode ajustar à mão.</p>
         </div>
 
         {/* ---- frete */}
@@ -934,10 +934,10 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           {podeEditar && (
             <button type="button" onClick={() => setCalculadora(c => !c)}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${calculadora ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "border-[#d97021]/50 text-[#d97021] hover:bg-orange-50"}`}>
-              <Truck className="h-3.5 w-3.5" /> {calculadora ? "Fechar a calculadora" : "Calcular frete pela tabela"}
+              <Truck className="h-4 w-4" /> {calculadora ? "Fechar a calculadora" : "Calcular frete pela tabela"}
             </button>
           )}
-          {destinoFrete?.cidade && <p className="text-[11px] text-muted-foreground">Calculado para {destinoFrete.cidade}{destinoFrete.uf ? ` - ${destinoFrete.uf}` : ""}.</p>}
+          {destinoFrete?.cidade && <p className="text-xs text-muted-foreground">Calculado para {destinoFrete.cidade}{destinoFrete.uf ? ` - ${destinoFrete.uf}` : ""}.</p>}
           <EntregasProximasFrete leadId={leadId} cidade={destinoFrete?.cidade || cidadeLead} uf={destinoFrete?.uf || ufLead} />
         </div>
       </div>
@@ -951,7 +951,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
               setFrete(valor ? String(valor).replace(".", ",") : "")
               setTipoFrete(desc || "Entregamos — frete cobrado à parte")
               setDestinoFrete(destino)
-              setCalculadora(false)
+              setCalculadora(false)
             }} />
         </div>
       )}
@@ -964,12 +964,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">Endereço de entrega</span>
               {enderecoCliente && endereco !== enderecoCliente && (
-                <button type="button" className="text-[11px] font-medium text-[#d97021] hover:underline" onClick={() => setEndereco(enderecoCliente)}>usar o do cliente</button>
+                <button type="button" className="text-xs font-medium text-[#d97021] hover:underline" onClick={() => setEndereco(enderecoCliente)}>usar o do cliente</button>
               )}
             </div>
             <textarea className={`${inputClasse} min-h-[64px] py-2`} value={endereco} onChange={e => setEndereco(e.target.value)}
               placeholder="Rua, número, zona rural / referência, cidade - UF" />
-            {!endereco && <p className="text-[11px] text-amber-700">Confirme o endereço com o cliente: ele é obrigatório para a proposta.</p>}
+            {!endereco && <p className="text-xs text-amber-700">Confirme o endereço com o cliente: ele é obrigatório para a proposta.</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -986,7 +986,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
               <span className="text-muted-foreground">a contar</span>
               {BASES_PRAZO.map(b => <button key={b.v} type="button" disabled={fechado} className={chip(basePrazo === b.v)} onClick={() => setBasePrazo(b.v)}>{b.r}</button>)}
             </div>
-            <p className="text-[11px] text-muted-foreground">Na proposta: “no prazo de até {prazoTexto.toUpperCase()}”.</p>
+            <p className="text-xs text-muted-foreground">Na proposta: “no prazo de até {prazoTexto.toUpperCase()}”.</p>
           </div>
         </div>
 
@@ -995,12 +995,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             <span className="text-xs text-muted-foreground">Começa a contar em</span>
             <input type="date" className={inputClasse} value={inicioPrazo} disabled={fechado}
               onChange={e => { setInicioPrazo(e.target.value); if (e.target.value) calcularFinal(nDias, uteis, e.target.value) }} />
-            <p className="text-[11px] text-muted-foreground">Data prevista {BASES_PRAZO.find(b => b.v === basePrazo)!.r}.</p>
+            <p className="text-xs text-muted-foreground">Data prevista {BASES_PRAZO.find(b => b.v === basePrazo)!.r}.</p>
           </div>
           <div className="space-y-1.5">
             <span className="text-xs font-medium text-foreground">Data final da entrega (contrato)</span>
             <input type="date" className={inputClasse} value={prazoFinal} disabled={fechado} onChange={e => setPrazoFinal(e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {fechado ? "Venda fechada: para mudar, use “Alterar prazo” no cartão Prazo do contrato."
                 : <>Calculada pelo prazo{uteis ? " (sem sábados e domingos; feriados não contam)" : ""}. <button type="button" className="font-medium text-[#d97021] hover:underline" onClick={() => calcularFinal()}>recalcular</button></>}
             </p>
@@ -1008,7 +1008,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Data de entrega prevista</span>
             <input type="date" className={inputClasse} value={prevista} onChange={e => setPrevista(e.target.value)} />
-            <p className={`text-[11px] ${previstaDepois ? "font-medium text-red-600" : "text-muted-foreground"}`}>
+            <p className={`text-xs ${previstaDepois ? "font-medium text-red-600" : "text-muted-foreground"}`}>
               {previstaDepois ? "Depois da data final do contrato!" : "Quando o vendedor combinou entregar (pode ser antes do prazo final)."}
             </p>
           </div>
@@ -1070,7 +1070,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           </div>
           {o.proposta && <Link href={`/propostas/${o.proposta.id}`} className="text-xs font-medium text-[#d97021] hover:underline">ver proposta</Link>}
           <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" disabled={gerando || !!faltam.length} onClick={gerarProposta}>
-            <FileSignature className="h-3.5 w-3.5" /> {gerando ? "Abrindo..." : mudou ? "Salvar e gerar proposta" : "Gerar proposta"}
+            <FileSignature className="h-4 w-4" /> {gerando ? "Abrindo..." : mudou ? "Salvar e gerar proposta" : "Gerar proposta"}
           </Button>
         </div>
       )}
@@ -1100,7 +1100,7 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
     return () => { ativo = false }
   }, [cidade, uf, raio, leadId, temLocal])
 
-  if (!temLocal) return <p className="text-[11px] text-muted-foreground">Informe a cidade do lead para ver entregas indo para a região.</p>
+  if (!temLocal) return <p className="text-xs text-muted-foreground">Informe a cidade do lead para ver entregas indo para a região.</p>
 
   const hoje = hojeISO()
   const somar = (n: number) => { const d = new Date(hoje + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
@@ -1113,8 +1113,8 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
   return (
     <div className="space-y-2 rounded-lg border bg-muted/20 p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold"><Truck className="h-3.5 w-3.5 text-blue-600" /> Entregas indo para a região</span>
-        <select value={raio} onChange={e => setRaio(Number(e.target.value))} className="h-6 rounded border bg-background px-1 text-[11px]" title="Distância da cidade do cliente">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold"><Truck className="h-4 w-4 text-blue-600" /> Entregas indo para a região</span>
+        <select value={raio} onChange={e => setRaio(Number(e.target.value))} className="h-6 rounded border bg-background px-1 text-xs" title="Distância da cidade do cliente">
           {[50, 100, 150, 200, 300].map(k => <option key={k} value={k}>até {k} km</option>)}
         </select>
       </div>
@@ -1123,7 +1123,7 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
           const qtd = itens ? noPeriodo(n).length : null
           return (
             <button key={n} type="button" onClick={() => { setPeriodo(n); setAberto(true) }}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${periodo === n ? "border-blue-500 bg-blue-50 text-blue-800" : "bg-background text-muted-foreground hover:text-foreground"}`}>
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors ${periodo === n ? "border-blue-500 bg-blue-50 text-blue-800" : "bg-background text-muted-foreground hover:text-foreground"}`}>
               {n} dias
               <span className={`rounded-full px-1 tabular-nums ${qtd ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground"}`}>{qtd ?? "…"}</span>
             </button>
@@ -1131,15 +1131,15 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
         })}
       </div>
       {itens === null ? (
-        <p className="text-[11px] text-muted-foreground">Procurando entregas…</p>
+        <p className="text-xs text-muted-foreground">Procurando entregas…</p>
       ) : lista.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Nenhuma entrega a até {raio} km de {cidade} nos próximos {periodo} dias.
           {semData ? ` ${semData} entrega(s) a programar sem data por perto.` : ""}
         </p>
       ) : (
         <>
-          <button type="button" className="text-[11px] font-medium text-blue-700 hover:underline" onClick={() => setAberto(a => !a)}>
+          <button type="button" className="text-xs font-medium text-blue-700 hover:underline" onClick={() => setAberto(a => !a)}>
             {lista.length} entrega(s) nos próximos {periodo} dias · {aberto ? "esconder" : "ver"}
           </button>
           {aberto && (
@@ -1147,7 +1147,7 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
               {lista.slice(0, 8).map(e => {
                 const st = STATUS_ENTREGA[e.status]
                 return (
-                  <li key={e.id} className="flex items-center gap-2 px-2 py-1.5 text-[11px]">
+                  <li key={e.id} className="flex items-center gap-2 px-2 py-1.5 text-xs">
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: st?.cor }} title={st?.rotulo} />
                     <span className="min-w-0 flex-1 truncate">
                       <b>{[e.cidade, e.uf].filter(Boolean).join(" - ") || e.destinatario}</b>
@@ -1158,10 +1158,10 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
                   </li>
                 )
               })}
-              {lista.length > 8 && <li className="px-2 py-1 text-[11px] text-muted-foreground">+ {lista.length - 8} entrega(s)</li>}
+              {lista.length > 8 && <li className="px-2 py-1 text-xs text-muted-foreground">+ {lista.length - 8} entrega(s)</li>}
             </ul>
           )}
-          <p className="text-[11px] text-muted-foreground">Dá para combinar o frete aproveitando uma dessas viagens (use “aproveitar viagem” na calculadora).</p>
+          <p className="text-xs text-muted-foreground">Dá para combinar o frete aproveitando uma dessas viagens (use “aproveitar viagem” na calculadora).</p>
         </>
       )}
     </div>
@@ -1267,7 +1267,7 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
                   <td className="py-1 pr-3">{it.descricao}</td>
                   {it.qtd.map((q, i) => (
                     <td key={i} className={`px-2 py-1 text-right tabular-nums ${q === null ? "text-muted-foreground" : ""} ${col(i)}`}>
-                      {q === null ? "não tem" : <>{numero(q)} {it.unidade}<div className="text-[10px] text-muted-foreground">{brlCentavos.format(it.valor[i] || 0)}</div></>}
+                      {q === null ? "não tem" : <>{numero(q)} {it.unidade}<div className="text-[11px] text-muted-foreground">{brlCentavos.format(it.valor[i] || 0)}</div></>}
                     </td>
                   ))}
                   <td className="px-2 py-1 text-right font-semibold tabular-nums">{brlCentavos.format(it.diferenca)}</td>
@@ -1327,17 +1327,17 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <FileText className="h-4 w-4 text-muted-foreground" />
         <span className="font-semibold text-sm">{o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
-        {fechado && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-medium text-white">Fechado</span>}
-        {o.frete ? <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-200" title={o.tipo_frete || ""}>Frete {brlCentavos.format(o.frete)}</span>
-          : <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">sem frete</span>}
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
+        {fechado && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">Fechado</span>}
+        {o.frete ? <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200" title={o.tipo_frete || ""}>Frete {brlCentavos.format(o.frete)}</span>
+          : <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">sem frete</span>}
         <span className="text-xs text-muted-foreground">
           {formatarData(o.criado_em)}
           {o.largura && o.comprimento ? ` · ${o.largura} × ${o.comprimento} m (${Math.round(o.largura * o.comprimento).toLocaleString("pt-BR")} m²)` : ""}
         </span>
         {onFechado && (
           <label className={`ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset transition-colors ${fechado ? "bg-emerald-600 text-white ring-emerald-600" : "bg-background text-muted-foreground ring-border hover:text-foreground"}`}>
-            <input type="checkbox" className="h-3.5 w-3.5 accent-white" checked={fechado} disabled={mudando}
+            <input type="checkbox" className="h-4 w-4 accent-white" checked={fechado} disabled={mudando}
               onChange={async e => { setMudando(true); await onFechado(e.target.checked); setMudando(false) }} />
             Cliente fechou
           </label>
@@ -1351,30 +1351,30 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
       <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {passos.map((p, i) => (
           <li key={p.nome} className={`relative rounded-lg border p-2.5 ${p.ok ? "border-emerald-200 bg-emerald-50/60" : p.emBreve ? "border-dashed bg-muted/30" : "bg-background"}`}>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] ${p.ok ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[11px] ${p.ok ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>
                 {p.ok ? <Check className="h-2.5 w-2.5" /> : i + 1}
               </span>
               {p.nome}
             </div>
             <div className="mt-1 text-sm font-medium truncate" title={p.dica || p.texto}>{p.texto}</div>
             {p.emBreve ? (
-              <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><FileSignature className="h-3 w-3" /> em desenvolvimento</span>
+              <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><FileSignature className="h-3.5 w-3.5" /> em desenvolvimento</span>
             ) : p.bloqueado ? (
               <div className="mt-1.5 space-y-1">
                 <button disabled title={p.bloqueado}
                   className="inline-flex cursor-not-allowed items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   {p.acao}
                 </button>
-                <p className="text-[11px] leading-snug text-amber-700">{p.bloqueado}</p>
+                <p className="text-xs leading-snug text-amber-700">{p.bloqueado}</p>
               </div>
             ) : p.href && p.principal ? (
               <Link href={p.href} className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#d97021] px-2 py-1 text-xs font-medium text-white hover:bg-[#c3631b]">
-                {p.acao} <ChevronRight className="h-3 w-3" />
+                {p.acao} <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             ) : p.href ? (
               <Link href={p.href} className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-[#d97021] hover:underline">
-                {p.acao} <ChevronRight className="h-3 w-3" />
+                {p.acao} <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             ) : null}
           </li>
@@ -1536,7 +1536,7 @@ function Tarefas({ leadId, tarefas, nomeUsuario, onMudou }: {
                 aria-label="Limpar data"
                 className="shrink-0 rounded-md border p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -1569,15 +1569,15 @@ function Tarefas({ leadId, tarefas, nomeUsuario, onMudou }: {
                 <div className="flex-1 min-w-0">
                   <div className={t.concluida ? "line-through text-muted-foreground" : ""}>{t.titulo}</div>
                   <div className="text-xs text-muted-foreground flex flex-wrap gap-x-2">
-                    {t.vence_em && <span className={`inline-flex items-center gap-1 ${atrasada ? "text-red-600 font-semibold" : ""}`}><CalendarClock className="h-3 w-3" />{formatarData(t.vence_em)}</span>}
+                    {t.vence_em && <span className={`inline-flex items-center gap-1 ${atrasada ? "text-red-600 font-semibold" : ""}`}><CalendarClock className="h-3.5 w-3.5" />{formatarData(t.vence_em)}</span>}
                     <span>{nomeUsuario(t.responsavel_id)}</span>
                   </div>
                 </div>
-                <button type="button" aria-label="Excluir tarefa" className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-600" onClick={async () => {
+                <button type="button" aria-label="Excluir tarefa" className="opacity-60 hover:opacity-100 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-red-600" onClick={async () => {
                   setLista(prev => prev.filter(x => x.id !== t.id))
                   await excluirTarefa(t.id)
                   onMudou()
-                }}><Trash2 className="h-3.5 w-3.5" /></button>
+                }}><Trash2 className="h-4 w-4" /></button>
               </li>
             )
           })}
@@ -1635,7 +1635,7 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
           <div>
             {notaSalva && (
               <span role="status" className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                <Check className="h-3.5 w-3.5" /> Nota salva
+                <Check className="h-4 w-4" /> Nota salva
               </span>
             )}
           </div>
@@ -1647,18 +1647,18 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
       <ol className="relative mt-4 space-y-4 border-l pl-5">
         {lista.map(a => (
           <li key={a.id} className="group text-sm">
-            <span className={`absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-background ${corDoTipo(a.tipo)}`} />
+            <span className={`absolute -left-1.5 mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-background ${corDoTipo(a.tipo)}`} />
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <b className="text-foreground">{ROTULO_ATIVIDADE[a.tipo] || a.tipo}</b>
               <span>{dataHora.format(new Date(a.criado_em))}</span>
               <span>· {nomeUsuario(a.usuario_id)}</span>
               {["nota", "ligacao", "whatsapp", "visita", "email"].includes(a.tipo) && (a.usuario_id === userId || isAdmin) && (
-                <button type="button" aria-label="Apagar registro" className="opacity-0 group-hover:opacity-100 hover:text-red-600" onClick={async () => {
+                <button type="button" aria-label="Apagar registro" className="opacity-60 hover:opacity-100 group-hover:opacity-100 focus:opacity-100 hover:text-red-600" onClick={async () => {
                   if (!confirm("Apagar este registro?")) return
                   setLista(prev => prev.filter(x => x.id !== a.id))
                   await excluirAtividade(a.id)
                   onMudou()
-                }}><Trash2 className="h-3 w-3" /></button>
+                }}><Trash2 className="h-3.5 w-3.5" /></button>
               )}
             </div>
             <p className="whitespace-pre-wrap">{a.descricao}</p>
@@ -1686,8 +1686,8 @@ function LinhaEntrega({ en }: { en: EntregaDoLead }) {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <MapPin className="h-4 w-4 text-[#d97021]" />
             <b>{[en.cidade, en.uf].filter(Boolean).join(" - ") || en.destinatario}</b>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${st.classe}`}>{st.rotulo}</span>
-            {aoVivo && <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-medium text-white">● ao vivo</span>}
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${st.classe}`}>{st.rotulo}</span>
+            {aoVivo && <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">● ao vivo</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
             {en.distancia_km != null && <span>{formatarKm(en.distancia_km)}</span>}
@@ -1706,7 +1706,7 @@ function LinhaEntrega({ en }: { en: EntregaDoLead }) {
           {passos.map(p => (
             <li key={p.nome} className="space-y-1">
               <div className={`h-1.5 rounded-full ${p.feito ? (p.nome === "Entregue" ? "bg-emerald-500" : "bg-[#d97021]") : "bg-muted"}`} />
-              <div className={`text-[10px] ${p.atual ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{p.nome}</div>
+              <div className={`text-[11px] ${p.atual ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{p.nome}</div>
             </li>
           ))}
         </ol>

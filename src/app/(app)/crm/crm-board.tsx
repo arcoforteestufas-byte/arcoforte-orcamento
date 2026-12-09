@@ -246,8 +246,8 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
       foraDeEtapa={orfaos.has(l.id)}
       onAssumir={podeAssumir && l.status === "aberto" && l.vendedor_id !== quadro.userId ? () => assumir(l) : undefined} />
   )
-  const iconeEtapa = (etapa: CrmEtapa) => etapa.tipo === "ganho" ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-    : etapa.tipo === "perdido" ? <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+  const iconeEtapa = (etapa: CrmEtapa) => etapa.tipo === "ganho" ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+    : etapa.tipo === "perdido" ? <XCircle className="h-4 w-4 shrink-0 text-red-600" />
     : <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: etapa.cor }} />
 
   return (
@@ -290,16 +290,16 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                   )}>
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.cor }} />
                   {f.nome}
-                  <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{contagemComFilhos(f.id)}</span>
+                  <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{contagemComFilhos(f.id)}</span>
                 </button>
               )
             })}
             {abertoNosOutros && (
               <span aria-current="page" className="flex shrink-0 items-center gap-2 border-b-2 border-slate-400 px-3 pb-2 pt-1 text-sm font-medium text-foreground">
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                <Eye className="h-4 w-4 text-muted-foreground" />
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: abertoNosOutros.cor }} />
                 {abertoNosOutros.nome}
-                <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold uppercase text-slate-600">só olhar</span>
+                <span className="rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold uppercase text-slate-600">só olhar</span>
               </span>
             )}
           </nav>
@@ -309,18 +309,18 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                 title="Outros funis (só para olhar)" aria-label="Outros funis" aria-expanded={outrosAberto}
                 className={cn("flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                   (outrosAberto || abertoNosOutros) && "bg-muted text-foreground")}>
-                <Eye className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Outros funis</span> <ChevronDown className="h-3 w-3" />
+                <Eye className="h-4 w-4" /> <span className="hidden sm:inline">Outros funis</span> <ChevronDown className="h-3.5 w-3.5" />
               </button>
               {outrosAberto && (
                 <div className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border bg-background p-1 shadow-lg">
-                  <div className="px-2 py-1.5 text-[11px] text-muted-foreground">Para acompanhar. Nesses funis você só olha, sem editar.</div>
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">Para acompanhar. Nesses funis você só olha, sem editar.</div>
                   {outrosFunis.map(f => (
                     <button key={f.id} type="button" onMouseDown={e => e.preventDefault()}
                       onClick={() => { setOutrosAberto(false); router.push(`/crm?funil=${f.id}`) }}
                       className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted", abertoNosOutros?.id === f.id && "bg-muted font-medium")}>
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />
                       <span className="flex-1 truncate">{f.nome}</span>
-                      <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{contagemComFilhos(f.id)}</span>
+                      <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{contagemComFilhos(f.id)}</span>
                     </button>
                   ))}
                 </div>
@@ -337,7 +337,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                     title={f.id === funilFollowup.id ? "Leads quentes que receberam proposta e não estão no momento de comprar" : undefined}
                     className={cn("flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-all",
                       ativo ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                    {f.id === funilFollowup.id ? <><CalendarClock className="h-3.5 w-3.5" /> Follow-up</> : "Em negociação"}
+                    {f.id === funilFollowup.id ? <><CalendarClock className="h-4 w-4" /> Follow-up</> : "Em negociação"}
                     <span className="tabular-nums text-xs text-muted-foreground">{quadro.contagemFunis[f.id] || 0}</span>
                   </button>
                 )
@@ -361,11 +361,11 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
       <div className="flex overflow-x-auto rounded-xl border bg-background divide-x shrink-0">
         {kpis.map(k => (
           <div key={k.rotulo} className="min-w-[150px] flex-1 px-4 py-2.5" title={k.dica}>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              <k.icone className="h-3.5 w-3.5" />{k.rotulo}
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <k.icone className="h-4 w-4" />{k.rotulo}
             </div>
             <div className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">{k.valor}</div>
-            {k.extra && <div className="text-[11px] text-muted-foreground truncate">{k.extra}</div>}
+            {k.extra && <div className="text-xs text-muted-foreground truncate">{k.extra}</div>}
           </div>
         ))}
       </div>
@@ -380,7 +380,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
           <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto">
             {mostraFiltroVendedor && (
               <button className={chip(vendedor === quadro.userId)} onClick={() => setVendedor(vendedor === quadro.userId ? "" : quadro.userId)}>
-                <UserRound className="h-3 w-3" /> Meus leads
+                <UserRound className="h-3.5 w-3.5" /> Meus leads
               </button>
             )}
             {mostraFiltroVendedor && equipe.length > 0 && (
@@ -398,12 +398,12 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
           </div>
           <Button variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 bg-background" onClick={() => setMaisFiltros(m => !m)} aria-expanded={maisFiltros}>
             <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Filtros</span>
-            {filtrosExtras > 0 && <span className="rounded-full bg-[#d97021] px-1.5 text-[10px] font-semibold text-white">{filtrosExtras}</span>}
+            {filtrosExtras > 0 && <span className="rounded-full bg-[#d97021] px-1.5 text-[11px] font-semibold text-white">{filtrosExtras}</span>}
           </Button>
           {temFiltro && (
             <button className="hidden sm:inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => { setTemp(""); setBusca(""); setVendedor(""); setOrdenacao("manual"); setPeriodoFechados("30") }}>
-              <X className="h-3 w-3" /> Limpar
+              <X className="h-3.5 w-3.5" /> Limpar
             </button>
           )}
         </div>
@@ -413,7 +413,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             <div className="flex w-full flex-wrap gap-1.5 sm:hidden">
               {mostraFiltroVendedor && (
                 <button className={chip(vendedor === quadro.userId)} onClick={() => setVendedor(vendedor === quadro.userId ? "" : quadro.userId)}>
-                  <UserRound className="h-3 w-3" /> Meus leads
+                  <UserRound className="h-3.5 w-3.5" /> Meus leads
                 </button>
               )}
               {(["quente", "morno", "frio"] as const).map(v => (
@@ -451,7 +451,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             </label>
             {temFiltro && (
               <Button variant="ghost" size="sm" className="gap-1 sm:hidden" onClick={() => { setTemp(""); setBusca(""); setVendedor(""); setOrdenacao("manual"); setPeriodoFechados("30") }}>
-                <X className="h-3 w-3" /> Limpar filtros
+                <X className="h-3.5 w-3.5" /> Limpar filtros
               </Button>
             )}
           </div>
@@ -490,7 +490,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             const ativa = colunaAlvo === etapa.id
             return (
               <section key={etapa.id} aria-label={etapa.nome}
-                className={cn("flex w-[272px] shrink-0 flex-col rounded-xl bg-muted/50 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
+                className={cn("flex w-[17rem] shrink-0 flex-col rounded-xl bg-muted/50 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
                 {...eventosColuna(etapa.id, etapa)}>
                 <header className="px-3 pb-2 pt-3">
                   <div className="flex items-center justify-between gap-2">
@@ -499,7 +499,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                       <span className="text-xs font-normal tabular-nums text-muted-foreground">{cards.length}</span>
                     </h3>
                     {etapa.tipo === "aberta" && etapa.probabilidade ? (
-                      <span className="text-[11px] tabular-nums text-muted-foreground" title="Chance de fechar nesta etapa">{etapa.probabilidade}%</span>
+                      <span className="text-xs tabular-nums text-muted-foreground" title="Chance de fechar nesta etapa">{etapa.probabilidade}%</span>
                     ) : null}
                   </div>
                   <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">{brl.format(total)}</div>
@@ -653,7 +653,7 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
           )}
         </div>
         <span title={nomeUsuario(l.vendedor_id)} aria-label={`Responsável: ${nomeUsuario(l.vendedor_id)}`}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
           {iniciais(nomeUsuario(l.vendedor_id))}
         </span>
       </div>
@@ -665,37 +665,37 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
           </div>
           {(l.cidade || l.uf) && (
             <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{[l.cidade, l.uf].filter(Boolean).join(" - ")}</span>
+              <MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{[l.cidade, l.uf].filter(Boolean).join(" - ")}</span>
             </div>
           )}
         </div>
         {temCampos && l.status === "aberto" && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium" style={{ color: TEMPERATURA_INFO[t].cor }} title={`Score ${l.score}`}>
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TEMPERATURA_INFO[t].cor }} />{TEMPERATURA_INFO[t].rotulo}
+          <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold ring-1", TEMPERATURA_INFO[t].classe)} title={`Score ${l.score}`}>
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TEMPERATURA_INFO[t].cor }} aria-hidden />{TEMPERATURA_INFO[t].rotulo}
           </span>
         )}
       </div>
 
       {(l.status === "aberto" || !!l.qtd_orcamentos || foraDeEtapa || (l.status === "perdido" && l.motivo_perda_id)) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-[11px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
           {l.status === "aberto" && (
             <span className={cn("inline-flex items-center gap-1", parado && "font-medium text-amber-700")} title="Dias nesta etapa">
-              {parado ? <AlertTriangle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}{dias}d
+              {parado ? <AlertTriangle className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}{dias}d
             </span>
           )}
           {l.proxima_acao_em && l.status === "aberto" && (
             <span className={cn("inline-flex items-center gap-1", contatoAtrasado && "font-medium text-red-600")} title={contatoAtrasado ? "Próximo contato atrasado" : "Próximo contato"}>
-              <CalendarClock className="h-3 w-3" />{formatarData(l.proxima_acao_em).slice(0, 5)}
+              <CalendarClock className="h-3.5 w-3.5" />{formatarData(l.proxima_acao_em).slice(0, 5)}
             </span>
           )}
           {!!l.tarefas_abertas && (
             <span className={cn("inline-flex items-center gap-1", l.tarefa_atrasada && "font-medium text-red-600")} title={l.tarefa_atrasada ? "Tarefa atrasada" : "Tarefas abertas"}>
-              <ListTodo className="h-3 w-3" />{l.tarefas_abertas}
+              <ListTodo className="h-3.5 w-3.5" />{l.tarefas_abertas}
             </span>
           )}
           {!!l.qtd_orcamentos && (
             <span className="inline-flex items-center gap-1" title="Orçamentos">
-              <FileText className="h-3 w-3" />{l.qtd_orcamentos}
+              <FileText className="h-3.5 w-3.5" />{l.qtd_orcamentos}
             </span>
           )}
           {naFila && l.status === "aberto" && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">na fila</span>}
@@ -708,7 +708,7 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
           {onAssumir && (
             <button onClick={e => { e.stopPropagation(); onAssumir() }}
               className={cn("ml-auto rounded-md px-2 py-0.5 font-semibold transition-colors",
-                naFila ? "bg-[#d97021] text-white hover:bg-[#c3631b]" : "text-[#d97021] opacity-0 hover:bg-orange-50 group-hover:opacity-100 focus:opacity-100")}>
+                naFila ? "bg-[#d97021] text-white hover:bg-[#c3631b]" : "text-[#b4561a] opacity-70 hover:bg-orange-50 hover:opacity-100 group-hover:opacity-100 focus:opacity-100")}>
               Assumir
             </button>
           )}
@@ -830,7 +830,7 @@ function NovoLeadDialog({ aberto, onFechar, quadro, onCriado }: {
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">É um cliente que já está cadastrado?</span>
               <Button size="sm" variant="outline" className="gap-1 bg-background" onClick={() => setBuscandoCliente(true)}>
-                <Search className="h-3.5 w-3.5" /> Selecionar cliente
+                <Search className="h-4 w-4" /> Selecionar cliente
               </Button>
             </div>
           )}

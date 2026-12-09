@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { resumoPrazos } from "@/app/actions/entregas"
 import type { ResumoPrazos } from "@/lib/entregas-types"
-import { Tractor, Home, Users, Package, Settings, LogOut, FileText, Search, FileSearch, BookOpen, Kanban, Truck, ClipboardCheck, FilePlus } from "lucide-react"
+import { Tractor, Home, Users, Package, Settings, LogOut, FileText, Search, FileSearch, BookOpen, Kanban, Truck, ClipboardCheck, FilePlus, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -29,7 +29,24 @@ const navigation = [
   { name: "Configurações", href: "/admin/configuracoes", icon: Settings, adminOnly: true },
 ]
 
-export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose?: () => void }) {
+/** Menu recolhido (só ícones): guardado no navegador; o atributo no <html> é posto antes de desenhar (layout raiz) */
+function useMenuRecolhido() {
+  const [recolhido, setRecolhido] = useState(false)
+  useEffect(() => { setRecolhido(document.documentElement.dataset.menu === "recolhido") }, [])
+  const alternar = () => {
+    const novo = !recolhido
+    setRecolhido(novo)
+    if (novo) document.documentElement.dataset.menu = "recolhido"
+    else delete document.documentElement.dataset.menu
+    try { localStorage.setItem("menu-recolhido", novo ? "1" : "0") } catch {}
+  }
+  return { recolhido, alternar }
+}
+
+export function Sidebar({ user, onClose, recolhivel = false }: { user?: SupabaseUser | null, onClose?: () => void, recolhivel?: boolean }) {
+  const { recolhido: recolhidoEstado, alternar } = useMenuRecolhido()
+  const recolhido = recolhivel && recolhidoEstado
+  // classes "in-data-[menu=recolhido]:…" valem só quando o <html> tem data-menu="recolhido" (menu do computador)
   const pathname = usePathname()
   const { settings } = useSettings()
 
@@ -62,9 +79,9 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
   const alertaGrave = !!resumo && resumo.atrasada + resumo.depois_prazo > 0
 
   return (
-    <div className="flex h-full w-72 flex-col border-r border-slate-200 bg-white shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40">
-      <div className="flex flex-col items-center justify-center border-b border-slate-200 px-4 py-8 [@media(max-height:760px)]:py-3 bg-gradient-to-b from-slate-50/50 to-transparent">
-        <div className="w-36 max-h-24 flex items-center justify-center rounded-xl mb-1 text-primary relative min-h-[60px] [@media(max-height:760px)]:min-h-[36px] [@media(max-height:760px)]:w-24">
+    <div className={cn("flex h-full w-72 flex-col border-r border-slate-200 bg-white shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40 transition-[width] duration-200", (recolhivel ? "in-data-[menu=recolhido]:w-[4.75rem]" : ""))}>
+      <div className={cn("flex flex-col items-center justify-center border-b border-slate-200 px-4 py-8 [@media(max-height:760px)]:py-3 bg-gradient-to-b from-slate-50/50 to-transparent", (recolhivel ? "in-data-[menu=recolhido]:px-2 in-data-[menu=recolhido]:py-3" : ""))}>
+        <div className={cn("w-36 max-h-24 flex items-center justify-center rounded-xl mb-1 text-primary relative min-h-[60px] [@media(max-height:760px)]:min-h-[36px] [@media(max-height:760px)]:w-24", (recolhivel ? "in-data-[menu=recolhido]:w-12 in-data-[menu=recolhido]:min-h-[36px]" : ""))}>
           {settings.logo_url ? (
             <Image
               src={settings.logo_url}
@@ -78,12 +95,24 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
             </div>
           )}
         </div>
-        <span className="font-black text-base tracking-tight text-slate-800">{settings.nome_empresa.toUpperCase()}</span>
-        <span className="text-[11px] text-primary uppercase tracking-widest mt-0.5 font-bold [@media(max-height:760px)]:hidden">Orçamento</span>
+        <span className={cn("font-black text-base tracking-tight text-slate-800", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>{settings.nome_empresa.toUpperCase()}</span>
+        <span className={cn("text-[11px] text-primary uppercase tracking-widest mt-0.5 font-bold [@media(max-height:760px)]:hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>Orçamento</span>
       </div>
 
-      <div className="flex-1 overflow-auto py-6 [@media(max-height:760px)]:py-3">
-        <nav className="grid gap-1.5 px-4 text-sm font-medium">
+      {recolhivel && (
+        <div className={cn("flex px-4 pt-3", (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-2" : ""))}>
+          <button type="button" onClick={alternar}
+            aria-label={recolhido ? "Abrir o menu" : "Recolher o menu"} title={recolhido ? "Abrir o menu" : "Recolher o menu (só ícones)"}
+            aria-expanded={!recolhido}
+            className="flex items-center gap-2 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950">
+            {recolhido ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+            <span className={(recolhivel ? "in-data-[menu=recolhido]:hidden" : "")}>Recolher menu</span>
+          </button>
+        </div>
+      )}
+
+      <div className={cn("flex-1 overflow-auto overflow-x-hidden py-6 [@media(max-height:760px)]:py-3", recolhivel && "pt-3")}>
+        <nav className={cn("grid gap-1.5 px-4 text-sm font-medium", (recolhivel ? "in-data-[menu=recolhido]:px-2" : ""))} aria-label="Menu principal">
           {filteredNavigation.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))
               // vendedor dentro de um orçamento/proposta continua "no CRM"
@@ -94,8 +123,11 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
               <Link
                 key={item.name}
                 href={item.href}
+                title={recolhido ? item.name : undefined}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all",
+                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all",
+                  (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-0 in-data-[menu=recolhido]:py-3" : ""),
                   isActive
                     ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                     : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
@@ -103,10 +135,11 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
                 onClick={() => onClose?.()}
               >
                 <item.icon className={cn("h-5 w-5 shrink-0", isActive ? "text-primary-foreground" : "text-slate-600")} aria-hidden />
-                {item.name}
+                <span className={(recolhivel ? "in-data-[menu=recolhido]:sr-only" : "")}>{item.name}</span>
                 {item.href === "/entregas" && alerta > 0 && (
                   <span title="Vendas com prazo do contrato atrasado ou em risco"
                     className={cn("ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
+                      (recolhivel ? "in-data-[menu=recolhido]:absolute in-data-[menu=recolhido]:right-1 in-data-[menu=recolhido]:top-0.5 in-data-[menu=recolhido]:ml-0 in-data-[menu=recolhido]:min-w-4 in-data-[menu=recolhido]:px-1 in-data-[menu=recolhido]:leading-4" : ""),
                       alertaGrave ? "bg-red-600 text-white" : "bg-amber-400 text-amber-950")}>
                     {alerta}
                   </span>
@@ -117,8 +150,8 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
         </nav>
       </div>
 
-      <div className="mt-auto p-4 [@media(max-height:760px)]:p-2 border-t border-slate-200 bg-white">
-        <div className="flex items-center gap-3 mb-4 [@media(max-height:760px)]:mb-1 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200">
+      <div className={cn("mt-auto p-4 [@media(max-height:760px)]:p-2 border-t border-slate-200 bg-white", (recolhivel ? "in-data-[menu=recolhido]:p-2" : ""))}>
+        <div className={cn("flex items-center gap-3 mb-4 [@media(max-height:760px)]:mb-1 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200", (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:border-0 in-data-[menu=recolhido]:bg-transparent in-data-[menu=recolhido]:px-0 in-data-[menu=recolhido]:mb-1" : ""))} title={recolhido ? `${nome} · ${cargo}` : undefined}>
           {user?.user_metadata?.foto_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.user_metadata.foto_url} alt={nome} className="h-10 w-10 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
@@ -127,14 +160,15 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
               <span className="font-bold text-xs">{nome.substring(0, 2).toUpperCase()}</span>
             </div>
           )}
-          <div className="flex flex-col overflow-hidden">
+          <div className={cn("flex flex-col overflow-hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>
             <span className="text-sm font-bold text-slate-800 leading-tight truncate" title={nome}>{nome}</span>
             <span className="text-[11px] text-primary font-bold truncate" title={cargo.toUpperCase()}>{cargo.toUpperCase()}</span>
           </div>
         </div>
         <Button
           variant="ghost"
-          className="w-full justify-start gap-2 text-slate-700 hover:text-slate-950 hover:bg-slate-100"
+          className={cn("w-full justify-start gap-2 text-slate-700 hover:text-slate-950 hover:bg-slate-100", (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-0" : ""))}
+          title={recolhido ? "Desconectar" : undefined}
           onClick={async () => {
             const { createClient } = await import('@/utils/supabase/client')
             const supabase = createClient()
@@ -142,10 +176,10 @@ export function Sidebar({ user, onClose }: { user?: SupabaseUser | null, onClose
             window.location.href = '/login'
           }}
         >
-          <LogOut className="h-4 w-4" />
-          Desconectar
+          <LogOut className="h-5 w-5" />
+          <span className={(recolhivel ? "in-data-[menu=recolhido]:sr-only" : "")}>Desconectar</span>
         </Button>
-        <div className="mt-3 text-center flex flex-col items-center [@media(max-height:760px)]:hidden">
+        <div className={cn("mt-3 text-center flex flex-col items-center [@media(max-height:760px)]:hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>
           <span className="text-[10px] text-slate-500 font-medium">
             v{require("../../../package.json").version}
           </span>

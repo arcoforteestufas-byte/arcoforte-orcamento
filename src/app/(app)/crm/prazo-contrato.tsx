@@ -40,7 +40,7 @@ export function PrazoContrato({ leadId, prazo, situacao, isAdmin, historico, onM
         <div>
           <div className="text-2xl font-bold tracking-tight">{prazo ? formatarData(prazo) : "—"}</div>
           {situacao && <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${situacao.classe}`}>{situacao.texto}</span>}
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Data prometida no contrato. Atrasar dá multa. {isAdmin ? "Se o cliente pedir outra data, registre aqui com o motivo e, se tiver, o print do \"ok\" dele." : "Só o administrador altera, registrando o motivo."}
           </p>
         </div>
@@ -52,7 +52,7 @@ export function PrazoContrato({ leadId, prazo, situacao, isAdmin, historico, onM
                 <div className="flex flex-wrap items-center gap-x-2 font-medium">
                   <span className="line-through text-muted-foreground">{h.prazo_anterior ? formatarData(h.prazo_anterior) : "sem prazo"}</span>
                   <span>→ {formatarData(h.prazo_novo)}</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${h.pedido_por === "cliente" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-800"}`}>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[11px] ${h.pedido_por === "cliente" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-800"}`}>
                     pedido {h.pedido_por === "cliente" ? "do cliente" : "da empresa"}
                   </span>
                 </div>
@@ -61,7 +61,7 @@ export function PrazoContrato({ leadId, prazo, situacao, isAdmin, historico, onM
                   <span>{dataHora.format(new Date(h.criado_em))}{h.criado_por_nome ? ` · ${h.criado_por_nome}` : ""}</span>
                   {h.tem_anexo && (
                     <button className="inline-flex items-center gap-1 text-[#d97021] hover:underline" onClick={() => abrirAnexo(h.id)}>
-                      <Paperclip className="h-3 w-3" />{h.anexo_nome || "anexo"}
+                      <Paperclip className="h-3.5 w-3.5" />{h.anexo_nome || "anexo"}
                     </button>
                   )}
                 </div>
@@ -137,8 +137,8 @@ function AlterarPrazoDialog({ leadId, prazoAtual, onFechar, onSalvo }: {
               ))}
             </div>
             {pedidoPor === "empresa" && (
-              <p className="flex items-start gap-1.5 rounded-md bg-amber-50 p-2 text-[11px] text-amber-900">
-                <FileWarning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <p className="flex items-start gap-1.5 rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+                <FileWarning className="mt-0.5 h-4 w-4 shrink-0" />
                 Mudança pedida pela empresa: combine com o cliente por escrito, senão o prazo do contrato continua valendo para a multa.
               </p>
             )}
@@ -150,7 +150,7 @@ function AlterarPrazoDialog({ leadId, prazoAtual, onFechar, onSalvo }: {
           <label className="grid gap-1.5 text-sm"><span className="font-medium">Anexo (opcional)</span>
             <input type="file" accept="image/*,application/pdf" className="text-xs file:mr-2 file:rounded-md file:border file:bg-background file:px-2 file:py-1 file:text-xs"
               onChange={e => setArquivo(e.target.files?.[0] || null)} />
-            <span className="text-[11px] text-muted-foreground">Print da conversa, e-mail ou aditivo assinado (imagem ou PDF, até 10 MB).</span>
+            <span className="text-xs text-muted-foreground">Print da conversa, e-mail ou aditivo assinado (imagem ou PDF, até 10 MB).</span>
           </label>
           {erro && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{erro}</p>}
         </div>

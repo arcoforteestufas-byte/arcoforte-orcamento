@@ -92,10 +92,10 @@ export function ClienteDoLead({ lead, cliente, podeEditar, modo, setModo, onMudo
           {podeEditar && (
             <div className="flex flex-wrap gap-1.5">
               <Button size="sm" variant="outline" className="gap-1" onClick={() => setModo("editar")}>
-                <Pencil className="h-3.5 w-3.5" /> {faltando.length ? "Completar cadastro" : "Editar cadastro"}
+                <Pencil className="h-4 w-4" /> {faltando.length ? "Completar cadastro" : "Editar cadastro"}
               </Button>
               <Button size="sm" variant="ghost" className="gap-1" onClick={() => setModo("buscar")}>
-                <Users className="h-3.5 w-3.5" /> Trocar
+                <Users className="h-4 w-4" /> Trocar
               </Button>
               <Button size="sm" variant="ghost" className="gap-1 text-muted-foreground" onClick={async () => {
                 if (!confirm("Desligar este cliente do lead? O cadastro do cliente não é apagado.")) return
@@ -103,7 +103,7 @@ export function ClienteDoLead({ lead, cliente, podeEditar, modo, setModo, onMudo
                 if (!r.ok) return toast.error(r.erro)
                 onMudou()
               }}>
-                <Unlink className="h-3.5 w-3.5" />
+                <Unlink className="h-4 w-4" />
               </Button>
             </div>
           )}
