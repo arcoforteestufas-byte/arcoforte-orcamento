@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
-import { Calculator, Save, Plus, Download, ArrowLeftRight, User, Ruler, Settings2, ListChecks, Image as ImageIcon, Search, Check, ChevronDown, X, Info, AlertTriangle } from "lucide-react"
+import { Calculator, Save, Plus, Download, ArrowLeftRight, User, Ruler, Settings2, ListChecks, Image as ImageIcon, Search, Check, ChevronDown, X, Info, AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
 import { calcularOrcamento, ItemOrcamento, ParametrosEstufa, Produto, RegraCalculo, montarTextoExplicacao, prepararParametros, arcosDosModulos } from "@/utils/engine"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -931,7 +931,25 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     }
   }
 
-  const handleSalvarOrcamento = async () => {
+  // Orçamento salvo nesta tela: salvar de novo atualiza o mesmo (não cria outro) e não sai da página
+  const [idSalvo, setIdSalvo] = useState<string | undefined>(orcamentoInicial?.id)
+  const leadRegistrado = useRef(false)
+  const fotoAtual = JSON.stringify([selectedCliente, tabelaPrecoId, paramsForm, resultado.map(i => [i.produto_codigo, i.quantidade_final, i.preco_unitario])])
+  const [fotoSalva, setFotoSalva] = useState<string | null>(() => (orcamentoInicial?.id ? "__inicial" : null))
+  // abrindo um orçamento salvo: a primeira foto é o estado carregado
+  useEffect(() => { if (fotoSalva === "__inicial") setFotoSalva(fotoAtual) }, [fotoSalva, fotoAtual])
+  const salvoSemAlteracoes = !!idSalvo && fotoSalva === fotoAtual
+
+  /** Para onde vai o botão Avançar */
+  const destinoAvancar = (id: string) => (leadIdCrm ? `/crm/lead/${leadIdCrm}?salvo=${id}` : `/orcamentos/${id}`)
+  const rotuloAvancar = leadIdCrm ? "Avançar para o lead" : "Avançar"
+
+  const handleAvancar = async () => {
+    if (salvoSemAlteracoes && idSalvo) { router.push(destinoAvancar(idSalvo)); return }
+    await handleSalvarOrcamento(true)
+  }
+
+  const handleSalvarOrcamento = async (avancar = false) => {
     setTentouCalcular(true)
     if (chavesErrosAtivos.length > 0) {
       focarCampoComErro(chavesErrosAtivos[0])
@@ -957,7 +975,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
       if (!user) throw new Error("Usuário não autenticado")
 
       const valorTotal = resultado.reduce((acc, curr) => acc + curr.valor_total, 0)
-      let orcamentoId = orcamentoInicial?.id
+      let orcamentoId = idSalvo
 
       if (orcamentoId) {
         // 1. Atualizar o orçamento existente
@@ -1026,24 +1044,29 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
         if (fallbackError) throw fallbackError
       }
 
-      if (orcamentoInicial?.id) {
-        toast.success("Orçamento atualizado com sucesso!")
-        router.push(`/orcamentos/${orcamentoId}`)
-        router.refresh()
-      } else if (leadIdCrm && orcamentoId) {
+      if (!orcamentoId) throw new Error("Não consegui obter o número do orçamento.")
+      const eraNovo = !idSalvo
+      setIdSalvo(orcamentoId)
+      setFotoSalva(fotoAtual)
+      if (eraNovo) {
+        // a página passa a ser a de edição deste orçamento (recarregar não cria outro)
+        try { window.history.replaceState(null, "", `/orcamentos/${orcamentoId}/editar${leadIdCrm ? `?lead=${leadIdCrm}` : ""}`) } catch {}
+      }
+      if (leadIdCrm && eraNovo && !leadRegistrado.current) {
+        leadRegistrado.current = true
         // O orçamento já está salvo; se o registro no histórico do lead falhar, não perde o orçamento
         try {
           await registrarOrcamentoNoLead(leadIdCrm, orcamentoId, valorTotal)
         } catch (err) {
           console.error("registrarOrcamentoNoLead", err)
         }
-        toast.success("Orçamento salvo e ligado ao lead!")
-        // A página do lead mostra uma faixa fixa "Orçamento salvo" com o botão para abrir
-        router.push(`/crm/lead/${leadIdCrm}?salvo=${orcamentoId}`)
+      }
+      if (avancar) {
+        router.push(destinoAvancar(orcamentoId))
       } else {
-        toast.success("Orçamento salvo!")
-        // Abre o orçamento salvo (antes voltava para a lista e parecia que nada tinha acontecido)
-        router.push(`/orcamentos/${orcamentoId}`)
+        toast.success(eraNovo ? (leadIdCrm ? "Orçamento salvo e ligado ao lead!" : "Orçamento salvo!") : "Alterações salvas!", {
+          description: "Você continua aqui. Quando terminar, clique em Avançar.",
+        })
       }
     } catch (e: any) {
       toast.error("Erro ao salvar orçamento: " + e.message)
@@ -2893,10 +2916,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 <span className="text-zinc-400">Telas</span><span className="text-right text-zinc-200">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalTelas)}</span>
                 {resultado.length > 0 && <><span className="text-zinc-400">Peso (frete)</span><span className="text-right font-semibold text-zinc-100" title={itensSemPeso > 0 ? `${itensSemPeso} produto(s) sem peso cadastrado` : undefined}>{pesoTotalKg > 0 ? `${pesoTotalKg.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kg${itensSemPeso > 0 ? ' *' : ''}` : '—'}</span></>}
               </div>
-              <Button className="w-full gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" onClick={handleSalvarOrcamento} disabled={isLoading}>
-                <Save className="h-4 w-4" />
-                {isLoading ? "Salvando..." : orcamentoInicial ? "Salvar Alterações" : "Salvar Orçamento"}
-              </Button>
+              <div className="grid w-full grid-cols-2 gap-2">
+                <Button variant="outline" className="gap-2 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white" onClick={() => handleSalvarOrcamento(false)} disabled={isLoading || salvoSemAlteracoes}>
+                  {salvoSemAlteracoes ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}
+                  {isLoading ? "Salvando..." : salvoSemAlteracoes ? "Salvo" : "Salvar"}
+                </Button>
+                <Button className="gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" onClick={handleAvancar} disabled={isLoading}>
+                  {rotuloAvancar}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
         ) : (
@@ -2957,14 +2986,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
             </div>
           </CardContent>
           <CardFooter className="pt-6 hidden md:flex">
-            <Button 
-              className="w-full gap-2 bg-[#d97021] hover:bg-[#c3631b] text-white"
-              onClick={handleSalvarOrcamento}
-              disabled={isLoading}
-            >
-              <Save className="h-4 w-4" />
-              {isLoading ? "Salvando..." : orcamentoInicial ? "Salvar Alterações" : "Salvar Orçamento"}
-            </Button>
+            <div className="grid w-full grid-cols-2 gap-2">
+                <Button variant="outline" className="gap-2 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white" onClick={() => handleSalvarOrcamento(false)} disabled={isLoading || salvoSemAlteracoes}>
+                  {salvoSemAlteracoes ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}
+                  {isLoading ? "Salvando..." : salvoSemAlteracoes ? "Salvo" : "Salvar"}
+                </Button>
+                <Button className="gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" onClick={handleAvancar} disabled={isLoading}>
+                  {rotuloAvancar}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
           </CardFooter>
         </Card>
         )}
@@ -2978,14 +3009,16 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
             {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valorTotal)}
           </span>
         </div>
-        <Button 
-          className="w-full gap-2 text-lg py-6 bg-[#d97021] hover:bg-[#c3631b] text-white"
-          onClick={handleSalvarOrcamento}
-          disabled={isLoading}
-        >
-          <Save className="h-5 w-5" />
-          {isLoading ? "Salvando..." : orcamentoInicial ? "Salvar Alterações" : "Salvar Orçamento"}
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" className="gap-2 py-6 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white" onClick={() => handleSalvarOrcamento(false)} disabled={isLoading || salvoSemAlteracoes}>
+            {salvoSemAlteracoes ? <CheckCircle2 className="h-5 w-5 text-emerald-400" /> : <Save className="h-5 w-5" />}
+            {isLoading ? "Salvando..." : salvoSemAlteracoes ? "Salvo" : "Salvar"}
+          </Button>
+          <Button className="gap-2 py-6 bg-[#d97021] hover:bg-[#c3631b] text-white" onClick={handleAvancar} disabled={isLoading}>
+            {rotuloAvancar}
+            <ArrowRight className="h-5 w-5" />
+          </Button>
+        </div>
       </div>
     </div>
   )
