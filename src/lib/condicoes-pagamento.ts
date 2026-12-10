@@ -5,8 +5,10 @@ export type FormaPagamento = "dinheiro" | "pix" | "debito" | "credito" | "boleto
 export type PartePagamento = {
   id: string
   forma: FormaPagamento
-  /** valor em R$; null = fica com o que falta para fechar o total */
+  /** valor em R$; null = fica com o que falta para fechar o total (versão antiga) */
   valor: number | null
+  /** quando foi informado em %: o valor acompanha o total se ele mudar (desconto, frete) */
+  percentual?: number | null
   /** cartão de crédito e boleto */
   parcelas?: number
   /** boleto: dias até o 1º vencimento e entre as parcelas */
@@ -40,9 +42,15 @@ export function novaParte(forma: FormaPagamento = "pix"): PartePagamento {
 
 /** Valor efetivo de cada parte (a parte "restante" fica com o que falta) */
 export function valoresDasPartes(partes: PartePagamento[], total: number): number[] {
-  const fixas = centavos(partes.reduce((s, p) => s + (p.valor ?? 0), 0))
-  const iRestante = partes.findIndex(p => p.valor === null)
-  return partes.map((p, i) => (i === iRestante ? Math.max(0, centavos(total - fixas)) : p.valor === null ? 0 : centavos(p.valor)))
+  const fixo = (p: PartePagamento) => (p.percentual != null ? centavos((total * p.percentual) / 100) : centavos(p.valor ?? 0))
+  const fixas = centavos(partes.reduce((s, p) => s + (p.valor === null && p.percentual == null ? 0 : fixo(p)), 0))
+  const iRestante = partes.findIndex(p => p.valor === null && p.percentual == null)
+  return partes.map((p, i) => (i === iRestante ? Math.max(0, centavos(total - fixas)) : p.valor === null && p.percentual == null ? 0 : fixo(p)))
+}
+
+/** Quanto ainda falta definir (0 quando as formas fecham o total) */
+export function restanteCondicoes(partes: PartePagamento[], total: number) {
+  return Math.max(0, centavos(total - valoresDasPartes(partes, total).reduce((s, v) => s + v, 0)))
 }
 
 /** Diferença entre a soma das partes e o total (0 = fecha certinho; >0 passou; <0 falta) */
@@ -93,6 +101,7 @@ export function lerCondicoes(v: unknown): PartePagamento[] {
     return {
       id: String(x.id || novoIdParte()), forma: x.forma,
       valor: x.valor === null || x.valor === undefined ? null : Number(x.valor) || 0,
+      percentual: x.percentual == null ? null : Number(x.percentual) || 0,
       parcelas: x.parcelas ? Math.max(1, Math.round(Number(x.parcelas))) : undefined,
       primeiroVencimentoDias: x.primeiroVencimentoDias ?? 30, intervaloDias: x.intervaloDias ?? 30,
       descricao: x.descricao ? String(x.descricao) : undefined,
