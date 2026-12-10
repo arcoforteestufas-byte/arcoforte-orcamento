@@ -152,6 +152,8 @@ export interface CrmOrcamentoResumo {
   frete?: number
   tipo_frete?: string | null
   forma_pagamento?: string | null
+  /** partes da condição de pagamento (jsonb); o texto pronto fica em forma_pagamento */
+  condicoes_pagamento?: unknown
   endereco_entrega?: string | null
   /** prazo de entrega escrito no orçamento (vai para a cláusula da proposta), ex.: "30 dias úteis a contar da assinatura do contrato" */
   prazo_texto?: string | null

@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/utils/supabase/client"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Save, Loader2, Calculator } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -16,6 +15,8 @@ import { CalculadoraFrete, type DestinoFrete } from "../../entregas/calculadora-
 import { CroquiPicker } from "./croqui-picker"
 import { CulturaSelect } from "./cultura-select"
 import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
+import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
+import { diferencaCondicoes, lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 
 // Helpers de data em horário local, pra não sofrer o desvio de fuso
 // que "new Date('YYYY-MM-DD')" (interpretado como UTC) costuma causar.
@@ -86,6 +87,8 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
     prazo_entrega: orcamento.prazo_entrega || "",
     numero_pedido: orcamento.numero_pedido || ""
   })
+  // condições de pagamento (uma ou mais formas)
+  const [partesPagamento, setPartesPagamento] = useState<PartePagamento[]>(() => lerCondicoes(orcamento.condicoes_pagamento))
   // cidade para onde o frete foi calculado (vira a cidade de entrega quando a venda fecha)
   const [destinoFrete, setDestinoFrete] = useState<DestinoFrete | null>(null)
 
@@ -146,6 +149,9 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
   const totalLiquido = subtotal - Number(formData.desconto) + Number(formData.frete) + Number(formData.outras_despesas)
 
   const handleSave = async () => {
+    const dif = diferencaCondicoes(partesPagamento, totalLiquido)
+    if (partesPagamento.length && Math.abs(dif) >= 0.01
+      && !confirm(dif < 0 ? `As formas de pagamento não fecham o total: falta ${formatadorMoeda.format(-dif)}. Salvar mesmo assim?` : `As formas de pagamento passam ${formatadorMoeda.format(dif)} do total. Salvar mesmo assim?`)) return
     setIsSaving(true)
     const supabase = createClient()
 
@@ -157,7 +163,8 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
         desconto: formData.desconto,
         frete: formData.frete,
         outras_despesas: formData.outras_despesas,
-        forma_pagamento: formData.forma_pagamento,
+        forma_pagamento: partesPagamento.length ? resumoCondicoes(partesPagamento, totalLiquido) : formData.forma_pagamento,
+        condicoes_pagamento: partesPagamento.length ? partesPagamento : null,
         tipo_frete: formData.tipo_frete,
         endereco_entrega: formData.endereco_entrega,
         data_validade: formData.data_validade || null,
@@ -170,6 +177,11 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
     // antes do SQL v8 as colunas da cidade do frete não existem: salva o resto
     if (error && /frete_cidade|frete_uf/.test(error.message)) {
       ;({ error } = await supabase.from('orcamentos').update(montar(false)).eq('id', orcamento.id))
+    }
+    // antes do SQL das condições de pagamento: grava só o texto
+    if (error && /condicoes_pagamento/.test(error.message)) {
+      const { condicoes_pagamento: _c, ...semCondicoes } = montar(false)
+      ;({ error } = await supabase.from('orcamentos').update(semCondicoes).eq('id', orcamento.id))
     }
 
     if (error) {
@@ -220,7 +232,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
               onChange={e => setFormData({ ...formData, numero_pedido: e.target.value })}
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4">
             <div className="space-y-2">
               <Label>Validade da Proposta</Label>
               <div className="flex items-center gap-2">
@@ -237,29 +249,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
                 </span>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>Forma de Pagamento</Label>
-              <Select
-                value={formData.forma_pagamento}
-                onValueChange={v => setFormData({ ...formData, forma_pagamento: v || "" })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Dinheiro">Dinheiro</SelectItem>
-                  <SelectItem value="PIX">PIX</SelectItem>
-                  <SelectItem value="Boleto">Boleto</SelectItem>
-                  <SelectItem value="Cartão">Cartão</SelectItem>
-                  <SelectItem value="Transferência">Transferência Bancária</SelectItem>
-                  <SelectItem value="A Combinar">A Combinar</SelectItem>
-                  {/* texto combinado na negociação do CRM (ex.: entrada + parcelas) */}
-                  {formData.forma_pagamento && !["Dinheiro", "PIX", "Boleto", "Cartão", "Transferência", "A Combinar"].includes(formData.forma_pagamento) && (
-                    <SelectItem value={formData.forma_pagamento}>{formData.forma_pagamento}</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
+
           </div>
           <div className="space-y-2">
             <Label>Tipo de Frete / Informações</Label>
@@ -385,6 +375,13 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
                 {formatadorMoeda.format(totalLiquido)}
               </span>
             </div>
+          </div>
+
+          <div className="space-y-2 border-t pt-4">
+            <Label className="text-base font-bold">Formas de pagamento</Label>
+            <p className="text-xs text-muted-foreground">Pode combinar mais de uma, ex.: metade no PIX e o restante em 6x no cartão de crédito.</p>
+            <CondicoesPagamentoEditor partes={partesPagamento} onChange={setPartesPagamento} total={totalLiquido}
+              disabled={somenteLeitura} textoAntigo={orcamento.forma_pagamento} />
           </div>
 
           {!somenteLeitura && (

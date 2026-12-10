@@ -348,6 +348,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     frete: Number(o.frete) || 0,
     tipo_frete: o.tipo_frete ?? null,
     forma_pagamento: o.forma_pagamento ?? null,
+    condicoes_pagamento: o.condicoes_pagamento ?? null,
     endereco_entrega: o.endereco_entrega ?? null,
     prazo_texto: o.prazo_entrega ?? null,
     descricao_proposta: o.descricao_proposta ?? null,
@@ -1175,6 +1176,8 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
  */
 export async function salvarNegociacao(leadId: string, orcamentoId: string, dados: {
   forma_pagamento: string; tipo_frete: string; frete: number | null
+  /** partes da condição de pagamento; undefined = não mexe, null = apaga */
+  condicoes_pagamento?: unknown[] | null
   /** entrega: endereço, prazo do contrato em texto (vai para a proposta), data final (contrato) e data prevista */
   endereco_entrega?: string; prazo_texto?: string; prazo_final?: string | null; entrega_prevista?: string | null
   /** dados da proposta (os mesmos dos detalhes comerciais do orçamento) */
@@ -1215,7 +1218,8 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
     camposLead.entrega_prevista = dados.entrega_prevista || null
   }
 
-  const camposOrc = {
+  const camposOrc: Record<string, unknown> = {
+    ...(dados.condicoes_pagamento !== undefined ? { condicoes_pagamento: dados.condicoes_pagamento && dados.condicoes_pagamento.length ? dados.condicoes_pagamento.slice(0, 20) : null } : {}),
     forma_pagamento: forma || null, tipo_frete: tipo || null, frete,
     endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
     ...proposta,
@@ -1227,6 +1231,11 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   // antes do SQL v8 as colunas da cidade do frete não existem: salva o resto
   if (error && /frete_cidade|frete_uf/.test(error.message)) {
     ;({ data, error } = await supabase.from("orcamentos").update(camposOrc).eq("id", orcamentoId).select("id"))
+  }
+  // antes do SQL das condições de pagamento: grava só o texto
+  if (error && /condicoes_pagamento/.test(error.message)) {
+    const { condicoes_pagamento: _c, ...semCondicoes } = camposOrc
+    ;({ data, error } = await supabase.from("orcamentos").update(semCondicoes).eq("id", orcamentoId).select("id"))
   }
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }

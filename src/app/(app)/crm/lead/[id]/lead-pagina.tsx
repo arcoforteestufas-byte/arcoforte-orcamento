@@ -29,6 +29,8 @@ import { entregasNaRegiao } from "@/app/actions/entregas"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
 import { ImportarPedidoSensio } from "../../importar-pedido-sensio"
+import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
+import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
 
 const ROTULO_ATIVIDADE: Record<string, string> = {
@@ -721,13 +723,6 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
 // ======================================================================
 
 /** Um orçamento do lead com os passos até o contrato */
-const MEIOS_PAGAMENTO = ["PIX", "Boleto", "Cartão", "Transferência", "Dinheiro", "Financiamento"]
-const CONDICOES = [
-  { v: "vista", r: "À vista" },
-  { v: "entrada", r: "Entrada + parcelas" },
-  { v: "parcelado", r: "Parcelado" },
-  { v: "combinar", r: "A combinar" },
-] as const
 const FRETES = [
   "Entregamos — frete incluso no preço",
   "Entregamos — frete cobrado à parte",
@@ -798,19 +793,18 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const [gerando, setGerando] = useState(false)
   // sem mexer nos dias, mantém a data que já estava no orçamento
   const dataValidade = validadeDias === diasAte(o.data_validade) ? (o.data_validade || "") : validadeDias.trim() ? (() => { const d = new Date(hojeISO() + "T12:00:00"); d.setDate(d.getDate() + Math.max(0, Math.round(Number(validadeDias) || 0))); return d.toISOString().slice(0, 10) })() : ""
-  const [forma, setForma] = useState(o.forma_pagamento || "")
-  const [meio, setMeio] = useState("")
-  const [meioParcelas, setMeioParcelas] = useState("")
-  const [condicao, setCondicao] = useState<"" | "vista" | "entrada" | "parcelado" | "combinar">("")
-  const [entradaPct, setEntradaPct] = useState("30")
-  const [parcelas, setParcelas] = useState("3")
+  const condicoesOriginais = lerCondicoes(o.condicoes_pagamento)
+  const [partesPagamento, setPartesPagamento] = useState<PartePagamento[]>(condicoesOriginais)
   const [tipoFrete, setTipoFrete] = useState(o.tipo_frete || "")
   const [frete, setFrete] = useState(o.frete ? String(o.frete).replace(".", ",") : "")
   const [salvando, setSalvando] = useState(false)
 
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
   const total = o.valor_total + (tipoFrete.includes("à parte") ? valorFrete : 0)
-  const mudou = forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
+  // texto da forma de pagamento: montado das formas escolhidas (ou o texto antigo, se ainda não tem formas)
+  const forma = partesPagamento.length ? resumoCondicoes(partesPagamento, total) : (o.forma_pagamento || "")
+  const partesMudaram = JSON.stringify(partesPagamento) !== JSON.stringify(condicoesOriginais)
+  const mudou = partesMudaram || forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
     || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
     || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
     || descricao !== (o.descricao_proposta || "") || numeroPedido !== (o.numero_pedido || "") || cultura !== (o.cultura || "")
@@ -826,30 +820,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   ].filter(Boolean) as string[]
   const faltam = [...faltaAqui, ...faltaCliente]
 
-  // monta o texto da forma de pagamento a partir das escolhas (dá para editar o texto depois)
-  const montar = (c: typeof condicao, m: string, mp: string, pct: string, n: string) => {
-    const nP = Math.max(1, Math.round(Number(n) || 1))
-    const p = Math.min(99, Math.max(0, Number(pct.replace(",", ".")) || 0))
-    const de = (meioX: string) => meioX ? ` no ${meioX}` : ""
-    if (c === "vista") return `À vista${de(m)} — ${brlCentavos.format(total)}`
-    if (c === "combinar") return "A combinar"
-    if (c === "parcelado") return `${nP}x de ${brlCentavos.format(total / nP)}${de(mp || m)}`
-    if (c === "entrada") {
-      const ent = total * p / 100
-      return `Entrada de ${p}% (${brlCentavos.format(ent)})${de(m)} + ${nP}x de ${brlCentavos.format((total - ent) / nP)}${de(mp || m)}`
-    }
-    return forma
-  }
-  const escolher = (c: typeof condicao, m = meio, mp = meioParcelas, pct = entradaPct, n = parcelas) => {
-    setCondicao(c); setMeio(m); setMeioParcelas(mp); setEntradaPct(pct); setParcelas(n)
-    if (c) setForma(montar(c, m, mp, pct, n))
-  }
-
   const salvar = async (): Promise<boolean> => {
     if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return false
     setSalvando(true)
     const r = await salvarNegociacao(leadId, o.id, {
       forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete,
+      ...(partesMudaram ? { condicoes_pagamento: partesPagamento.length ? partesPagamento : null } : {}),
       endereco_entrega: endereco, prazo_texto: prazoTexto,
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
       descricao_proposta: descricao, numero_pedido: numeroPedido, data_validade: dataValidade || null, cultura,
@@ -883,43 +859,11 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
 
       <div className="grid gap-5 md:grid-cols-2">
         {/* ---- forma de pagamento */}
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 md:col-span-2">
           <div className="text-sm font-semibold">Forma de pagamento</div>
-          <div className="flex flex-wrap gap-1.5">
-            {CONDICOES.map(c => <button key={c.v} type="button" className={chip(condicao === c.v)} onClick={() => escolher(c.v)}>{c.r}</button>)}
-          </div>
-          {(condicao === "vista" || condicao === "entrada" || condicao === "parcelado") && (
-            <div className="space-y-2 rounded-lg bg-muted/40 p-2.5">
-              {condicao === "entrada" && (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-muted-foreground">Entrada de</span>
-                  <input className={`${inputClasse} h-8 w-16`} inputMode="decimal" value={entradaPct} onChange={e => escolher(condicao, meio, meioParcelas, e.target.value)} />
-                  <span className="text-muted-foreground">%</span>
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-muted-foreground">{condicao === "entrada" ? "Entrada no" : condicao === "vista" ? "Pagamento no" : "Parcelas no"}</span>
-                {MEIOS_PAGAMENTO.map(m => <button key={m} type="button" className={chip(meio === m)} onClick={() => escolher(condicao, meio === m ? "" : m)}>{m}</button>)}
-              </div>
-              {(condicao === "entrada" || condicao === "parcelado") && (
-                <>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <input className={`${inputClasse} h-8 w-16`} inputMode="numeric" value={parcelas} onChange={e => escolher(condicao, meio, meioParcelas, entradaPct, e.target.value)} />
-                    <span className="text-muted-foreground">parcela(s)</span>
-                  </div>
-                  {condicao === "entrada" && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-muted-foreground">Parcelas no</span>
-                      {MEIOS_PAGAMENTO.map(m => <button key={m} type="button" className={chip(meioParcelas === m)} onClick={() => escolher(condicao, meio, meioParcelas === m ? "" : m)}>{m}</button>)}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-          <textarea className={`${inputClasse} min-h-[64px] py-2`} value={forma} onChange={e => setForma(e.target.value)}
-            placeholder="Ex.: Entrada de 30% no PIX + 3x no boleto" />
-          <p className="text-xs text-muted-foreground">As escolhas acima montam o texto; você pode ajustar à mão.</p>
+          <p className="text-xs text-muted-foreground">Pode combinar mais de uma, ex.: metade no PIX e o restante em 6x no cartão de crédito.</p>
+          <CondicoesPagamentoEditor partes={partesPagamento} onChange={setPartesPagamento} total={total}
+            disabled={!podeEditar} textoAntigo={o.forma_pagamento} />
         </div>
 
         {/* ---- frete */}
