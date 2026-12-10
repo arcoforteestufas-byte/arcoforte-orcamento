@@ -1,5 +1,5 @@
 import { createClient, obterUsuario } from "@/utils/supabase/server"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -40,6 +40,9 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
     })
     notFound()
   }
+
+  // orçamento de um lead do CRM: abre direto a tela do orçamento (a parte comercial fica lá embaixo)
+  if (orcamento.lead_id && !somenteLeitura) redirect(`/orcamentos/${orcamento.id}/editar?lead=${orcamento.lead_id}`)
 
   // 2. Fetch Itens
   const { data: itens, error: itensError } = await supabase

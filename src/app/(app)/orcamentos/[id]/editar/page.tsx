@@ -4,12 +4,13 @@ import { OrcamentoForm } from "../../novo/orcamento-form"
 import { ItemOrcamento } from "@/utils/engine"
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Box, Receipt } from "lucide-react"
 import { anexarExplicacoes } from "@/lib/explicacoes-regras"
 import { listarTabelasPrecos } from "@/app/actions/tabelas-precos"
 import { InsumosForm } from "../../novo/insumos-form"
 import { buscarTodosProdutosAtivos } from "@/lib/produtos-todos"
 import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
+import { SecaoComercial } from "../secao-comercial"
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -26,7 +27,11 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
   // 1. Buscar o orçamento existente
   const { data: orcamento, error: orcError } = await supabaseAdmin
     .from('orcamentos')
-    .select('*')
+    .select(`
+      *,
+      clientes ( nome, documento, cidade_uf, telefone, email, endereco, contato ),
+      usuarios ( nome, telefone )
+    `)
     .eq('id', id)
     .single()
 
@@ -108,12 +113,12 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
     return (
       <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
         <div className="flex items-center gap-4">
-          <Link href={`/orcamentos/${orcamento.id}`} className={buttonVariants({ variant: "outline", size: "icon" })} aria-label="Voltar ao orçamento">
+          <Link href={orcamento.lead_id ? `/crm/lead/${orcamento.lead_id}` : `/orcamentos/${orcamento.id}`} className={buttonVariants({ variant: "outline", size: "icon" })} aria-label={orcamento.lead_id ? "Voltar ao lead" : "Voltar ao orçamento"}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
             <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos #ORC-{orcamento.id.split('-')[0].toUpperCase()}</h2>
-            <p className="text-muted-foreground">Altere o cliente, os produtos ou as quantidades.</p>
+            <p className="text-muted-foreground">Cliente, produtos e quantidades. Mais abaixo: proposta, frete e formas de pagamento.</p>
           </div>
         </div>
         <InsumosForm
@@ -125,29 +130,39 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
             cliente_id: orcamento.cliente_id,
             tabela_preco_id: orcamento.tabela_preco_id ?? null,
             tabela_preco_margem: orcamento.tabela_preco_margem != null ? Number(orcamento.tabela_preco_margem) : null,
+            lead_id: orcamento.lead_id ?? null,
             itens: itensFormatados.map(i => ({
               produto_codigo: i.produto_codigo, produto_descricao: i.produto_descricao, unidade: i.unidade,
               quantidade: i.quantidade_final, preco_unitario: i.preco_unitario,
             })),
           }}
         />
+        <SecaoComercial orcamento={orcamento} itens={itensFormatados} />
       </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl lg:max-w-none mx-auto">
-      <div className="flex items-center gap-4">
-        <Link href={`/orcamentos/${orcamento.id}`} className={buttonVariants({ variant: "outline", size: "icon" })}>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link href={orcamento.lead_id ? `/crm/lead/${orcamento.lead_id}` : `/orcamentos/${orcamento.id}`} className={buttonVariants({ variant: "outline", size: "icon" })} aria-label={orcamento.lead_id ? "Voltar ao lead" : "Voltar ao orçamento"}>
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-3xl font-bold tracking-tight">
-            Editar Orçamento #ORC-{orcamento.id.split('-')[0].toUpperCase()}
+            Orçamento de estufa #ORC-{orcamento.id.split('-')[0].toUpperCase()}
           </h2>
           <p className="text-muted-foreground">
-            Altere o cliente, dimensões, parâmetros técnicos ou a lista de materiais do pedido.
+            Medidas, acessórios e lista de materiais. Mais abaixo: proposta, frete e formas de pagamento.
           </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href="#comercial" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+            <Receipt className="h-4 w-4" /> Proposta e fechamento
+          </a>
+          <Link href={`/croquis?orc=${orcamento.id}`} className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+            <Box className="h-4 w-4" /> Ver em 3D
+          </Link>
         </div>
       </div>
 
@@ -162,11 +177,13 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
           cliente_id: orcamento.cliente_id,
           tabela_preco_id: orcamento.tabela_preco_id ?? null,
           tabela_preco_margem: orcamento.tabela_preco_margem != null ? Number(orcamento.tabela_preco_margem) : null,
+          lead_id: orcamento.lead_id ?? null,
           status: orcamento.status,
           parametros_utilizados: orcamento.parametros_utilizados || {},
           itens: itensFormatados
         }}
       />
+      <SecaoComercial orcamento={orcamento} itens={itensFormatados} />
     </div>
   )
 }

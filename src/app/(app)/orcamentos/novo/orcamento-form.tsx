@@ -212,6 +212,8 @@ type Props = {
     cliente_id: string
     tabela_preco_id?: string | null
     tabela_preco_margem?: number | null
+    /** lead do CRM a que o orçamento pertence (Avançar volta para ele) */
+    lead_id?: string | null
     status?: string
     parametros_utilizados: ParametrosEstufa
     itens?: ItemOrcamento[]
@@ -248,7 +250,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
   const initialL = searchParams.get('l') ? Number(searchParams.get('l')) : ''
   const initialA = searchParams.get('a') ? Number(searchParams.get('a')) : undefined
   // Vindo do CRM: /orcamentos/novo?lead=<id>&cliente=<id>
-  const leadIdCrm = searchParams.get('lead') || null
+  const leadIdCrm = searchParams.get('lead') || orcamentoInicial?.lead_id || null
   const clienteInicialCrm = searchParams.get('cliente') || ''
 
   const [paramsForm, setParamsForm] = useState<ParametrosEstufa>((): ParametrosEstufa => {
@@ -1067,7 +1069,8 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
       setFotoSalva(fotoAtual)
       if (eraNovo) {
         // a página passa a ser a de edição deste orçamento (recarregar não cria outro)
-        try { window.history.replaceState(null, "", `/orcamentos/${orcamentoId}/editar${leadIdCrm ? `?lead=${leadIdCrm}` : ""}`) } catch {}
+        // vai para a tela do orçamento salvo (aparece a parte comercial: proposta, frete, pagamento)
+        if (!avancar) router.replace(`/orcamentos/${orcamentoId}/editar${leadIdCrm ? `?lead=${leadIdCrm}` : ""}`)
       }
       if (leadIdCrm && eraNovo && !leadRegistrado.current) {
         leadRegistrado.current = true
@@ -1082,8 +1085,10 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
         router.push(destinoAvancar(orcamentoId))
       } else {
         toast.success(eraNovo ? (leadIdCrm ? "Orçamento salvo e ligado ao lead!" : "Orçamento salvo!") : "Alterações salvas!", {
-          description: "Você continua aqui. Quando terminar, clique em Avançar.",
+          description: "Você continua aqui. Proposta, frete e pagamento ficam mais abaixo.",
         })
+        // atualiza a parte comercial (valor salvo) embaixo do formulário
+        if (!eraNovo) router.refresh()
       }
     } catch (e: any) {
       toast.error("Erro ao salvar orçamento: " + e.message)

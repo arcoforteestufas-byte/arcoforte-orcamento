@@ -31,6 +31,8 @@ export type OrcamentoInsumosInicial = {
   cliente_id: string
   tabela_preco_id?: string | null
   tabela_preco_margem?: number | null
+  /** lead do CRM a que o orçamento pertence (Avançar volta para ele) */
+  lead_id?: string | null
   itens: { produto_codigo: string; produto_descricao: string; unidade: string; quantidade: number; preco_unitario: number }[]
 }
 
@@ -47,7 +49,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const leadIdCrm = searchParams.get("lead") || null
+  const leadIdCrm = searchParams.get("lead") || orcamentoInicial?.lead_id || null
   const clienteInicialCrm = searchParams.get("cliente") || ""
 
   // ---------- cliente ----------
@@ -179,14 +181,18 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
       setIdSalvo(orcamentoId)
       setFotoSalva(foto)
       if (eraNovo) {
-        try { window.history.replaceState(null, "", `/orcamentos/${orcamentoId}/editar${leadIdCrm ? `?lead=${leadIdCrm}` : ""}`) } catch {}
+        // vai para a tela do orçamento salvo (aparece a parte comercial: proposta, frete, pagamento)
+        if (!avancar) router.replace(`/orcamentos/${orcamentoId}/editar${leadIdCrm ? `?lead=${leadIdCrm}` : ""}`)
         if (leadIdCrm && !leadRegistrado.current) {
           leadRegistrado.current = true
           try { await registrarOrcamentoNoLead(leadIdCrm, orcamentoId!, valorTotal) } catch (e) { console.error("registrarOrcamentoNoLead", e) }
         }
       }
       if (avancar) router.push(destinoAvancar(orcamentoId!))
-      else toast.success(eraNovo ? "Orçamento de insumos salvo!" : "Alterações salvas!", { description: "Você continua aqui. Quando terminar, clique em Avançar." })
+      else {
+        toast.success(eraNovo ? "Orçamento de insumos salvo!" : "Alterações salvas!", { description: "Você continua aqui. Proposta, frete e pagamento ficam mais abaixo." })
+        if (!eraNovo) router.refresh()
+      }
     } catch (e: unknown) {
       toast.error("Erro ao salvar: " + (e instanceof Error ? e.message : (e as { message?: string })?.message || String(e)))
     } finally {

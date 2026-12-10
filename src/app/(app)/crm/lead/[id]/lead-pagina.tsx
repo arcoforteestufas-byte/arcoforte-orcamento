@@ -1260,7 +1260,7 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
     {
       nome: "Detalhes comerciais", ok: detalhesOk,
       texto: detalhesOk ? "Completo" : `Faltam ${faltam.length}`, dica: faltam.join(", "),
-      href: `/orcamentos/${o.id}`, acao: detalhesOk ? "Ver detalhes comerciais" : "Abrir detalhes comerciais",
+      href: `/orcamentos/${o.id}/editar#comercial`, acao: detalhesOk ? "Ver detalhes comerciais" : "Abrir detalhes comerciais",
       principal: !detalhesOk,
     },
     propostaOk
