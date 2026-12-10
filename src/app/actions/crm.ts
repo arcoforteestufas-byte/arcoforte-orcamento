@@ -1133,7 +1133,7 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
   if (!user) return { ok: false, erro: "Não autenticado" }
   if (ids.length < 2) return { ok: false, erro: "Precisa de pelo menos 2 orçamentos para comparar." }
   const { data: orcs, error } = await supabase.from("orcamentos")
-    .select("id, numero_pedido, valor_total, frete, parametros_utilizados, lead_id").in("id", ids)
+    .select("*").in("id", ids)
   if (error) return { ok: false, erro: error.message }
   const lista = ids.map(id => (orcs || []).find(o => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o && o.lead_id === leadId)
   if (lista.length < 2) return { ok: false, erro: "Orçamentos não encontrados neste lead." }
@@ -1176,7 +1176,7 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
   return {
     ok: true,
     dados: {
-      opcoes: lista.map(o => ({ id: o.id, nome: o.numero_pedido || "#" + String(o.id).slice(0, 8).toUpperCase(), valor: Number(o.valor_total) || 0, frete: Number(o.frete) || 0 })),
+      opcoes: lista.map(o => ({ id: o.id, nome: o.numero_pedido || "#" + String(o.id).slice(0, 8).toUpperCase(), valor: totalLiquidoOrcamento(o), frete: Number(o.frete) || 0 })),
       parametros,
       itens: itensDif,
     },

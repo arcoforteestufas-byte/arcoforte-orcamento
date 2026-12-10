@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { enviarLeadParaFunil, marcarGanho, marcarPerdido, obterFichaLead } from "@/app/actions/crm"
 import { hojeISO, type CrmConfig, type CrmFunil, type CrmItemLista, type CrmOrcamentoResumo, type CrmUsuario } from "@/lib/crm-types"
 import { brlCentavos, formatarData, inputClasse } from "./crm-utils"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 
 export type AlvoEtapa = { leadId: string; etapaId: string } | null
 
@@ -42,7 +43,8 @@ export function GanhoDialog({ alvo, onFechar, onFeito }: {
   }, [alvo])
 
   const alternar = (id: string) => setEscolhidos(a => a.includes(id) ? a.filter(x => x !== id) : [...a, id])
-  const soma = (orcamentos || []).filter(o => escolhidos.includes(o.id)).reduce((s, o) => s + (Number(o.valor_total) || 0), 0)
+  // valor da venda = total para o cliente de cada orçamento (itens - descontos + frete + outras despesas)
+  const soma = (orcamentos || []).filter(o => escolhidos.includes(o.id)).reduce((s, o) => s + totalLiquidoOrcamento(o), 0)
 
   // validação de cada campo, com a mensagem no lugar certo
   const hoje = hojeISO()
@@ -86,7 +88,12 @@ export function GanhoDialog({ alvo, onFechar, onFeito }: {
                   <label key={o.id} className={`flex items-center gap-3 rounded-lg border p-3 text-sm cursor-pointer transition-colors ${marcado ? "border-emerald-600 bg-emerald-50" : "hover:bg-muted/50"}`}>
                     <input type="checkbox" checked={marcado} onChange={() => alternar(o.id)} className="h-4 w-4 accent-emerald-600" />
                     <span className="flex-1">{o.numero_pedido || o.id.slice(0, 8).toUpperCase()} · {formatarData(o.criado_em)} · {o.status}</span>
-                    <b>{brlCentavos.format(o.valor_total)}</b>
+                    <span className="text-right">
+                      <b>{brlCentavos.format(totalLiquidoOrcamento(o))}</b>
+                      {Math.abs(totalLiquidoOrcamento(o) - o.valor_total) >= 0.01 && (
+                        <span className="block text-[11px] text-muted-foreground">itens {brlCentavos.format(o.valor_total)}{o.desconto ? ` · desc. −${brlCentavos.format(o.desconto)}` : ""}{o.frete ? ` · frete ${brlCentavos.format(Math.max(0, (o.frete || 0) - (o.desconto_frete || 0)))}` : ""}{o.outras_despesas ? ` · desp. ${brlCentavos.format(o.outras_despesas)}` : ""}</span>
+                      )}
+                    </span>
                   </label>
                 )
               })}
