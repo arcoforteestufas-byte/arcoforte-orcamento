@@ -23,6 +23,7 @@ import {
   type CrmHistoricoLead,
 } from "@/lib/crm-types"
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
 
 const MOTIVOS_PERDA_PADRAO: CrmItemLista[] = [
@@ -695,11 +696,12 @@ export async function marcarGanho(
   // Orçamento fechado obrigatório (o valor vem dele)
   const ids = Array.from(new Set((orcamentoIds || []).filter(Boolean)))
   if (!ids.length) return { ok: false, erro: "Marque qual orçamento o cliente fechou. O valor da venda vem do orçamento." }
-  const { data: orcs, error: eSel } = await supabase.from("orcamentos").select("id, valor_total, lead_id").in("id", ids)
+  const { data: orcs, error: eSel } = await supabase.from("orcamentos").select("*").in("id", ids)
   if (eSel) return { ok: false, erro: eSel.message }
   if ((orcs?.length || 0) < ids.length) return { ok: false, erro: "Algum orçamento marcado não foi encontrado ou é de outro vendedor." }
   if (orcs!.some(o => o.lead_id && o.lead_id !== id)) return { ok: false, erro: "Algum orçamento marcado pertence a outro lead." }
-  const valor = Math.round(orcs!.reduce((s, o) => s + (Number(o.valor_total) || 0), 0) * 100) / 100
+  // valor da venda = total para o cliente (itens - descontos + frete + outras despesas)
+  const valor = Math.round(orcs!.reduce((s, o) => s + totalLiquidoOrcamento(o), 0) * 100) / 100
 
   // Prazo de entrega: obrigatório e não pode ser passado
   if (!/^\d{4}-\d{2}-\d{2}$/.test(prazoEntrega || "")) return { ok: false, erro: "Prazo de entrega: escolha a data prometida ao cliente." }
@@ -774,8 +776,8 @@ export async function definirOrcamentoFechado(leadId: string, orcamentoId: strin
   if (eOrc) return { ok: false, erro: eOrc.message }
   if (!orc?.length) return { ok: false, erro: "Sem permissão para alterar esse orçamento." }
 
-  const { data: aprovados } = await supabase.from("orcamentos").select("id, valor_total").eq("lead_id", leadId).eq("status", "Aprovado")
-  const soma = Math.round((aprovados || []).reduce((s, o) => s + (Number(o.valor_total) || 0), 0) * 100) / 100
+  const { data: aprovados } = await supabase.from("orcamentos").select("*").eq("lead_id", leadId).eq("status", "Aprovado")
+  const soma = Math.round((aprovados || []).reduce((s, o) => s + totalLiquidoOrcamento(o), 0) * 100) / 100
   const ganhoId = (aprovados || []).some(o => o.id === lead.orcamento_ganho_id) ? lead.orcamento_ganho_id : (aprovados?.[0]?.id || null)
 
   const { data, error } = await supabase.from("crm_leads").update({
@@ -1261,6 +1263,19 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   }
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este orçamento." }
+  // valor do negócio acompanha o total para o cliente (no banco há um gatilho que faz o mesmo)
+  {
+    const { data: atual } = await supabase.from("orcamentos").select("*").eq("id", orcamentoId).maybeSingle()
+    const totalOrc = atual ? totalLiquidoOrcamento(atual) : 0
+    const principal = lead.orcamento_principal_id === orcamentoId
+      || (!lead.orcamento_principal_id && (await supabase.from("orcamentos").select("id", { count: "exact", head: true }).eq("lead_id", leadId).neq("status", "Perdido")).count === 1)
+    if (lead.status === "aberto" && principal && totalOrc > 0 && Number(lead.valor_estimado) !== totalOrc) camposLead.valor_estimado = totalOrc
+    if (lead.status === "ganho" && atual?.status === "Aprovado") {
+      const { data: aprov } = await supabase.from("orcamentos").select("*").eq("lead_id", leadId).eq("status", "Aprovado")
+      const soma = Math.round((aprov || []).reduce((t, o) => t + totalLiquidoOrcamento(o), 0) * 100) / 100
+      if (soma > 0 && Number(lead.valor_fechado) !== soma) camposLead.valor_fechado = soma
+    }
+  }
   if (Object.keys(camposLead).length) {
     const { error: eLead } = await supabase.from("crm_leads").update({ ...camposLead, atualizado_em: new Date().toISOString() }).eq("id", leadId)
     if (eLead) return { ok: false, erro: eLead.message }
@@ -1302,11 +1317,11 @@ export async function definirOrcamentoPrincipal(leadId: string, orcamentoId: str
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
   if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
-  const { data: orc } = await supabase.from("orcamentos").select("id, numero_pedido, valor_total, lead_id").eq("id", orcamentoId).maybeSingle()
+  const { data: orc } = await supabase.from("orcamentos").select("*").eq("id", orcamentoId).maybeSingle()
   if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
   const { data: lead } = await supabase.from("crm_leads").select("status").eq("id", leadId).maybeSingle()
   const campos: Record<string, unknown> = { orcamento_principal_id: orcamentoId, atualizado_em: new Date().toISOString() }
-  if (lead?.status === "aberto" && Number(orc.valor_total) > 0) campos.valor_estimado = Math.round(Number(orc.valor_total) * 100) / 100
+  if (lead?.status === "aberto" && totalLiquidoOrcamento(orc) > 0) campos.valor_estimado = totalLiquidoOrcamento(orc)
   const { data, error } = await supabase.from("crm_leads").update(campos).eq("id", leadId).select("id")
   if (error) {
     return { ok: false, erro: /orcamento_principal_id/.test(error.message)

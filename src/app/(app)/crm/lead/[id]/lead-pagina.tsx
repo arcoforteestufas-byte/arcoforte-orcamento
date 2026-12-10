@@ -175,8 +175,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   // venda fechada: o valor é sempre a soma dos orçamentos aprovados
   const aprovados = orcamentos.filter(o => o.status === "Aprovado")
   const valor = lead.status === "ganho"
-    ? (aprovados.length ? aprovados.reduce((s, o) => s + (Number(o.valor_total) || 0), 0) : Number(lead.valor_fechado) || 0)
-    : Number(lead.valor_estimado) || Math.max(0, ...orcamentos.map(o => o.valor_total))
+    ? (aprovados.length ? aprovados.reduce((s, o) => s + totalLiquidoOrcamento(o), 0) : Number(lead.valor_fechado) || 0)
+    : Number(lead.valor_estimado) || Math.max(0, ...orcamentos.map(o => totalLiquidoOrcamento(o)))
 
   // prazo de entrega contratual: quanto falta (ou se já foi entregue)
   const entregue = entregas.find(en => en.status === "entregue")
@@ -200,13 +200,14 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
 
   // Orçamento mais recente (fora os perdidos): sugere usar o valor dele no negócio
   const orcRecente = orcamentos.find(o => o.status !== "Perdido")
-  const sugerirValor = podeEditar && lead.status === "aberto" && !!orcRecente && orcRecente.valor_total > 0
-    && Math.abs(orcRecente.valor_total - Number(lead.valor_estimado || 0)) >= 0.01
+  const totalRecente = orcRecente ? totalLiquidoOrcamento(orcRecente) : 0
+  const sugerirValor = podeEditar && lead.status === "aberto" && !!orcRecente && totalRecente > 0
+    && Math.abs(totalRecente - Number(lead.valor_estimado || 0)) >= 0.01
   const [usandoValor, setUsandoValor] = useState(false)
   const usarValorDoOrcamento = async () => {
     if (!orcRecente) return
     setUsandoValor(true)
-    const r = await atualizarLead(lead.id, { valor_estimado: orcRecente.valor_total.toFixed(2).replace(".", ",") })
+    const r = await atualizarLead(lead.id, { valor_estimado: totalRecente.toFixed(2).replace(".", ",") })
     setUsandoValor(false)
     if (!r.ok) return toast.error(r.erro)
     toast.success("Valor do negócio atualizado")
@@ -305,7 +306,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               <div className={`text-2xl font-bold ${lead.status === "ganho" ? "text-emerald-700" : ""}`}>{valor ? brlCentavos.format(valor) : "—"}</div>
               {sugerirValor && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs lg:justify-end">
-                  <span className="text-muted-foreground">Último orçamento: <b className="text-foreground">{brlCentavos.format(orcRecente!.valor_total)}</b></span>
+                  <span className="text-muted-foreground">Total do último orçamento: <b className="text-foreground">{brlCentavos.format(totalRecente)}</b></span>
                   <button disabled={usandoValor} onClick={usarValorDoOrcamento}
                     className="rounded-md bg-orange-50 px-2 py-0.5 font-medium text-[#a8541a] ring-1 ring-inset ring-orange-200 hover:bg-orange-100 disabled:opacity-50">
                     {usandoValor ? "Atualizando..." : "Usar este valor"}
