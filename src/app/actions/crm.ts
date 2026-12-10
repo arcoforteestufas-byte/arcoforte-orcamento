@@ -20,6 +20,7 @@ import {
   type CrmOrcamentoResumo,
   type CrmTarefa,
   type ComparacaoOrcamentos,
+  type CrmHistoricoLead,
 } from "@/lib/crm-types"
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
@@ -301,7 +302,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
   if (error) return { ok: false, erro: error.message }
   if (!lead) return { ok: false, erro: "Lead não encontrado ou sem permissão." }
 
-  const [orcR, atvR, tarR, podeR] = await Promise.all([
+  const [orcR, atvR, tarR, podeR, histR, etapasNomesR] = await Promise.all([
     supabase
       .from("orcamentos")
       .select("*, clientes(telefone, documento, cidade_uf, endereco)")
@@ -310,6 +311,8 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     supabase.from("crm_lead_atividades").select("*").eq("lead_id", id).order("criado_em", { ascending: false }),
     supabase.from("crm_lead_tarefas").select("*").eq("lead_id", id).order("concluida").order("vence_em", { nullsFirst: false }),
     supabase.rpc("crm_pode_editar_lead", { p_funil: lead.funil_id, p_vendedor: lead.vendedor_id }),
+    supabase.from("crm_lead_historico").select("tipo, funil_id, de_id, para_id, usuario_id, criado_em").eq("lead_id", id).order("criado_em"),
+    supabase.from("crm_etapas").select("id, nome, cor, funil_id"),
   ])
 
   // Propostas geradas a partir dos orçamentos do lead (consulta separada: se falhar, o resto continua)
@@ -367,6 +370,8 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
       atividades: atvR.data || [],
       tarefas: tarR.data || [],
       podeEditar: podeR.data === true,
+      historico: histR.error ? [] : (histR.data || []) as CrmHistoricoLead[],
+      etapasNomes: (etapasNomesR.data || []) as { id: string; nome: string; cor: string; funil_id: string }[],
     },
   }
 }
@@ -884,17 +889,20 @@ async function enviarParaNutricao(supabase: Supa, leadId: string): Promise<strin
 // HISTÓRICO, TAREFAS, ORÇAMENTOS E CLIENTE
 // =====================================================================
 
-export async function adicionarAtividade(leadId: string, tipo: string, descricao: string): Promise<Resultado<CrmAtividade>> {
+export async function adicionarAtividade(leadId: string, tipo: string, descricao: string, direcao?: "entrada" | "saida" | null): Promise<Resultado<CrmAtividade>> {
   const { supabase, user } = await sessao()
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
   if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
   if (!descricao.trim()) return { ok: false, erro: "Escreva a anotação." }
-  const { data, error } = await supabase
-    .from("crm_lead_atividades")
-    .insert({ lead_id: leadId, tipo, descricao: descricao.trim() })
-    .select("*")
-    .single()
+  const linha: Record<string, unknown> = { lead_id: leadId, tipo, descricao: descricao.trim() }
+  if (direcao === "entrada") linha.direcao = "entrada"
+  let { data, error } = await supabase.from("crm_lead_atividades").insert(linha).select("*").single()
+  // antes do SQL do rastreamento a coluna direcao não existe: grava sem ela
+  if (error && /direcao/.test(error.message)) {
+    delete linha.direcao
+    ;({ data, error } = await supabase.from("crm_lead_atividades").insert(linha).select("*").single())
+  }
   if (error) return { ok: false, erro: error.message }
   await supabase.from("crm_leads").update({ atualizado_em: new Date().toISOString() }).eq("id", leadId)
   revalidar(leadId)

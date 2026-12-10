@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { AlertTriangle, CalendarClock, FileText, Gauge, HandCoins, Hourglass, Kanban, Plus, Target, Trophy, Truck, Wallet } from "lucide-react"
+import { Activity, AlertTriangle, CalendarClock, FileText, Gauge, HandCoins, Hourglass, Kanban, Plus, Target, Trophy, Truck, Wallet } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import {
@@ -63,6 +63,7 @@ export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient
       <Saudacao nome={nome} subtitulo="Como está a empresa hoje: vendas, funil, equipe e entregas."
         acoes={<>
           <Link href="/crm" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Kanban className="h-4 w-4" /> Abrir CRM</Link>
+          <Link href="/crm/rastreamento" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Activity className="h-4 w-4" /> Rastreamento</Link>
           <Link href="/orcamentos/novo" className={buttonVariants({ className: "gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" })}><Plus className="h-4 w-4" /> Novo orçamento</Link>
         </>} />
 

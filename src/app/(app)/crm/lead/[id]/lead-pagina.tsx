@@ -29,6 +29,7 @@ import { entregasNaRegiao } from "@/app/actions/entregas"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
 import { ImportarPedidoSensio } from "../../importar-pedido-sensio"
+import { LeadRastreamento } from "../../lead-rastreamento"
 import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
@@ -83,7 +84,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const funilFollowup = funilPai ? quadro.funis.find(f => f.funil_pai_id === funilPai.id) : undefined
   const noFollowup = !!funil?.funil_pai_id
   const [movendoFollowup, setMovendoFollowup] = useState(false)
-  const [aba, setAba] = useState<"qualificacao" | "orcamentos" | "negocio" | "entrega" | "dados">("negocio")
+  const [aba, setAba] = useState<"qualificacao" | "orcamentos" | "negocio" | "entrega" | "dados" | "rastreamento">("negocio")
   const [escolhendo, setEscolhendo] = useState<string | null>(null)
   const nomeUsuario = (id: string | null) => quadro.usuarios.find(u => u.id === id)?.nome || "—"
   const whats = linkWhatsApp(lead.telefone)
@@ -411,6 +412,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               ["negocio", "Negócio", false],
               ["entrega", "Entrega e frete", false],
               ["dados", "Dados do lead", dadosMudaram],
+              ["rastreamento", "Rastreamento", false],
             ] as const).map(([k, rotulo, sujo]) => (
               <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
                 className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2 pt-1 text-sm font-medium transition-colors ${aba === k ? "border-[#d97021] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
@@ -621,6 +623,9 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               config={quadro.config} desabilitado={!podeEditar} />
           </Cartao>
           </>)}
+          {aba === "rastreamento" && (
+            <LeadRastreamento lead={lead} atividades={atividades} historico={ficha.historico || []} etapasNomes={ficha.etapasNomes || []} nomeUsuario={nomeUsuario} />
+          )}
           {aba === "dados" && (<>
           <Cartao titulo="Dados do lead" icone={<UserRound className="h-4 w-4 text-muted-foreground" />}
             acoes={podeEditar && dadosMudaram && (
@@ -1545,6 +1550,8 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
   useEffect(() => { setLista(atividades) }, [atividades])
 
   const [tipo, setTipo] = useState("nota")
+  const [direcao, setDirecao] = useState<"saida" | "entrada">("saida")
+  const ehContato = ["ligacao", "whatsapp", "visita", "email"].includes(tipo)
   const [texto, setTexto] = useState("")
   const [salvando, setSalvando] = useState(false)
   const [notaSalva, setNotaSalva] = useState(false)
@@ -1554,11 +1561,12 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
   const registrarNota = async () => {
     if (!texto.trim() || salvando) return
     setSalvando(true)
-    const r = await adicionarAtividade(leadId, tipo, texto)
+    const r = await adicionarAtividade(leadId, tipo, texto, ehContato ? direcao : null)
     setSalvando(false)
     if (!r.ok) return toast.error(r.erro)
     if (r.dados) setLista(prev => [r.dados!, ...prev])
     setTexto("")
+    setDirecao("saida")
     setNotaSalva(true)
     setTimeout(() => setNotaSalva(false), 4000)
     toast.success("Nota salva")
@@ -1576,6 +1584,16 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
             </button>
           ))}
         </div>
+        {ehContato && (
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Quem falou">
+            {([["saida", "Nós entramos em contato"], ["entrada", "O cliente respondeu / chamou"]] as const).map(([v, r]) => (
+              <button key={v} type="button" role="radio" aria-checked={direcao === v} onClick={() => setDirecao(v)}
+                className={`rounded-lg border-2 px-2.5 py-1 text-xs font-semibold transition-colors ${direcao === v ? (v === "entrada" ? "border-sky-600 bg-sky-50 text-sky-900" : "border-[#d97021] bg-orange-50 text-[#9a4a12]") : "border-slate-200 text-slate-700 hover:border-slate-400"}`}>
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
         <Textarea rows={2} value={texto} onChange={e => { setTexto(e.target.value); if (notaSalva) setNotaSalva(false) }} placeholder="O que foi conversado / combinado?" />
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -1596,6 +1614,7 @@ function Historico({ leadId, atividades, nomeUsuario, userId, isAdmin, onMudou }
             <span className={`absolute -left-1.5 mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-background ${corDoTipo(a.tipo)}`} />
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <b className="text-foreground">{ROTULO_ATIVIDADE[a.tipo] || a.tipo}</b>
+              {a.direcao === "entrada" && <span className="rounded bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-900 ring-1 ring-sky-200">cliente</span>}
               <span>{dataHora.format(new Date(a.criado_em))}</span>
               <span>· {nomeUsuario(a.usuario_id)}</span>
               {["nota", "ligacao", "whatsapp", "visita", "email"].includes(a.tipo) && (a.usuario_id === userId || isAdmin) && (

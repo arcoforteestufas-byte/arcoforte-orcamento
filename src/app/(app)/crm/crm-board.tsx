@@ -6,7 +6,7 @@ import Link from "next/link"
 import { toast } from "sonner"
 import {
   AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Clock, Eye, FileText, Flame, ListTodo, MapPin, Plus, Search, Send,
-  Settings, SlidersHorizontal, Target, TrendingUp, Trophy, UserRound, Wallet, X, XCircle,
+  Settings, SlidersHorizontal, Target, TrendingUp, Trophy, UserRound, Wallet, X, XCircle, Activity,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -400,6 +400,11 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Filtros</span>
             {filtrosExtras > 0 && <span className="rounded-full bg-[#d97021] px-1.5 text-[11px] font-semibold text-white">{filtrosExtras}</span>}
           </Button>
+          {!quadro.ehLogistica && (
+            <Link href="/crm/rastreamento" className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted" title="Tempo de resposta, quem está esperando e interação dos clientes">
+              <Activity className="h-4 w-4" /> <span className="hidden sm:inline">Rastreamento</span>
+            </Link>
+          )}
           {temFiltro && (
             <button className="hidden sm:inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => { setTemp(""); setBusca(""); setVendedor(""); setOrdenacao("manual"); setPeriodoFechados("30") }}>

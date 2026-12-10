@@ -180,6 +180,18 @@ export interface CrmAtividade {
   descricao: string
   usuario_id: string | null
   criado_em: string
+  /** 'entrada' = o cliente respondeu ou chamou; vazio = contato da empresa */
+  direcao?: string | null
+}
+
+/** Troca de responsável ou de etapa (gravada por gatilho no banco) */
+export interface CrmHistoricoLead {
+  tipo: "responsavel" | "etapa"
+  funil_id: string | null
+  de_id: string | null
+  para_id: string | null
+  usuario_id: string | null
+  criado_em: string
 }
 
 export interface CrmTarefa {
@@ -228,6 +240,10 @@ export interface CrmFichaLead {
   atividades: CrmAtividade[]
   tarefas: CrmTarefa[]
   podeEditar: boolean
+  /** rastreamento: trocas de responsável e de etapa (vazio antes do SQL do rastreamento) */
+  historico: CrmHistoricoLead[]
+  /** nome das etapas de todos os funis (para o rastreamento) */
+  etapasNomes: { id: string; nome: string; cor: string; funil_id: string }[]
 }
 
 export const CONFIG_PADRAO: CrmConfig = {
