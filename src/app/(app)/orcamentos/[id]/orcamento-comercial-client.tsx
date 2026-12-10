@@ -322,7 +322,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
             </div>
 
             <div className="grid grid-cols-3 items-center gap-4">
-              <Label className="text-right text-red-500">Desconto (R$)</Label>
+              <Label className="text-right text-red-700">Desconto nos produtos (R$)</Label>
               <Input
                 type="number" step="0.01" className="col-span-2 text-right"
                 value={formData.desconto}

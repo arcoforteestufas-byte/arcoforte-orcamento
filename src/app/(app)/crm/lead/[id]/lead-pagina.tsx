@@ -809,6 +809,18 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
 
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
   const valorDesconto = Number(desconto.replace(/\./g, "").replace(",", ".")) || 0
+  // desconto em % sobre os itens (grava sempre em R$)
+  const [modoDesconto, setModoDesconto] = useState<"valor" | "pct">("valor")
+  const [descontoPct, setDescontoPct] = useState("")
+  const mudarDescontoPct = (t: string) => {
+    setDescontoPct(t)
+    const p = Number(t.replace(",", ".")) || 0
+    setDesconto(p > 0 ? (Math.round(o.valor_total * p) / 100).toFixed(2).replace(".", ",") : "")
+  }
+  const trocarModoDesconto = (m: "valor" | "pct") => {
+    if (m === "pct") setDescontoPct(valorDesconto && o.valor_total ? String(Math.round((valorDesconto / o.valor_total) * 10000) / 100).replace(".", ",") : "")
+    setModoDesconto(m)
+  }
   const valorOutras = Number(outras.replace(/\./g, "").replace(",", ".")) || 0
   // mesma conta do fechamento do orçamento e da proposta
   const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, outras_despesas: valorOutras })
@@ -870,6 +882,51 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
       </p>
 
       <div className="grid gap-5 md:grid-cols-2">
+        {/* ---- valores do pedido: desconto no produto e outras despesas */}
+        <div className="space-y-2.5 md:col-span-2">
+          <div className="text-sm font-semibold">Valores do pedido</div>
+          <div className="grid gap-x-6 gap-y-3 rounded-xl border bg-muted/20 p-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Itens do orçamento</span>
+                <b className="tabular-nums">{brlCentavos.format(o.valor_total)}</b>
+              </div>
+              <div className="grid gap-1">
+                <span className="text-xs font-medium text-red-700">Desconto nos produtos</span>
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex rounded-md border border-slate-300 bg-background p-0.5" role="radiogroup" aria-label="Desconto em">
+                    {(["valor", "pct"] as const).map(m => (
+                      <button key={m} type="button" role="radio" aria-checked={modoDesconto === m} disabled={!podeEditar}
+                        onClick={() => trocarModoDesconto(m)}
+                        className={`h-8 rounded px-2.5 text-sm font-bold ${modoDesconto === m ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+                        {m === "pct" ? "%" : "R$"}
+                      </button>
+                    ))}
+                  </div>
+                  <input className={`${inputClasse} h-9 w-32 text-right`} inputMode="decimal" disabled={!podeEditar}
+                    value={modoDesconto === "pct" ? descontoPct : desconto}
+                    onChange={e => modoDesconto === "pct" ? mudarDescontoPct(e.target.value) : setDesconto(e.target.value)}
+                    placeholder="0" aria-label={modoDesconto === "pct" ? "Desconto em porcentagem" : "Desconto em reais"} />
+                  <span className="text-xs text-slate-700 tabular-nums">
+                    {valorDesconto > 0 ? (modoDesconto === "pct" ? `= ${brlCentavos.format(valorDesconto)}` : `= ${(o.valor_total ? (valorDesconto / o.valor_total) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`) : ""}
+                  </span>
+                </div>
+              </div>
+              <div className="grid gap-1">
+                <span className="text-xs text-muted-foreground">Outras despesas (R$)</span>
+                <input className={`${inputClasse} h-9 w-32 text-right`} inputMode="decimal" disabled={!podeEditar} value={outras} onChange={e => setOutras(e.target.value)} placeholder="0,00" aria-label="Outras despesas em reais" />
+              </div>
+            </div>
+            <div className="flex flex-col justify-end gap-1 rounded-lg bg-background p-3 text-sm ring-1 ring-border">
+              <div className="flex justify-between"><span className="text-muted-foreground">Itens</span><span className="tabular-nums">{brlCentavos.format(o.valor_total)}</span></div>
+              {valorDesconto > 0 && <div className="flex justify-between text-red-700"><span>Desconto nos produtos</span><span className="tabular-nums">− {brlCentavos.format(valorDesconto)}</span></div>}
+              <div className="flex justify-between"><span className="text-muted-foreground">Frete</span><span className="tabular-nums">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</span></div>
+              {valorOutras > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Outras despesas</span><span className="tabular-nums">{brlCentavos.format(valorOutras)}</span></div>}
+              <div className="mt-1 flex justify-between border-t pt-1.5 font-bold"><span>Total para o cliente</span><span className="tabular-nums text-[#d97021]">{brlCentavos.format(total)}</span></div>
+            </div>
+          </div>
+        </div>
+
         {/* ---- forma de pagamento */}
         <div className="space-y-2.5 md:col-span-2">
           <div className="text-sm font-semibold">Forma de pagamento</div>
@@ -886,16 +943,8 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           </div>
           <input className={inputClasse} value={tipoFrete} onChange={e => setTipoFrete(e.target.value)} placeholder="Ou escreva como ficou combinado" />
           <div className="flex items-center gap-2">
-            <span className="w-28 text-xs text-muted-foreground">Valor do frete (R$)</span>
+            <span className="text-xs text-muted-foreground">Valor do frete (R$)</span>
             <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={frete} onChange={e => setFrete(e.target.value)} placeholder="0,00" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-28 text-xs font-medium text-red-700">Desconto (R$)</span>
-            <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={desconto} onChange={e => setDesconto(e.target.value)} placeholder="0,00" aria-label="Desconto em reais" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-28 text-xs text-muted-foreground">Outras despesas (R$)</span>
-            <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={outras} onChange={e => setOutras(e.target.value)} placeholder="0,00" aria-label="Outras despesas em reais" />
           </div>
           {podeEditar && (
             <button type="button" onClick={() => setCalculadora(c => !c)}
@@ -1019,7 +1068,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
 
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         <span className="text-muted-foreground">Itens <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
-        {valorDesconto > 0 && <span className="text-muted-foreground">Desconto <b className="text-red-700">− {brlCentavos.format(valorDesconto)}</b></span>}
+        {valorDesconto > 0 && <span className="text-muted-foreground">Desconto nos produtos <b className="text-red-700">− {brlCentavos.format(valorDesconto)}</b></span>}
         <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b></span>
         {valorOutras > 0 && <span className="text-muted-foreground">Outras despesas <b className="text-foreground">{brlCentavos.format(valorOutras)}</b></span>}
         <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
