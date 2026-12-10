@@ -16,6 +16,7 @@ import { CroquiPicker } from "./croqui-picker"
 import { CulturaSelect } from "./cultura-select"
 import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
 import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { diferencaCondicoes, lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 
 // Helpers de data em horário local, pra não sofrer o desvio de fuso
@@ -146,7 +147,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
 
   const totalItens = orcamento.valor_total || 0
   const subtotal = totalItens
-  const totalLiquido = subtotal - Number(formData.desconto) + Number(formData.frete) + Number(formData.outras_despesas)
+  const totalLiquido = totalLiquidoOrcamento({ valor_total: subtotal, desconto: formData.desconto, frete: formData.frete, outras_despesas: formData.outras_despesas })
 
   const handleSave = async () => {
     const dif = diferencaCondicoes(partesPagamento, totalLiquido)

@@ -31,6 +31,7 @@ import { EntregasNaRegiao } from "../../entregas-na-regiao"
 import { ImportarPedidoSensio } from "../../importar-pedido-sensio"
 import { LeadRastreamento } from "../../lead-rastreamento"
 import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
 
@@ -477,7 +478,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
+          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
@@ -802,14 +803,20 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const [partesPagamento, setPartesPagamento] = useState<PartePagamento[]>(condicoesOriginais)
   const [tipoFrete, setTipoFrete] = useState(o.tipo_frete || "")
   const [frete, setFrete] = useState(o.frete ? String(o.frete).replace(".", ",") : "")
+  const [desconto, setDesconto] = useState(o.desconto ? String(o.desconto).replace(".", ",") : "")
+  const [outras, setOutras] = useState(o.outras_despesas ? String(o.outras_despesas).replace(".", ",") : "")
   const [salvando, setSalvando] = useState(false)
 
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
-  const total = o.valor_total + (tipoFrete.includes("à parte") ? valorFrete : 0)
+  const valorDesconto = Number(desconto.replace(/\./g, "").replace(",", ".")) || 0
+  const valorOutras = Number(outras.replace(/\./g, "").replace(",", ".")) || 0
+  // mesma conta do fechamento do orçamento e da proposta
+  const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, outras_despesas: valorOutras })
   // texto da forma de pagamento: montado das formas escolhidas (ou o texto antigo, se ainda não tem formas)
   const forma = partesPagamento.length ? resumoCondicoes(partesPagamento, total) : (o.forma_pagamento || "")
   const partesMudaram = JSON.stringify(partesPagamento) !== JSON.stringify(condicoesOriginais)
   const mudou = partesMudaram || forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
+    || valorDesconto !== (o.desconto || 0) || valorOutras !== (o.outras_despesas || 0)
     || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
     || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
     || descricao !== (o.descricao_proposta || "") || numeroPedido !== (o.numero_pedido || "") || cultura !== (o.cultura || "")
@@ -829,7 +836,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
     if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return false
     setSalvando(true)
     const r = await salvarNegociacao(leadId, o.id, {
-      forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete,
+      forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete, desconto: valorDesconto, outras_despesas: valorOutras,
       ...(partesMudaram ? { condicoes_pagamento: partesPagamento.length ? partesPagamento : null } : {}),
       endereco_entrega: endereco, prazo_texto: prazoTexto,
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
@@ -879,8 +886,16 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           </div>
           <input className={inputClasse} value={tipoFrete} onChange={e => setTipoFrete(e.target.value)} placeholder="Ou escreva como ficou combinado" />
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Valor do frete (R$)</span>
+            <span className="w-28 text-xs text-muted-foreground">Valor do frete (R$)</span>
             <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={frete} onChange={e => setFrete(e.target.value)} placeholder="0,00" />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-28 text-xs font-medium text-red-700">Desconto (R$)</span>
+            <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={desconto} onChange={e => setDesconto(e.target.value)} placeholder="0,00" aria-label="Desconto em reais" />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-28 text-xs text-muted-foreground">Outras despesas (R$)</span>
+            <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={outras} onChange={e => setOutras(e.target.value)} placeholder="0,00" aria-label="Outras despesas em reais" />
           </div>
           {podeEditar && (
             <button type="button" onClick={() => setCalculadora(c => !c)}
@@ -1003,8 +1018,10 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-        <span className="text-muted-foreground">Estufa <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
-        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b>{valorFrete && tipoFrete.includes("incluso") ? " (incluso)" : ""}</span>
+        <span className="text-muted-foreground">Itens <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
+        {valorDesconto > 0 && <span className="text-muted-foreground">Desconto <b className="text-red-700">− {brlCentavos.format(valorDesconto)}</b></span>}
+        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b></span>
+        {valorOutras > 0 && <span className="text-muted-foreground">Outras despesas <b className="text-foreground">{brlCentavos.format(valorOutras)}</b></span>}
         <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
         {mudou && <span className="ml-auto text-xs font-medium text-[#d97021]">alterações não salvas</span>}
       </div>

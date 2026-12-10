@@ -150,6 +150,8 @@ export interface CrmOrcamentoResumo {
   escolhas?: Record<string, string>
   faltam_para_proposta?: string[]
   frete?: number
+  desconto?: number
+  outras_despesas?: number
   tipo_frete?: string | null
   forma_pagamento?: string | null
   /** partes da condição de pagamento (jsonb); o texto pronto fica em forma_pagamento */

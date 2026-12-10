@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { construirVariaveisDocx } from "@/utils/construir-variaveis-docx"
 import { preencherDocxTemplate } from "@/utils/preencher-docx"
 import { uploadArquivoParaAssets } from "@/utils/upload-asset"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 
 // Textos padrão da proposta — os mesmos valores fixos que o formulário manual
 // (Nova Proposta Avulsa) sempre usou como default. Não vêm do orçamento porque
@@ -55,7 +56,7 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
       // parametros_utilizados usa as mesmas chaves (nome_tecnico) da tabela
       // parametros_estufa: n_modulos, largura_modulo, n_vaos, vao, pe_direito, etc.
       const param = orcamento.parametros_utilizados || {}
-      const total = (orcamento.valor_total || 0) - (Number(orcamento.desconto) || 0) + (Number(orcamento.frete) || 0) + (Number(orcamento.outras_despesas) || 0)
+      const total = totalLiquidoOrcamento(orcamento)
 
       const optB_trigger = 'A SER PAGO VIA PIX NA ASSINATURA'
       const isVarianteB = orcamento.forma_pagamento && orcamento.forma_pagamento.includes(optB_trigger)

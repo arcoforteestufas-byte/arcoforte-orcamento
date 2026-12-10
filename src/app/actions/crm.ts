@@ -349,6 +349,8 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     faltam_para_proposta: getCamposFaltando(o).map(c => c.label),
     proposta: propostasPorOrc[o.id] || null,
     frete: Number(o.frete) || 0,
+    desconto: Number(o.desconto) || 0,
+    outras_despesas: Number(o.outras_despesas) || 0,
     tipo_frete: o.tipo_frete ?? null,
     forma_pagamento: o.forma_pagamento ?? null,
     condicoes_pagamento: o.condicoes_pagamento ?? null,
@@ -1184,6 +1186,8 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
  */
 export async function salvarNegociacao(leadId: string, orcamentoId: string, dados: {
   forma_pagamento: string; tipo_frete: string; frete: number | null
+  /** desconto e outras despesas do fechamento (os mesmos do orçamento) */
+  desconto?: number | null; outras_despesas?: number | null
   /** partes da condição de pagamento; undefined = não mexe, null = apaga */
   condicoes_pagamento?: unknown[] | null
   /** entrega: endereço, prazo do contrato em texto (vai para a proposta), data final (contrato) e data prevista */
@@ -1197,7 +1201,7 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
   if (soOlhar) return { ok: false, erro: soOlhar }
   if (!user) return { ok: false, erro: "Não autenticado" }
-  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete, endereco_entrega, prazo_entrega, descricao_proposta, numero_pedido, data_validade, cultura").eq("id", orcamentoId).maybeSingle()
+  const { data: orc } = await supabase.from("orcamentos").select("id, lead_id, forma_pagamento, tipo_frete, frete, desconto, outras_despesas, endereco_entrega, prazo_entrega, descricao_proposta, numero_pedido, data_validade, cultura").eq("id", orcamentoId).maybeSingle()
   if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
   const forma = (dados.forma_pagamento || "").trim().slice(0, 600)
   const tipo = (dados.tipo_frete || "").trim().slice(0, 600)
@@ -1226,7 +1230,10 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
     camposLead.entrega_prevista = dados.entrega_prevista || null
   }
 
+  const valorOk = (v: number | null | undefined) => v == null || !Number.isFinite(Number(v)) ? 0 : Math.max(0, Math.round(Number(v) * 100) / 100)
   const camposOrc: Record<string, unknown> = {
+    ...(dados.desconto !== undefined ? { desconto: valorOk(dados.desconto) } : {}),
+    ...(dados.outras_despesas !== undefined ? { outras_despesas: valorOk(dados.outras_despesas) } : {}),
     ...(dados.condicoes_pagamento !== undefined ? { condicoes_pagamento: dados.condicoes_pagamento && dados.condicoes_pagamento.length ? dados.condicoes_pagamento.slice(0, 20) : null } : {}),
     forma_pagamento: forma || null, tipo_frete: tipo || null, frete,
     endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
@@ -1254,6 +1261,8 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
   const mudou: string[] = []
   if ((orc.forma_pagamento || "") !== forma) mudou.push(`pagamento: ${forma || "—"}`)
+  if (dados.desconto !== undefined && (Number(orc.desconto) || 0) !== valorOk(dados.desconto)) mudou.push(`desconto: ${brl.format(valorOk(dados.desconto))}`)
+  if (dados.outras_despesas !== undefined && (Number(orc.outras_despesas) || 0) !== valorOk(dados.outras_despesas)) mudou.push(`outras despesas: ${brl.format(valorOk(dados.outras_despesas))}`)
   if ((orc.tipo_frete || "") !== tipo || (Number(orc.frete) || 0) !== frete) mudou.push(`frete: ${tipo || "—"}${frete ? ` (${brl.format(frete)})` : ""}`)
   const br = (d: unknown) => d ? String(d).split("-").reverse().join("/") : "—"
   if ((orc.endereco_entrega || "") !== endereco) mudou.push(`endereço de entrega: ${endereco || "—"}`)
