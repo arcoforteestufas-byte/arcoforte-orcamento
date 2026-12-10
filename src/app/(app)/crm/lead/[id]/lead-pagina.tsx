@@ -478,7 +478,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
+          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.desconto_frete, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
@@ -805,6 +805,9 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const [frete, setFrete] = useState(o.frete ? String(o.frete).replace(".", ",") : "")
   const [desconto, setDesconto] = useState(o.desconto ? String(o.desconto).replace(".", ",") : "")
   const [outras, setOutras] = useState(o.outras_despesas ? String(o.outras_despesas).replace(".", ",") : "")
+  const [descFrete, setDescFrete] = useState(o.desconto_frete ? String(o.desconto_frete).replace(".", ",") : "")
+  const [modoDescFrete, setModoDescFrete] = useState<"valor" | "pct">("valor")
+  const [descFretePct, setDescFretePct] = useState("")
   const [salvando, setSalvando] = useState(false)
 
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
@@ -823,12 +826,22 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   }
   const valorOutras = Number(outras.replace(/\./g, "").replace(",", ".")) || 0
   // mesma conta do fechamento do orçamento e da proposta
-  const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, outras_despesas: valorOutras })
+  const valorDescFrete = Math.min(valorFrete, Number(descFrete.replace(/\./g, "").replace(",", ".")) || 0)
+  const mudarDescFretePct = (t: string) => {
+    setDescFretePct(t)
+    const p = Number(t.replace(",", ".")) || 0
+    setDescFrete(p > 0 ? (Math.round(valorFrete * p) / 100).toFixed(2).replace(".", ",") : "")
+  }
+  const trocarModoDescFrete = (m: "valor" | "pct") => {
+    if (m === "pct") setDescFretePct(valorDescFrete && valorFrete ? String(Math.round((valorDescFrete / valorFrete) * 10000) / 100).replace(".", ",") : "")
+    setModoDescFrete(m)
+  }
+  const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, desconto_frete: valorDescFrete, outras_despesas: valorOutras })
   // texto da forma de pagamento: montado das formas escolhidas (ou o texto antigo, se ainda não tem formas)
   const forma = partesPagamento.length ? resumoCondicoes(partesPagamento, total) : (o.forma_pagamento || "")
   const partesMudaram = JSON.stringify(partesPagamento) !== JSON.stringify(condicoesOriginais)
   const mudou = partesMudaram || forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
-    || valorDesconto !== (o.desconto || 0) || valorOutras !== (o.outras_despesas || 0)
+    || valorDesconto !== (o.desconto || 0) || valorOutras !== (o.outras_despesas || 0) || valorDescFrete !== (o.desconto_frete || 0)
     || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
     || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
     || descricao !== (o.descricao_proposta || "") || numeroPedido !== (o.numero_pedido || "") || cultura !== (o.cultura || "")
@@ -848,7 +861,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
     if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return false
     setSalvando(true)
     const r = await salvarNegociacao(leadId, o.id, {
-      forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete, desconto: valorDesconto, outras_despesas: valorOutras,
+      forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete, desconto: valorDesconto, outras_despesas: valorOutras, desconto_frete: valorDescFrete,
       ...(partesMudaram ? { condicoes_pagamento: partesPagamento.length ? partesPagamento : null } : {}),
       endereco_entrega: endereco, prazo_texto: prazoTexto,
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
@@ -921,6 +934,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
               <div className="flex justify-between"><span className="text-muted-foreground">Itens</span><span className="tabular-nums">{brlCentavos.format(o.valor_total)}</span></div>
               {valorDesconto > 0 && <div className="flex justify-between text-red-700"><span>Desconto nos produtos</span><span className="tabular-nums">− {brlCentavos.format(valorDesconto)}</span></div>}
               <div className="flex justify-between"><span className="text-muted-foreground">Frete</span><span className="tabular-nums">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</span></div>
+              {valorDescFrete > 0 && <div className="flex justify-between text-red-700"><span>Desconto no frete</span><span className="tabular-nums">− {brlCentavos.format(valorDescFrete)}</span></div>}
               {valorOutras > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Outras despesas</span><span className="tabular-nums">{brlCentavos.format(valorOutras)}</span></div>}
               <div className="mt-1 flex justify-between border-t pt-1.5 font-bold"><span>Total para o cliente</span><span className="tabular-nums text-[#d97021]">{brlCentavos.format(total)}</span></div>
             </div>
@@ -943,8 +957,29 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           </div>
           <input className={inputClasse} value={tipoFrete} onChange={e => setTipoFrete(e.target.value)} placeholder="Ou escreva como ficou combinado" />
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Valor do frete (R$)</span>
+            <span className="w-32 text-xs text-muted-foreground">Valor do frete (R$)</span>
             <input className={`${inputClasse} h-9 w-36`} inputMode="decimal" value={frete} onChange={e => setFrete(e.target.value)} placeholder="0,00" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-32 text-xs font-medium text-red-700">Desconto no frete</span>
+            <div className="inline-flex rounded-md border border-slate-300 bg-background p-0.5" role="radiogroup" aria-label="Desconto no frete em">
+              {(["valor", "pct"] as const).map(m => (
+                <button key={m} type="button" role="radio" aria-checked={modoDescFrete === m} disabled={!podeEditar || !valorFrete}
+                  onClick={() => trocarModoDescFrete(m)}
+                  className={`h-8 rounded px-2.5 text-sm font-bold ${modoDescFrete === m ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+                  {m === "pct" ? "%" : "R$"}
+                </button>
+              ))}
+            </div>
+            <input className={`${inputClasse} h-9 w-28 text-right`} inputMode="decimal" disabled={!podeEditar || !valorFrete}
+              value={modoDescFrete === "pct" ? descFretePct : descFrete}
+              onChange={e => modoDescFrete === "pct" ? mudarDescFretePct(e.target.value) : setDescFrete(e.target.value)}
+              placeholder={valorFrete ? "0" : "sem frete"} aria-label={modoDescFrete === "pct" ? "Desconto no frete em porcentagem" : "Desconto no frete em reais"} />
+            {valorDescFrete > 0 && (
+              <span className="text-xs tabular-nums text-slate-700">
+                frete fica {brlCentavos.format(Math.max(0, valorFrete - valorDescFrete))}
+              </span>
+            )}
           </div>
           {podeEditar && (
             <button type="button" onClick={() => setCalculadora(c => !c)}
@@ -1069,7 +1104,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         <span className="text-muted-foreground">Itens <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
         {valorDesconto > 0 && <span className="text-muted-foreground">Desconto nos produtos <b className="text-red-700">− {brlCentavos.format(valorDesconto)}</b></span>}
-        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(valorFrete) : "—"}</b></span>
+        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(Math.max(0, valorFrete - valorDescFrete)) : "—"}</b>{valorDescFrete > 0 ? " (com desconto)" : ""}</span>
         {valorOutras > 0 && <span className="text-muted-foreground">Outras despesas <b className="text-foreground">{brlCentavos.format(valorOutras)}</b></span>}
         <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
         {mudou && <span className="ml-auto text-xs font-medium text-[#d97021]">alterações não salvas</span>}

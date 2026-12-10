@@ -151,6 +151,7 @@ export interface CrmOrcamentoResumo {
   faltam_para_proposta?: string[]
   frete?: number
   desconto?: number
+  desconto_frete?: number
   outras_despesas?: number
   tipo_frete?: string | null
   forma_pagamento?: string | null

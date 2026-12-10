@@ -78,6 +78,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
   const [formData, setFormData] = useState({
     desconto: orcamento.desconto || 0,
     frete: orcamento.frete || 0,
+    desconto_frete: orcamento.desconto_frete || 0,
     outras_despesas: orcamento.outras_despesas || 0,
     forma_pagamento: orcamento.forma_pagamento || "",
     tipo_frete: orcamento.tipo_frete || "",
@@ -147,7 +148,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
 
   const totalItens = orcamento.valor_total || 0
   const subtotal = totalItens
-  const totalLiquido = totalLiquidoOrcamento({ valor_total: subtotal, desconto: formData.desconto, frete: formData.frete, outras_despesas: formData.outras_despesas })
+  const totalLiquido = totalLiquidoOrcamento({ valor_total: subtotal, desconto: formData.desconto, frete: formData.frete, desconto_frete: formData.desconto_frete, outras_despesas: formData.outras_despesas })
 
   const handleSave = async () => {
     const dif = diferencaCondicoes(partesPagamento, totalLiquido)
@@ -163,6 +164,7 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
       ...(comCidade ? camposCidadeFrete : {}),
         desconto: formData.desconto,
         frete: formData.frete,
+        desconto_frete: Math.min(Number(formData.frete) || 0, Number(formData.desconto_frete) || 0),
         outras_despesas: formData.outras_despesas,
         forma_pagamento: partesPagamento.length ? resumoCondicoes(partesPagamento, totalLiquido) : formData.forma_pagamento,
         condicoes_pagamento: partesPagamento.length ? partesPagamento : null,
@@ -179,10 +181,15 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
     if (error && /frete_cidade|frete_uf/.test(error.message)) {
       ;({ error } = await supabase.from('orcamentos').update(montar(false)).eq('id', orcamento.id))
     }
-    // antes do SQL das condições de pagamento: grava só o texto
-    if (error && /condicoes_pagamento/.test(error.message)) {
-      const { condicoes_pagamento: _c, ...semCondicoes } = montar(false)
-      ;({ error } = await supabase.from('orcamentos').update(semCondicoes).eq('id', orcamento.id))
+    // antes do SQL das condições de pagamento / do desconto no frete: grava o resto
+    if (error && /condicoes_pagamento|desconto_frete/.test(error.message)) {
+      const { condicoes_pagamento: _c, desconto_frete: _d, ...semNovos } = montar(false)
+      const tentativa: Record<string, unknown> = /desconto_frete/.test(error.message) ? { ...semNovos, condicoes_pagamento: _c } : semNovos
+      ;({ error } = await supabase.from('orcamentos').update(tentativa).eq('id', orcamento.id))
+      if (error && /condicoes_pagamento/.test(error.message)) {
+        delete tentativa.condicoes_pagamento
+        ;({ error } = await supabase.from('orcamentos').update(tentativa).eq('id', orcamento.id))
+      }
     }
 
     if (error) {
@@ -360,6 +367,21 @@ export function OrcamentoComercial({ orcamento, somenteLeitura = false }: { orca
                   }} />
               </DialogContent>
             </Dialog>
+
+            <div className="grid grid-cols-3 items-center gap-4">
+              <Label className="text-right text-red-700">Desconto no frete (R$)</Label>
+              <div className="col-span-2 flex items-center gap-2">
+                <Input
+                  type="number" step="0.01" min={0} className="text-right"
+                  value={formData.desconto_frete}
+                  onChange={e => setFormData({ ...formData, desconto_frete: Number(e.target.value) })}
+                  disabled={!Number(formData.frete)}
+                />
+                {Number(formData.desconto_frete) > 0 && Number(formData.frete) > 0 && (
+                  <span className="shrink-0 text-xs text-slate-700">frete fica {formatadorMoeda.format(Math.max(0, Number(formData.frete) - Number(formData.desconto_frete)))}</span>
+                )}
+              </div>
+            </div>
 
             <div className="grid grid-cols-3 items-center gap-4">
               <Label className="text-right text-slate-500">Outras Desp. (R$)</Label>

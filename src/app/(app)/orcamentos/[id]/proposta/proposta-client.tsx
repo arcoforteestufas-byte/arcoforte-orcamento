@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { construirVariaveisDocx } from "@/utils/construir-variaveis-docx"
 import { preencherDocxTemplate } from "@/utils/preencher-docx"
 import { uploadArquivoParaAssets } from "@/utils/upload-asset"
-import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
+import { freteLiquidoOrcamento, totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 
 // Textos padrão da proposta — os mesmos valores fixos que o formulário manual
 // (Nova Proposta Avulsa) sempre usou como default. Não vêm do orçamento porque
@@ -102,7 +102,7 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
 
         valorEstrutura: (orcamento.valor_total || 0).toString(),
         valorTotal: total.toString(),
-        frete: (orcamento.frete && Number(orcamento.frete) > 0) ? orcamento.frete.toString() : 'INCLUSO',
+        frete: freteLiquidoOrcamento(orcamento) > 0 ? String(freteLiquidoOrcamento(orcamento)) : 'INCLUSO',
         prazoEntrega: orcamento.prazo_entrega || '45',
         variantePagamento: isVarianteB ? 'B' : 'A',
       }

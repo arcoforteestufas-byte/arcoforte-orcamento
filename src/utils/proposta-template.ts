@@ -75,7 +75,8 @@ export function resolverDadosProposta(orcamento: any, itens: ItemOrcamento[], to
 
   const subtotal = orcamento.valor_total || 0
   const desconto = Number(orcamento.desconto) || 0
-  const frete = Number(orcamento.frete) || 0
+  // frete já com o desconto no frete
+  const frete = Math.max(0, (Number(orcamento.frete) || 0) - (Number(orcamento.desconto_frete) || 0))
   const outrasDespesas = Number(orcamento.outras_despesas) || 0
   const totalLiquido = subtotal - desconto + frete + outrasDespesas
 

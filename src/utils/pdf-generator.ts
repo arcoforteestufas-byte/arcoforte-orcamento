@@ -140,7 +140,9 @@ export function gerarPDFOrcamento(orcamento: any, itens: ItemOrcamento[], agrupa
 
   const subtotal = orcamento.valor_total || 0
   const desconto = Number(orcamento.desconto) || 0
-  const frete = Number(orcamento.frete) || 0
+  const descontoFrete = Number(orcamento.desconto_frete) || 0
+  // frete já com o desconto no frete
+  const frete = Math.max(0, (Number(orcamento.frete) || 0) - descontoFrete)
   const outrasDespesas = Number(orcamento.outras_despesas) || 0
   const totalLiquido = subtotal - desconto + frete + outrasDespesas
 
@@ -187,7 +189,7 @@ export function gerarPDFOrcamento(orcamento: any, itens: ItemOrcamento[], agrupa
   }
   
   if (frete > 0) {
-    doc.text('Frete:', 120, currentY + 18)
+    doc.text(descontoFrete > 0 ? 'Frete (c/ desconto):' : 'Frete:', 120, currentY + 18)
     doc.text(`+ ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(frete)}`, 180, currentY + 18, { align: 'right' })
   }
   
