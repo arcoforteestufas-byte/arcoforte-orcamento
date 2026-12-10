@@ -101,6 +101,8 @@ export const VARIAVEIS_FORMULARIO: { nome: string; descricao: string; requer?: s
   { nome: "n_div_simples", descricao: "Calculada: n_divisas_por_modulo * n_mod_simples" },
   { nome: "n_div_duplo", descricao: "Calculada: n_divisas_por_modulo * n_mod_duplo" },
   { nome: "n_div_lanternim", descricao: "Calculada: n_divisas_por_modulo * n_mod_lanternim" },
+  { nome: "postes_topo_frente", descricao: "Calculada: postes de topo de arco em UM lado (frente; o fundo é igual). Padrão: 1 por arco frontal simples (2 no módulo de 10 m), 2 no duplo e lanternim, 0 em módulos de 3-4 m; ou o número escolhido no formulário × n_modulos" },
+  { nome: "postes_topo_por_arco", descricao: "Campo 'Postes de topo por arco frontal' (vazio = automático)" },
   { nome: "arco_por_modulo", descricao: "Opção avançada 'Escolher o arco de cada módulo'", requer: "tipo_arco" },
   { nome: "arcos_modulos", descricao: "Arco de cada módulo, separado por vírgula (ex.: DUPLO,LANTERNIM,DUPLO)", requer: "tipo_arco" },
   { nome: "sem_perfil_arco_divisa", descricao: "Caixinha 'Perfil nos postes do arco de divisa' DESMARCADA (true = não vai perfil)", requer: "arco_divisa" },

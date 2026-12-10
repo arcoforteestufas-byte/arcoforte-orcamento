@@ -2399,6 +2399,34 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                       </Select>
                     )}
                     <p className="text-[11px] text-muted-foreground leading-tight">Poste do meio da frente e do fundo, que segura o topo do arco. Módulos de 3 e 4 m não têm.</p>
+                    {(() => {
+                      // quantos postes de topo vão em cada arco frontal (vazio = o padrão de cada arco)
+                      const escolhido = String(paramsForm['postes_topo_por_arco'] ?? '')
+                      const largura = Number(paramsForm['largura_modulo']) || 0
+                      const arcoAtual = String(paramsForm['tipo_arco'] || '')
+                      const padrao = (largura > 0 && (largura <= 4 || (Number(paramsForm['pe_direito']) === 2 && largura <= 6)))
+                        ? 'nenhum neste módulo'
+                        : paramsForm['arco_por_modulo']
+                          ? '1 no arco simples (2 no de 10 m), 2 no duplo e no lanternim'
+                          : arcoAtual === 'SIMPLES' ? (largura === 10 ? '2 por arco' : '1 por arco') : arcoAtual ? '2 por arco' : '1 no simples, 2 no duplo e no lanternim'
+                      return (
+                        <div className="mt-2 grid gap-1.5">
+                          <Label htmlFor="campo-postes-topo" className="uppercase text-xs font-semibold text-slate-600">Postes de topo por arco frontal</Label>
+                          <Select value={escolhido || 'AUTO'} onValueChange={(val) => handleParamChange('postes_topo_por_arco', !val || val === 'AUTO' ? '' : val)}>
+                            <SelectTrigger id="campo-postes-topo" className="w-full bg-white">
+                              <SelectValue>{escolhido ? `${escolhido} ${escolhido === '1' ? 'poste' : 'postes'} por arco` : `Automático (${padrao})`}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="AUTO">Automático ({padrao})</SelectItem>
+                              {['0', '1', '2', '3', '4'].map(n => (
+                                <SelectItem key={n} value={n}>{n === '0' ? 'Nenhum poste de topo' : `${n} ${n === '1' ? 'poste' : 'postes'} por arco`}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-[11px] text-muted-foreground leading-tight">Vale para a frente e o fundo de todos os módulos. Os cabos, chumbadores e parafusos desses postes acompanham.</p>
+                        </div>
+                      )
+                    })()}
                   </div>
                 )
               }

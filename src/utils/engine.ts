@@ -162,6 +162,25 @@ export function arcosDosModulos(p: ParametrosEstufa): string[] {
  * (n_mod_simples, n_mod_duplo, n_mod_lanternim) e quantos arcos de divisa caem em
  * cada tipo (n_div_simples, n_div_duplo, n_div_lanternim). Usar SEMPRE antes de calcularOrcamento.
  */
+/**
+ * Postes de topo de arco em UM lado (frente; o fundo é igual).
+ * Padrão: módulos de 3 e 4 m (e de até 6 m com pé-direito 2) não têm; arco simples leva 1 por arco frontal
+ * (2 no módulo de 10 m); duplo e lanternim levam 2.
+ * O vendedor pode trocar no formulário (postes_topo_por_arco): vale para todos os módulos.
+ */
+export function postesTopoFrente(p: ParametrosEstufa, ns: number, nd: number, nl: number): number {
+  const nModulos = Number(p['n_modulos']) || 0
+  const escolhido = p['postes_topo_por_arco']
+  if (escolhido !== undefined && escolhido !== null && escolhido !== '') {
+    const n = Number(escolhido)
+    if (Number.isFinite(n) && n >= 0) return Math.round(n) * nModulos
+  }
+  const largura = Number(p['largura_modulo']) || 0
+  const pd = Number(p['pe_direito']) || 0
+  if (largura <= 4 || (pd === 2 && largura <= 6)) return 0
+  return (largura === 10 ? 2 : 1) * ns + 2 * (nd + nl)
+}
+
 export function prepararParametros(p: ParametrosEstufa): ParametrosEstufa {
   const nModulos = Number(p['n_modulos']) || 0
   const nDivisasPorModulo = Number(p['n_divisas_por_modulo']) || 0
@@ -170,6 +189,7 @@ export function prepararParametros(p: ParametrosEstufa): ParametrosEstufa {
   const ns = conta('SIMPLES'), nd = conta('DUPLO'), nl = conta('LANTERNIM')
   return {
     ...p,
+    postes_topo_frente: postesTopoFrente(p, ns, nd, nl),
     n_divisas: nDivisasPorModulo * nModulos,
     n_mod_simples: ns,
     n_mod_duplo: nd,
