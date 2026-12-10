@@ -33,7 +33,7 @@ async function todas<T>(consulta: (de: number, ate: number) => PromiseLike<{ dat
 
 /** Carrega o CRM uma vez por requisição (o painel e as abas usam o mesmo resultado) */
 export const carregarCrm = cache(async (supabase: SupabaseClient) => {
-  const [leadsBrutos, etapasR, funisR, origensR, motivosR, usuariosR, configR] = await Promise.all([
+  const [leadsBrutos, etapasR, funisR, origensR, motivosR, usuariosR, configR, perdasR] = await Promise.all([
     todas<Record<string, any>>((de, ate) => supabase.from("crm_leads")
       .select("id, titulo, status, valor_estimado, valor_fechado, vendedor_id, funil_id, etapa_id, origem_id, motivo_perda_id, ganho_em, perdido_em, criado_em, etapa_desde, proxima_acao_em, cidade, uf, clientes(nome)")
       .order("criado_em", { ascending: false }).range(de, ate)),
@@ -43,6 +43,8 @@ export const carregarCrm = cache(async (supabase: SupabaseClient) => {
     supabase.from("crm_motivos_perda").select("id, nome"),
     supabase.from("usuarios").select("id, nome"),
     supabase.from("crm_config").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("crm_lead_perdas").select("lead_id, perdido_em, funil_id, etapa_id, vendedor_id, motivo_perda_id, titulo, valor, origem_id, cidade, uf, lead_criado_em")
+      .order("perdido_em", { ascending: false }).limit(10000),
   ])
   const leads: LeadPainel[] = leadsBrutos.map(l => ({
     id: l.id, titulo: l.titulo, status: l.status,
@@ -51,11 +53,29 @@ export const carregarCrm = cache(async (supabase: SupabaseClient) => {
     ganho_em: l.ganho_em, perdido_em: l.perdido_em, criado_em: l.criado_em, etapa_desde: l.etapa_desde,
     proxima_acao_em: l.proxima_acao_em, cidade: l.cidade, uf: l.uf, cliente: l.clientes?.nome ?? null,
   }))
+  // Cada perda é um registro (o lead "no perfil" perdido vai para a nutrição e volta a ficar aberto).
+  // Sem a tabela (SQL ainda não rodado), vale o status atual do lead.
+  const porId = new Map(leads.map(l => [l.id, l]))
+  const perdas: LeadPainel[] = perdasR.error
+    ? leads.filter(l => l.status === "perdido")
+    : (perdasR.data || []).map((p: Record<string, any>) => {
+      const l = porId.get(p.lead_id)
+      return {
+        id: p.lead_id, titulo: l?.titulo ?? p.titulo ?? "", status: "perdido" as const,
+        valor: Number(p.valor ?? l?.valor) || 0, vendedor_id: p.vendedor_id ?? l?.vendedor_id ?? "",
+        funil_id: p.funil_id ?? l?.funil_id ?? "", etapa_id: p.etapa_id ?? l?.etapa_id ?? "",
+        origem_id: p.origem_id ?? l?.origem_id ?? null, motivo_perda_id: p.motivo_perda_id ?? null,
+        ganho_em: null, perdido_em: p.perdido_em, criado_em: p.lead_criado_em ?? l?.criado_em ?? p.perdido_em,
+        etapa_desde: p.perdido_em, proxima_acao_em: null,
+        cidade: p.cidade ?? l?.cidade ?? null, uf: p.uf ?? l?.uf ?? null, cliente: l?.cliente ?? null,
+      }
+    })
   const funis: FunilPainel[] = (funisR.data || []).map((f: Record<string, any>) => ({
     id: f.id, nome: f.nome, cor: f.cor || "#d97021", ordem: f.ordem || 0, permite_ganho: !!f.permite_ganho, funil_pai_id: f.funil_pai_id || null, ativo: f.ativo !== false,
   }))
   return {
     leads,
+    perdas,
     etapas: (etapasR.data || []) as EtapaPainel[],
     funis,
     origens: new Map((origensR.data || []).map((o: { id: string; nome: string }) => [o.id, o.nome])),
@@ -110,19 +130,20 @@ export async function carregarEntregas(supabase: SupabaseClient) {
 
 // ---------------------------------------------------------------- contas
 
-export function resumoPeriodo(leads: LeadPainel[], mes: string) {
+/** `perdas` = registros de perda (carregarCrm().perdas, já filtrados como os leads) */
+export function resumoPeriodo(leads: LeadPainel[], mes: string, perdas: LeadPainel[] = leads.filter(l => l.status === "perdido")) {
   const ganhos = leads.filter(l => l.status === "ganho" && l.ganho_em && mesDe(l.ganho_em) === mes)
-  const perdidos = leads.filter(l => l.status === "perdido" && l.perdido_em && mesDe(l.perdido_em) === mes)
+  const perdidos = perdas.filter(l => l.perdido_em && mesDe(l.perdido_em) === mes)
   const novos = leads.filter(l => mesDe(l.criado_em) === mes)
   const vendido = ganhos.reduce((s, l) => s + l.valor, 0)
   return { ganhos, perdidos, novos, vendido, ticket: ganhos.length ? vendido / ganhos.length : 0 }
 }
 
 /** Taxa de conversão dos leads fechados nos últimos N dias (ganhos / (ganhos + perdidos)) */
-export function conversao(leads: LeadPainel[], dias = 90) {
+export function conversao(leads: LeadPainel[], dias = 90, perdas: LeadPainel[] = leads.filter(l => l.status === "perdido")) {
   const desde = new Date(Date.now() - dias * 86400000).toISOString()
   const g = leads.filter(l => l.status === "ganho" && l.ganho_em && l.ganho_em >= desde).length
-  const p = leads.filter(l => l.status === "perdido" && l.perdido_em && l.perdido_em >= desde).length
+  const p = perdas.filter(l => l.perdido_em && l.perdido_em >= desde).length
   return { taxa: g + p ? g / (g + p) : null, ganhos: g, perdidos: p }
 }
 
@@ -139,10 +160,10 @@ export const nomeMes = (ym: string, curto = true) => {
 }
 
 /** Leads ganhos, perdidos e novos num intervalo de datas locais (inclusive) */
-export function resumoIntervalo(leads: LeadPainel[], de: string, ate: string) {
+export function resumoIntervalo(leads: LeadPainel[], de: string, ate: string, perdas: LeadPainel[] = leads.filter(l => l.status === "perdido")) {
   const dentro = (iso: string | null) => { if (!iso) return false; const d = dataLocal(iso); return d >= de && d <= ate }
   const ganhos = leads.filter(l => l.status === "ganho" && dentro(l.ganho_em))
-  const perdidos = leads.filter(l => l.status === "perdido" && dentro(l.perdido_em))
+  const perdidos = perdas.filter(l => dentro(l.perdido_em))
   const novos = leads.filter(l => dentro(l.criado_em))
   const vendido = ganhos.reduce((s, l) => s + l.valor, 0)
   return { ganhos, perdidos, novos, vendido, ticket: ganhos.length ? vendido / ganhos.length : 0 }

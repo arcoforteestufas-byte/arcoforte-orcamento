@@ -20,11 +20,12 @@ export async function PainelVendedor({ supabase, userId, nome, sdr }: { supabase
     sdr ? Promise.resolve([]) : carregarOrcamentos(supabase, new Date(Date.now() - 200 * 86400000).toISOString(), userId),
   ])
   const meus = crm.leads.filter(l => l.vendedor_id === userId)
-  const atual = resumoPeriodo(meus, mesAtual)
-  const anterior = resumoPeriodo(meus, mesAnterior)
+  const minhasPerdas = crm.perdas.filter(l => l.vendedor_id === userId)
+  const atual = resumoPeriodo(meus, mesAtual, minhasPerdas)
+  const anterior = resumoPeriodo(meus, mesAnterior, minhasPerdas)
   const abertos = meus.filter(l => l.status === "aberto")
   const valorAberto = abertos.reduce((s, l) => s + l.valor, 0)
-  const conv = conversao(meus, 90)
+  const conv = conversao(meus, 90, minhasPerdas)
   const contatos = contatosDoDia(meus)
   const tarefasHoje = tarefas.filter(t => (t.vence_em || "") <= hoje)
   const tarefasSemana = tarefas.filter(t => (t.vence_em || "") > hoje)
@@ -40,7 +41,7 @@ export async function PainelVendedor({ supabase, userId, nome, sdr }: { supabase
   const etapasFunil = funil ? etapasDoFunil(funil.id, crm.etapas, meus) : []
 
   const porMes = meses.map(m => {
-    const r = resumoPeriodo(meus, m)
+    const r = resumoPeriodo(meus, m, minhasPerdas)
     return sdr
       ? { rotulo: nomeMes(m), valor: r.novos.length, destaque: m === mesAtual }
       : { rotulo: nomeMes(m), valor: r.vendido, extra: r.ganhos.length ? `${r.ganhos.length} venda${r.ganhos.length > 1 ? "s" : ""}` : undefined, destaque: m === mesAtual }

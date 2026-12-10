@@ -52,11 +52,12 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
   ])
   const { etapas, funis, origens, motivos, usuarios, diasParado } = crm
   const leads = filtrarLeads(crm.leads, filtros)
+  const perdas = filtrarLeads(crm.perdas, filtros)
   const idsLeads = new Set(leads.map(l => l.id))
   const orcs = orcsTodos.filter(o => (!filtros.tipo || (filtros.tipo === "insumos") === o.insumos) && (!(filtros.origem || filtros.uf) || (!!o.lead_id && idsLeads.has(o.lead_id))))
-  const atual = resumoIntervalo(leads, iv.de, iv.ate)
-  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte)
-  const conv = conversao(leads, 90)
+  const atual = resumoIntervalo(leads, iv.de, iv.ate, perdas)
+  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte, perdas)
+  const conv = conversao(leads, 90, perdas)
   const abertos = leads.filter(l => l.status === "aberto")
   const valorAberto = abertos.reduce((s, l) => s + l.valor, 0)
   const ponderado = pipelinePonderado(leads, etapas)
@@ -64,7 +65,7 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
   const orcAnt = orcs.filter(o => noIntervalo(o.criado_em, iv.antDe, iv.antAte))
 
   const porMes = meses.map(m => {
-    const r = resumoPeriodo(leads, m)
+    const r = resumoPeriodo(leads, m, perdas)
     return { rotulo: nomeMes(m), valor: r.vendido, extra: r.ganhos.length ? `${r.ganhos.length} venda${r.ganhos.length > 1 ? "s" : ""}` : undefined, destaque: m === mesAtual }
   })
 
@@ -88,7 +89,7 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
   }
   const origemMes = contar(atual.novos.map(l => ({ chave: l.origem_id })), origens, "Sem origem")
   const desde90 = new Date(Date.now() - 90 * 86400000).toISOString()
-  const motivos90 = contar(leads.filter(l => l.status === "perdido" && l.perdido_em && l.perdido_em >= desde90).map(l => ({ chave: l.motivo_perda_id })), motivos, "Sem motivo")
+  const motivos90 = contar(perdas.filter(l => l.perdido_em && l.perdido_em >= desde90).map(l => ({ chave: l.motivo_perda_id })), motivos, "Sem motivo")
   const parados = leadsParados(leads, diasParado)
   const atrasados = contatosDoDia(leads).filter(l => (l.proxima_acao_em || "") < HOJE())
   const prazosRuins = prazos ? prazos.atrasada + prazos.depois_prazo : 0

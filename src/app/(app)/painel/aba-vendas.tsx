@@ -15,8 +15,9 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
   const iv = intervalo(filtros)
   const crm = await carregarCrm(supabase)
   const leads = filtrarLeads(crm.leads, filtros)
-  const atual = resumoIntervalo(leads, iv.de, iv.ate)
-  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte)
+  const perdas = filtrarLeads(crm.perdas, filtros)
+  const atual = resumoIntervalo(leads, iv.de, iv.ate, perdas)
+  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte, perdas)
 
   // orçamentos fechados das vendas (atual e anterior)
   const idsGanhos = [...atual.ganhos, ...anterior.ganhos].map(l => l.id)

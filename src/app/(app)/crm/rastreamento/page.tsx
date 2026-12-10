@@ -42,6 +42,8 @@ export default async function RastreamentoPage({ searchParams }: { searchParams:
     else historico.push(...((h.data || []) as (HistoricoRastreio & { lead_id: string })[]))
   }
   const { data: usuariosR } = await supabase.from("usuarios").select("id, nome")
+  // perdas registradas (o lead perdido "no perfil" vai para a nutrição e volta a ficar aberto)
+  const perdasR = await supabase.from("crm_lead_perdas").select("lead_id, vendedor_id, lead_criado_em").gte("lead_criado_em", desde).limit(10000)
   const nome = (id: string | null) => (usuariosR || []).find(u => u.id === id)?.nome || "—"
 
   const porLead = new Map<string, Rastreamento>()
@@ -77,8 +79,11 @@ export default async function RastreamentoPage({ searchParams }: { searchParams:
     if (l.criado_em >= desde) {
       atual.respostas += r.respostasCliente
       if (l.status === "ganho") atual.ganhos++
-      if (l.status === "perdido") atual.perdidos++
+      if (perdasR.error && l.status === "perdido") atual.perdidos++
     }
+  }
+  if (!perdasR.error) {
+    for (const p of perdasR.data || []) if (p.vendedor_id) linha(p.vendedor_id).perdidos++
   }
   const tabela = [...linhas.values()].filter(x => admin || x.id === user.id).filter(x => x.recebidos || x.esperando || x.parados)
     .sort((a, b) => (mediana(a.primeiras) ?? Infinity) - (mediana(b.primeiras) ?? Infinity))

@@ -17,10 +17,11 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
       .gte("criado_em", desde).limit(5000),
   ])
   const leads = filtrarLeads(crm.leads, filtros)
+  const perdas = filtrarLeads(crm.perdas, filtros)
   const idsLeads = new Set(leads.map(l => l.id))
   const filtraPorLead = !!(filtros.origem || filtros.uf)
-  const atual = resumoIntervalo(leads, iv.de, iv.ate)
-  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte)
+  const atual = resumoIntervalo(leads, iv.de, iv.ate, perdas)
+  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte, perdas)
 
   // orçamentos e propostas (respeitam vendedor, tipo e — se houver — origem/estado pelo lead)
   const orcOk = (o: { lead_id: string | null; insumos: boolean }) =>
@@ -43,8 +44,10 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
 
   // o que aconteceu com os leads que entraram no período
   const novosGanhos = atual.novos.filter(l => l.status === "ganho")
-  const novosPerdidos = atual.novos.filter(l => l.status === "perdido")
-  const novosAbertos = atual.novos.filter(l => l.status === "aberto")
+  // perdido = teve uma perda registrada (mesmo que tenha ido para a nutrição e esteja aberto no Marketing)
+  const idsPerdidos = new Set(perdas.map(p => p.id))
+  const novosPerdidos = atual.novos.filter(l => l.status !== "ganho" && idsPerdidos.has(l.id))
+  const novosAbertos = atual.novos.filter(l => l.status === "aberto" && !idsPerdidos.has(l.id))
   const taxaNovos = atual.novos.length ? novosGanhos.length / atual.novos.length : null
   const comOrc = new Set(orcs.map(o => o.lead_id).filter(Boolean))
   const novosComOrc = atual.novos.filter(l => comOrc.has(l.id)).length
