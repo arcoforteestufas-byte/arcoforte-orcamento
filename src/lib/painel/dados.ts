@@ -1,3 +1,4 @@
+import { cache } from "react"
 // Dados do painel inicial. Lido com o cliente do usuário (RLS): cada um vê o que já pode ver no CRM.
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -30,7 +31,8 @@ async function todas<T>(consulta: (de: number, ate: number) => PromiseLike<{ dat
   return out
 }
 
-export async function carregarCrm(supabase: SupabaseClient) {
+/** Carrega o CRM uma vez por requisição (o painel e as abas usam o mesmo resultado) */
+export const carregarCrm = cache(async (supabase: SupabaseClient) => {
   const [leadsBrutos, etapasR, funisR, origensR, motivosR, usuariosR, configR] = await Promise.all([
     todas<Record<string, any>>((de, ate) => supabase.from("crm_leads")
       .select("id, titulo, status, valor_estimado, valor_fechado, vendedor_id, funil_id, etapa_id, origem_id, motivo_perda_id, ganho_em, perdido_em, criado_em, etapa_desde, proxima_acao_em, cidade, uf, clientes(nome)")
@@ -61,7 +63,7 @@ export async function carregarCrm(supabase: SupabaseClient) {
     usuarios: new Map((usuariosR.data || []).map((o: { id: string; nome: string }) => [o.id, o.nome])),
     diasParado: Number((configR.data as Record<string, any> | null)?.dias_alerta_parado) || 7,
   }
-}
+})
 
 export async function carregarTarefas(supabase: SupabaseClient, ateDia: string, responsavel?: string) {
   let q = supabase.from("crm_lead_tarefas").select("id, titulo, vence_em, lead_id, responsavel_id, crm_leads(titulo)")
@@ -134,4 +136,24 @@ export function mesesAtras(n: number) {
 export const nomeMes = (ym: string, curto = true) => {
   const [y, m] = ym.split("-").map(Number)
   return new Intl.DateTimeFormat("pt-BR", { month: curto ? "short" : "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 15))).replace(".", "")
+}
+
+/** Leads ganhos, perdidos e novos num intervalo de datas locais (inclusive) */
+export function resumoIntervalo(leads: LeadPainel[], de: string, ate: string) {
+  const dentro = (iso: string | null) => { if (!iso) return false; const d = dataLocal(iso); return d >= de && d <= ate }
+  const ganhos = leads.filter(l => l.status === "ganho" && dentro(l.ganho_em))
+  const perdidos = leads.filter(l => l.status === "perdido" && dentro(l.perdido_em))
+  const novos = leads.filter(l => dentro(l.criado_em))
+  const vendido = ganhos.reduce((s, l) => s + l.valor, 0)
+  return { ganhos, perdidos, novos, vendido, ticket: ganhos.length ? vendido / ganhos.length : 0 }
+}
+
+/** Busca em lotes (para .in() com muitos ids) */
+export async function emLotes<T>(ids: string[], buscar: (lote: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>, tamanho = 150) {
+  const out: T[] = []
+  for (let i = 0; i < ids.length; i += tamanho) {
+    const { data } = await buscar(ids.slice(i, i + tamanho))
+    out.push(...(data || []))
+  }
+  return out
 }

@@ -8,25 +8,60 @@ import {
 import { resumoPrazos } from "@/app/actions/entregas"
 import { Barras, ColunasMes, Funil, Kpi, Lista, Saudacao, Secao, Vazio, brl, brlCurto, dataCurta, pct, variacao } from "./ui"
 import { contatosDoDia, etapasDoFunil, funilPrincipal, leadsParados, pipelinePonderado } from "./comum"
+import { filtrarLeads, intervalo, noIntervalo, temFiltro, type FiltrosPainel } from "@/lib/painel/filtros"
+import { resumoIntervalo } from "@/lib/painel/dados"
+import { BarraFiltrosPainel } from "./filtros-painel"
+import { AbaVendas } from "./aba-vendas"
+import { AbaProspeccao } from "./aba-prospeccao"
 
-export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient; nome: string }) {
+export async function PainelAdmin({ supabase, nome, filtros }: { supabase: SupabaseClient; nome: string; filtros: FiltrosPainel }) {
+  const crm = await carregarCrm(supabase)
+  const vendedoresOpc = Array.from(new Set(crm.leads.map(l => l.vendedor_id).filter(Boolean)))
+    .map(id => ({ id, nome: crm.usuarios.get(id) || "Sem nome" })).sort((a, b) => a.nome.localeCompare(b.nome))
+  const origensOpc = Array.from(crm.origens, ([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome))
+  const ufsOpc = Array.from(new Set(crm.leads.map(l => (l.uf || "").toUpperCase()).filter(Boolean))).sort()
+  const subtitulo = filtros.aba === "vendas" ? "O que foi vendido e como foi vendido."
+    : filtros.aba === "prospeccao" ? "Quantos leads, orçamentos e propostas entraram e quanto valem."
+    : "Como está a empresa hoje: vendas, funil, equipe e entregas."
+  return (
+    <div className="flex flex-col gap-6">
+      <Saudacao nome={nome} subtitulo={subtitulo}
+        acoes={<>
+          <Link href="/crm" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Kanban className="h-4 w-4" /> Abrir CRM</Link>
+          <Link href="/crm/rastreamento" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Activity className="h-4 w-4" /> Rastreamento</Link>
+          <Link href="/orcamentos/novo" className={buttonVariants({ className: "gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" })}><Plus className="h-4 w-4" /> Novo orçamento</Link>
+        </>} />
+      <BarraFiltrosPainel vendedores={vendedoresOpc} origens={origensOpc} ufs={ufsOpc} />
+      {filtros.aba === "vendas" ? <AbaVendas supabase={supabase} filtros={filtros} />
+        : filtros.aba === "prospeccao" ? <AbaProspeccao supabase={supabase} filtros={filtros} />
+        : <VisaoGeral supabase={supabase} filtros={filtros} />}
+    </div>
+  )
+}
+
+async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; filtros: FiltrosPainel }) {
   const meses = mesesAtras(6)
-  const mesAtual = meses[5], mesAnterior = meses[4]
-  const [crm, orcs, entregas, prazos] = await Promise.all([
+  const mesAtual = meses[5]
+  const iv = intervalo(filtros)
+  const desde = new Date(Math.min(Date.now() - 200 * 86400000, new Date(iv.antDe + "T00:00:00-03:00").getTime())).toISOString()
+  const [crm, orcsTodos, entregas, prazos] = await Promise.all([
     carregarCrm(supabase),
-    carregarOrcamentos(supabase, new Date(Date.now() - 200 * 86400000).toISOString()),
+    carregarOrcamentos(supabase, desde, filtros.vendedor || undefined),
     carregarEntregas(supabase),
     resumoPrazos().catch(() => null),
   ])
-  const { leads, etapas, funis, origens, motivos, usuarios, diasParado } = crm
-  const atual = resumoPeriodo(leads, mesAtual)
-  const anterior = resumoPeriodo(leads, mesAnterior)
+  const { etapas, funis, origens, motivos, usuarios, diasParado } = crm
+  const leads = filtrarLeads(crm.leads, filtros)
+  const idsLeads = new Set(leads.map(l => l.id))
+  const orcs = orcsTodos.filter(o => (!filtros.tipo || (filtros.tipo === "insumos") === o.insumos) && (!(filtros.origem || filtros.uf) || (!!o.lead_id && idsLeads.has(o.lead_id))))
+  const atual = resumoIntervalo(leads, iv.de, iv.ate)
+  const anterior = resumoIntervalo(leads, iv.antDe, iv.antAte)
   const conv = conversao(leads, 90)
   const abertos = leads.filter(l => l.status === "aberto")
   const valorAberto = abertos.reduce((s, l) => s + l.valor, 0)
   const ponderado = pipelinePonderado(leads, etapas)
-  const orcMes = orcs.filter(o => mesDe(o.criado_em) === mesAtual)
-  const orcAnt = orcs.filter(o => mesDe(o.criado_em) === mesAnterior)
+  const orcMes = orcs.filter(o => noIntervalo(o.criado_em, iv.de, iv.ate))
+  const orcAnt = orcs.filter(o => noIntervalo(o.criado_em, iv.antDe, iv.antAte))
 
   const porMes = meses.map(m => {
     const r = resumoPeriodo(leads, m)
@@ -60,25 +95,19 @@ export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient
 
   return (
     <div className="flex flex-col gap-6">
-      <Saudacao nome={nome} subtitulo="Como está a empresa hoje: vendas, funil, equipe e entregas."
-        acoes={<>
-          <Link href="/crm" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Kanban className="h-4 w-4" /> Abrir CRM</Link>
-          <Link href="/crm/rastreamento" className={buttonVariants({ variant: "outline", className: "gap-2" })}><Activity className="h-4 w-4" /> Rastreamento</Link>
-          <Link href="/orcamentos/novo" className={buttonVariants({ className: "gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" })}><Plus className="h-4 w-4" /> Novo orçamento</Link>
-        </>} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-        <Kpi titulo={`Vendido em ${nomeMes(mesAtual, false)}`} valor={brlCurto(atual.vendido)} icone={Trophy} tom="bom" href="/entregas?aba=vendas"
-          tendencia={variacao(atual.vendido, anterior.vendido)} sub={`${atual.ganhos.length} venda${atual.ganhos.length === 1 ? "" : "s"} · mês passado ${brlCurto(anterior.vendido)}`} />
+        <Kpi titulo={`Vendido (${iv.rotulo})`} valor={brlCurto(atual.vendido)} icone={Trophy} tom="bom" href="/entregas?aba=vendas"
+          tendencia={variacao(atual.vendido, anterior.vendido)} sub={`${atual.ganhos.length} venda${atual.ganhos.length === 1 ? "" : "s"} · antes ${brlCurto(anterior.vendido)}`} />
         <Kpi titulo="Em negociação" valor={brlCurto(valorAberto)} icone={Wallet} href="/crm"
           sub={`${abertos.length} leads abertos · ${brlCurto(ponderado)} pela chance de cada etapa`} />
-        <Kpi titulo="Orçamentos no mês" valor={String(orcMes.length)} icone={FileText} href="/orcamentos"
+        <Kpi titulo={`Orçamentos (${iv.rotulo})`} valor={String(orcMes.length)} icone={FileText} href="/orcamentos"
           tendencia={variacao(orcMes.length, orcAnt.length)} sub={`${brlCurto(orcMes.reduce((s, o) => s + o.valor, 0))} orçados`} />
         <Kpi titulo="Conversão (90 dias)" valor={pct(conv.taxa)} icone={Target}
           sub={`${conv.ganhos} ganhos e ${conv.perdidos} perdidos`} />
-        <Kpi titulo="Ticket médio do mês" valor={atual.ganhos.length ? brlCurto(atual.ticket) : "—"} icone={HandCoins}
+        <Kpi titulo="Ticket médio" valor={atual.ganhos.length ? brlCurto(atual.ticket) : "—"} icone={HandCoins}
           tendencia={atual.ganhos.length && anterior.ganhos.length ? variacao(atual.ticket, anterior.ticket) : undefined}
-          sub={anterior.ganhos.length ? `mês passado ${brlCurto(anterior.ticket)}` : undefined} />
+          sub={anterior.ganhos.length ? `antes ${brlCurto(anterior.ticket)}` : undefined} />
       </div>
 
       {(prazosRuins > 0 || atrasados.length > 0 || parados.length > 0) && (
@@ -93,7 +122,7 @@ export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient
         <Secao titulo="Vendas por mês" descricao="Valor dos leads ganhos nos últimos 6 meses" className="xl:col-span-2">
           <ColunasMes dados={porMes} />
         </Secao>
-        <Secao titulo={`Equipe em ${nomeMes(mesAtual, false)}`} descricao="Vendido no mês · em negociação" acao={{ rotulo: "CRM", href: "/crm" }}>
+        <Secao titulo="Equipe" descricao={`Vendido (${iv.rotulo}) · em negociação`} acao={{ rotulo: "CRM", href: "/crm" }}>
           {ranking.length ? (
             <Barras formato={brlCurto} itens={ranking.map((r, i) => ({
               rotulo: `${i + 1}. ${r.nome}`, valor: r.vendido,
@@ -108,7 +137,7 @@ export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient
         <Secao titulo={funil ? `Funil: ${funil.nome}` : "Funil de vendas"} descricao="Leads abertos em cada etapa" acao={{ rotulo: "Abrir", href: "/crm" }}>
           {etapasFunil.length ? <Funil etapas={etapasFunil} /> : <Vazio texto="Nenhum funil de vendas configurado." />}
         </Secao>
-        <Secao titulo="De onde vêm os leads" descricao={`Leads novos em ${nomeMes(mesAtual, false)} (${atual.novos.length})`}>
+        <Secao titulo="De onde vêm os leads" descricao={`Leads novos (${iv.rotulo}): ${atual.novos.length}`}>
           {origemMes.length ? <Barras itens={origemMes} cor="#0f766e" /> : <Vazio texto="Nenhum lead novo neste mês." />}
         </Secao>
         <Secao titulo="Por que perdemos" descricao="Motivos de perda nos últimos 90 dias">
@@ -149,7 +178,7 @@ export async function PainelAdmin({ supabase, nome }: { supabase: SupabaseClient
           ) : <Vazio texto="Entregas ainda não configuradas." />}
         </Secao>
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-slate-600"><Gauge className="h-3.5 w-3.5" /> Valores dos leads ganhos usam o valor fechado; os abertos, o valor estimado do negócio.</p>
+      <p className="flex items-center gap-1.5 text-xs text-slate-600"><Gauge className="h-3.5 w-3.5" /> {temFiltro(filtros) ? "Filtros aplicados. " : ""}Valores dos leads ganhos usam o valor fechado; os abertos, o valor estimado do negócio.</p>
     </div>
   )
 }
