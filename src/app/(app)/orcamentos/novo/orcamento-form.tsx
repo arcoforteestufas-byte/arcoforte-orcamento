@@ -463,6 +463,15 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     setLocalClientes(clientes)
   }, [clientes])
 
+  // postes de topo escolhidos à mão voltam ao padrão da documentação quando muda o arco ou a largura do módulo
+  const chaveArcoPostes = `${paramsForm['tipo_arco'] ?? ''}|${paramsForm['largura_modulo'] ?? ''}|${paramsForm['arco_por_modulo'] ? paramsForm['arcos_modulos'] ?? '' : ''}`
+  const chaveArcoPostesAnterior = useRef(chaveArcoPostes)
+  useEffect(() => {
+    if (chaveArcoPostesAnterior.current === chaveArcoPostes) return
+    chaveArcoPostesAnterior.current = chaveArcoPostes
+    setParamsForm(prev => (prev['postes_topo_por_arco'] ? { ...prev, postes_topo_por_arco: '' } : prev))
+  }, [chaveArcoPostes])
+
   const handleParamChange = (nome_tecnico: string, valor: any) => {
     setParamsForm((prev) => ({
       ...prev,
@@ -2418,12 +2427,12 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="AUTO">Automático ({padrao})</SelectItem>
-                              {['0', '1', '2', '3', '4'].map(n => (
-                                <SelectItem key={n} value={n}>{n === '0' ? 'Nenhum poste de topo' : `${n} ${n === '1' ? 'poste' : 'postes'} por arco`}</SelectItem>
+                              {['1', '2'].map(n => (
+                                <SelectItem key={n} value={n}>{n === '1' ? '1 poste por arco' : '2 postes por arco'}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                          <p className="text-[11px] text-muted-foreground leading-tight">Vale para a frente e o fundo de todos os módulos. Os cabos, chumbadores e parafusos desses postes acompanham.</p>
+                          <p className="text-[11px] text-muted-foreground leading-tight">Automático segue a documentação. Trocando, vale para a frente e o fundo de todos os módulos (cabos, chumbadores e parafusos acompanham). Volta ao automático se mudar o arco ou a largura do módulo.</p>
                         </div>
                       )
                     })()}
