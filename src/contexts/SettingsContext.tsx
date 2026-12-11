@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
-import { carregarConfiguracoesServidor, salvarConfiguracoesServidor } from '@/app/actions/configuracoes'
+import { salvarConfiguracoesServidor } from '@/app/actions/configuracoes'
 
 type Settings = {
   nome_empresa: string
@@ -101,7 +101,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       try {
         let data: any = null
 
-        const resSrv = await carregarConfiguracoesServidor()
+        // rota GET (não server action): não segura a fila de navegação do Next
+        const resSrv: { sucesso: boolean; dados?: Record<string, any> | null } = await fetch('/api/configuracoes', { cache: 'no-store' }).then(r => r.json()).catch(() => ({ sucesso: false }))
         if (resSrv.sucesso && resSrv.dados) {
           data = resSrv.dados
         } else {

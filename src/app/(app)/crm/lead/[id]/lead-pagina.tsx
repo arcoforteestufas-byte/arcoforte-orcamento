@@ -25,7 +25,7 @@ import { CamposQualificacao, ScoreBadge } from "../../crm-score"
 import { EnviarFunilDialog, GanhoDialog, PerdidoDialog, type AlvoEtapa } from "../../crm-dialogs"
 import { ClienteDoLead, type ModoCliente } from "../../cliente-do-lead"
 import { STATUS_ENTREGA, formatarKm, posicaoRecente, type EntregaDoLead, type EntregaNaRegiao, type PrazoAlteracao } from "@/lib/entregas-types"
-import { entregasNaRegiao } from "@/app/actions/entregas"
+import { buscarEntregasNaRegiao } from "@/lib/entregas-na-regiao-cliente"
 import { PrazoContrato } from "../../prazo-contrato"
 import { EntregasNaRegiao } from "../../entregas-na-regiao"
 import { ImportarPedidoSensio } from "../../importar-pedido-sensio"
@@ -1147,7 +1147,7 @@ function EntregasProximasFrete({ leadId, cidade, uf }: { leadId: string; cidade:
   useEffect(() => {
     if (!temLocal) return
     let ativo = true
-    entregasNaRegiao(cidade, uf, raio, leadId)
+    buscarEntregasNaRegiao(cidade, uf, raio, leadId)
       .then(r => { if (ativo) setItens(r.itens) })
       .catch(() => { if (ativo) setItens([]) })
     return () => { ativo = false }

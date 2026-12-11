@@ -4,7 +4,6 @@ import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
-import { resumoPrazos } from "@/app/actions/entregas"
 import type { ResumoPrazos } from "@/lib/entregas-types"
 import { Tractor, Home, Users, Package, Settings, LogOut, FileText, Search, FileSearch, BookOpen, Kanban, Truck, ClipboardCheck, FilePlus, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
@@ -70,11 +69,19 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
   const [resumo, setResumo] = useState<ResumoPrazos | null>(null)
   const ultimaBusca = useRef(0)
   const veAlerta = isAdministrador || isLogistica
+  // Busca o alerta fora da fila de navegação (rota GET), depois que a tela já abriu,
+  // e atualiza a cada 5 minutos. Antes rodava a cada troca de tela e atrasava a navegação.
   useEffect(() => {
-    if (!veAlerta || Date.now() - ultimaBusca.current < 120000) return
-    ultimaBusca.current = Date.now()
-    resumoPrazos().then(setResumo).catch(() => {})
-  }, [veAlerta, pathname])
+    if (!veAlerta) return
+    let vivo = true
+    const buscar = () => {
+      ultimaBusca.current = Date.now()
+      fetch("/api/resumo-prazos", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { if (vivo) setResumo(d) }).catch(() => {})
+    }
+    const primeira = setTimeout(buscar, 2000)
+    const repetir = setInterval(buscar, 5 * 60 * 1000)
+    return () => { vivo = false; clearTimeout(primeira); clearInterval(repetir) }
+  }, [veAlerta])
   const alerta = resumo ? resumo.atrasada + resumo.depois_prazo + resumo.risco : 0
   const alertaGrave = !!resumo && resumo.atrasada + resumo.depois_prazo > 0
 

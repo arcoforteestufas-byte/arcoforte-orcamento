@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { CalendarClock, Loader2, MapPin } from "lucide-react"
-import { entregasNaRegiao } from "@/app/actions/entregas"
+import { buscarEntregasNaRegiao } from "@/lib/entregas-na-regiao-cliente"
 import { STATUS_ENTREGA, situacaoPrazoEntrega, type RegiaoDoLead } from "@/lib/entregas-types"
 import { hojeISO } from "@/lib/crm-types"
 import { Mapa, escaparHtml, type PontoMapa } from "../entregas/mapa"
@@ -25,7 +25,7 @@ export function EntregasNaRegiao({ leadId, cidade, uf }: { leadId: string; cidad
     if (!temLocal) { setDados(null); return }
     let ativo = true
     setCarregando(true)
-    entregasNaRegiao(cidade, uf, raio, leadId)
+    buscarEntregasNaRegiao(cidade, uf, raio, leadId)
       .then(r => { if (ativo) setDados(r) })
       .catch(() => { if (ativo) setDados({ centro: null, itens: [] }) })
       .finally(() => { if (ativo) setCarregando(false) })
