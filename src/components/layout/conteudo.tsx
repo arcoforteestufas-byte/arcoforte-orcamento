@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation"
 
 // Telas que usam a largura toda do monitor (ex.: o quadro kanban do CRM).
 // As demais ficam centralizadas com largura máxima, para leitura confortável.
-const TELA_CHEIA = ["/crm"]
+const TELA_CHEIA = ["/crm", "/entregas", "/expedicao", "/entregas/relatorios"]
 
 export function Conteudo({ children }: { children: React.ReactNode }) {
   const caminho = usePathname()

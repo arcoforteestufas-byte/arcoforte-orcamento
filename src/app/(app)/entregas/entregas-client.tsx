@@ -306,7 +306,7 @@ function AbaRotas({ painel, dataDaEntrega, onSolicitar }: {
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr] 2xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-3">
           <Mapa coresUf={coresUf} dicaUf={dicaUf} ufSelecionada={uf} onUf={u => setUf(atual => atual === u ? null : u)}
             linhas={linhas} pontos={pontos} origem={origem} altura="min(70vh, 640px)" />
@@ -602,7 +602,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
     })
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
+    <div className="grid gap-4 xl:grid-cols-[1fr_380px] 2xl:grid-cols-[1fr_440px]">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <select className={cn(inputClasse, "w-auto bg-background")} value={periodo} onChange={e => setPeriodo(e.target.value)}>
@@ -675,7 +675,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
             </div>
           </div>
         )}
-        <Mapa pontos={sel ? pontosAcomp : pontos} caminhoes={caminhoesMostrados} linhas={linhasAoVivo} origem={origem} altura="min(68vh, 640px)" foco={foco}
+        <Mapa pontos={sel ? pontosAcomp : pontos} caminhoes={caminhoesMostrados} linhas={linhasAoVivo} origem={origem} altura="max(460px, calc(100vh - 360px))" foco={foco}
           coresUf={sel ? undefined : Object.fromEntries(Object.entries(porUf).map(([u, n]) => [u, corPorQuantidade(n)!]))}
           dicaUf={Object.fromEntries(Object.entries(porUf).map(([u, n]) => [u, `${n} entrega(s)`]))}
           ufSelecionada={uf} onUf={u => setUf(atual => atual === u ? null : u)} />
@@ -689,7 +689,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
       </div>
 
       {sel ? (
-      <div className="flex flex-col overflow-hidden rounded-2xl border bg-background shadow-sm xl:max-h-[calc(68vh+120px)]">
+      <div className="flex flex-col overflow-hidden rounded-2xl border bg-background shadow-sm xl:max-h-[calc(max(460px,100vh_-_360px)_+_64px)]">
         <div className="border-b px-4 py-3" style={{ background: `linear-gradient(90deg, ${sel.cor}1f, transparent)` }}>
           <div className="flex items-center gap-2">
             <Truck className="h-5 w-5" style={{ color: sel.cor }} />
@@ -746,7 +746,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
         </div>
       </div>
       ) : (
-      <div className="flex flex-col overflow-hidden rounded-2xl border bg-background shadow-sm xl:max-h-[calc(68vh+120px)]">
+      <div className="flex flex-col overflow-hidden rounded-2xl border bg-background shadow-sm xl:max-h-[calc(max(460px,100vh_-_360px)_+_64px)]">
         <div className="space-y-2 border-b bg-muted/30 px-4 py-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold">{listaMostrada.length} entrega(s){uf ? ` em ${NOMES_UF[uf]}` : " no período"}</span>

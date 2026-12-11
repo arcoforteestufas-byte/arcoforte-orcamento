@@ -139,7 +139,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
 
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4">
+    <div className="w-full space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-[1.75rem] font-semibold tracking-tight text-slate-950">Expedição</h1>
@@ -191,7 +191,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
               )}
             </div>
             {!agrupar ? (
-              <ul className="space-y-2">{lista.map(cartao)}</ul>
+              <ul className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">{lista.map(cartao)}</ul>
             ) : (
               <div className="space-y-4">
                 {agruparPorLocal(lista, e => ({ uf: e.uf, cidade: e.cidade })).map(r => (
@@ -203,7 +203,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
                         {es.cidades.map(c => (
                           <div key={c.cidade} className="space-y-2">
                             {cabecalho(3, `${c.cidade}${es.uf !== "—" ? ` - ${es.uf}` : ""}`, c.itens)}
-                            <ul className="space-y-2">{c.itens.map(cartao)}</ul>
+                            <ul className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">{c.itens.map(cartao)}</ul>
                           </div>
                         ))}
                       </div>
@@ -219,7 +219,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
 
       {selValidas.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur md:left-72">
-          <div className="mx-auto flex max-w-4xl items-center gap-2">
+          <div className="mx-auto flex max-w-3xl items-center gap-2">
             <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setSelecionadas([])}>Limpar</button>
             <Link href={`/expedicao/lote?ids=${selValidas.join(",")}`}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md bg-[#d97021] text-base font-semibold text-white hover:bg-[#c3631b]">
