@@ -78,7 +78,7 @@ export function ColunasMes({ dados, formato = brlCurto }: { dados: { rotulo: str
       {dados.map(d => (
         <div key={d.rotulo} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
           <span className="text-[11px] font-bold tabular-nums text-slate-800">{d.valor ? formato(d.valor) : ""}</span>
-          <div className={cn("w-full max-w-14 rounded-t-lg transition-all", d.destaque ? "bg-[#d97021]" : "bg-slate-300")}
+          <div className={cn("w-full max-w-14 rounded-t-lg transition-[height] duration-300 ease-[var(--ease-out)]", d.destaque ? "bg-[#d97021]" : "bg-slate-300")}
             style={{ height: `${Math.max(d.valor ? 4 : 1, (d.valor / max) * 100)}%` }} />
           <span className={cn("text-xs capitalize", d.destaque ? "font-bold text-slate-900" : "text-slate-600")}>{d.rotulo}</span>
           {d.extra && <span className="-mt-1 text-[11px] text-slate-600">{d.extra}</span>}

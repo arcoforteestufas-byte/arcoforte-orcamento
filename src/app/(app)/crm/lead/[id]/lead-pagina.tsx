@@ -382,7 +382,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                   <li key={e.id} className="flex items-center gap-1">
                     <button disabled={!podeEditar} onClick={() => moverPara(e.id)}
                       title={podeEditar ? `Mover para "${e.nome}"` : e.nome}
-                      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${atual
+                      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${atual
                         ? "text-white shadow-sm"
                         : feita ? "bg-background text-foreground ring-1 ring-inset ring-border" : "text-muted-foreground hover:bg-background"}`}
                       style={atual ? { backgroundColor: e.cor } : undefined}>

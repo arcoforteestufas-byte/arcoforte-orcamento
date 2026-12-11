@@ -179,7 +179,7 @@ export function MotoristaClient({ token, inicial }: { token: string; inicial: Ro
             Antes de sair, leia o QR code de cada etiqueta que subir no caminhão. <b>{cargaCompletos} de {totalProdutos}</b> produtos conferidos ({cargaEtiquetas} etiqueta(s) lida(s)).
           </p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${totalProdutos ? Math.round((cargaCompletos / totalProdutos) * 100) : 0}%` }} />
+            <div className="h-full bg-emerald-500 transition-[width] duration-300 ease-[var(--ease-out)]" style={{ width: `${totalProdutos ? Math.round((cargaCompletos / totalProdutos) * 100) : 0}%` }} />
           </div>
           <button onClick={() => setLeitor({ etapa: "carga", alvo: null })}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#d97021] py-3 text-base font-semibold text-white">

@@ -25,7 +25,7 @@ export function EscolherTipoOrcamento({ query }: { query: Record<string, string>
       <div className="grid gap-4 md:grid-cols-2">
         {opcoes.map(o => (
           <Link key={o.tipo} href={link(o.tipo)}
-            className="group flex flex-col gap-4 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#d97021] hover:shadow-md focus-visible:border-[#d97021]">
+            className="group flex flex-col gap-4 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-sm transition-[transform,box-shadow,border-color] duration-200 ease-[var(--ease-out)] [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.99] hover:border-[#d97021] hover:shadow-md focus-visible:border-[#d97021]">
             <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-orange-50 text-[#b4561a] ring-1 ring-orange-200">
               <o.icone className="h-8 w-8" aria-hidden />
             </span>

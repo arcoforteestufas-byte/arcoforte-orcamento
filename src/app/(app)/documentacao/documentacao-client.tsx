@@ -252,7 +252,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
             if (isEditing) return
             setManualAtivo("humano")
           }}
-          className={`cursor-pointer rounded-2xl border-2 p-5 transition-all shadow-sm ${
+          className={`cursor-pointer rounded-2xl border-2 p-5 transition-[border-color,background-color,box-shadow,opacity] shadow-sm ${
             manualAtivo === "humano"
               ? "border-[#d97021] bg-orange-50/60 ring-2 ring-[#d97021]/20 shadow-md"
               : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 opacity-80"
@@ -293,7 +293,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
             if (isEditing) return
             setManualAtivo("tecnico")
           }}
-          className={`cursor-pointer rounded-2xl border-2 p-5 transition-all shadow-sm ${
+          className={`cursor-pointer rounded-2xl border-2 p-5 transition-[border-color,background-color,box-shadow,opacity] shadow-sm ${
             manualAtivo === "tecnico"
               ? "border-purple-600 bg-purple-50/60 ring-2 ring-purple-600/20 shadow-md"
               : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 opacity-80"

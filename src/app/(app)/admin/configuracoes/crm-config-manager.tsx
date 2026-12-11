@@ -79,7 +79,7 @@ export function CrmConfigManager() {
             {dados.funis.map((f, i) => (
               <div key={f.id} className="flex items-center gap-2">
                 <button onClick={() => setFunilSel(f.id)}
-                  className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${f.id === funilSel ? "text-white shadow" : "bg-muted hover:bg-muted/70"} ${f.ativo ? "" : "opacity-50"}`}
+                  className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] ${f.id === funilSel ? "text-white shadow" : "bg-muted hover:bg-muted/70"} ${f.ativo ? "" : "opacity-50"}`}
                   style={f.id === funilSel ? { backgroundColor: f.cor } : undefined}>
                   {f.id !== funilSel && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.cor }} />}
                   {f.nome}{f.ativo ? "" : " (desativado)"}

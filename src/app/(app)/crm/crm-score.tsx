@@ -49,7 +49,7 @@ export function ScoreBarra({ score, maximo, config }: { score: number; maximo: n
       <div className="relative h-2.5 rounded-full overflow-hidden bg-sky-100">
         <div className="absolute inset-y-0 bg-amber-100" style={{ left: pct(config.score_morno), right: 0 }} />
         <div className="absolute inset-y-0 bg-red-100" style={{ left: pct(config.score_quente), right: 0 }} />
-        <div className="absolute inset-y-0 left-0 rounded-full transition-all" style={{ width: pct(score), backgroundColor: info.cor }} />
+        <div className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-[var(--ease-out)]" style={{ width: pct(score), backgroundColor: info.cor }} />
       </div>
       <div className="relative h-4 text-[11px] text-muted-foreground">
         <span className="absolute left-0">Frio</span>

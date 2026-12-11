@@ -664,7 +664,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
                     </div>
                     <div className="mt-2 flex items-center gap-2 text-xs">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: STATUS_ENTREGA.entregue.cor }} />
+                        <div className="h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out)]" style={{ width: `${pct}%`, background: STATUS_ENTREGA.entregue.cor }} />
                       </div>
                       <span className="shrink-0 font-medium">{a.entregues} de {a.paradas.length} entregue(s)</span>
                     </div>
@@ -889,7 +889,7 @@ function CartaoViagem({ v, painel }: { v: EntViagem; painel: EntPainel }) {
   const { dia, mes } = diaMes(v.saida_prevista)
 
   return (
-    <Link href={`/entregas/viagem/${v.id}`} className="group block overflow-hidden rounded-2xl border bg-background shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+    <Link href={`/entregas/viagem/${v.id}`} className="group block overflow-hidden rounded-2xl border bg-background shadow-sm transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] [@media(hover:hover)]:hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]">
       <div className="flex gap-3 p-4">
         <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white" style={{ background: ve?.cor || "#94a3b8" }}>
           <span className="text-xl font-bold leading-none">{dia}</span>

@@ -109,7 +109,7 @@ export function CroquiPicker({ orcamentoId, parametrosUtilizados }: { orcamentoI
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 <div
-                  className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-all ${!croquiUrlAtual ? 'ring-2 ring-[#d97021]' : ''}`}
+                  className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-shadow ${!croquiUrlAtual ? 'ring-2 ring-[#d97021]' : ''}`}
                   onClick={() => selecionar(null)}
                 >
                   <div className="aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center">
@@ -121,7 +121,7 @@ export function CroquiPicker({ orcamentoId, parametrosUtilizados }: { orcamentoI
                 {filtrados.map(c => (
                   <div
                     key={c.id}
-                    className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-all ${croquiUrlAtual === c.imagem_url ? 'ring-2 ring-[#d97021]' : ''}`}
+                    className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-shadow ${croquiUrlAtual === c.imagem_url ? 'ring-2 ring-[#d97021]' : ''}`}
                     onClick={() => selecionar(c)}
                   >
                     <div className="aspect-video w-full bg-slate-50 relative overflow-hidden flex items-center justify-center">

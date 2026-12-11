@@ -393,7 +393,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
                 const cidades = [...new Set(paradas.map(p => p.cidade).filter(Boolean))] as string[]
                 return (
                   <button key={v.id} onClick={() => focar(ativa ? null : v.id)} onMouseEnter={() => setHover(v.id)} onMouseLeave={() => setHover(null)}
-                    className={`group block w-full overflow-hidden rounded-xl text-left transition-all ${ativa ? "bg-white/15 ring-2 ring-orange-400" : "bg-white/5 hover:bg-white/10"}`}>
+                    className={`group block w-full overflow-hidden rounded-xl text-left transition-colors ${ativa ? "bg-white/15 ring-2 ring-orange-400" : "bg-white/5 hover:bg-white/10"}`}>
                     <div className="flex gap-3 p-3">
                       <div className="flex w-11 shrink-0 flex-col items-center justify-center rounded-lg text-white" style={{ background: ve?.cor || "#f97316" }}>
                         <span className="text-lg font-bold leading-none">{v.saida_prevista.slice(8, 10)}</span>
@@ -478,7 +478,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
                         <span className="tabular-nums font-semibold">{n}</span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-[#d97021] transition-all" style={{ width: `${(n / maxUf) * 100}%` }} />
+                        <div className="h-full rounded-full bg-[#d97021] transition-[width] duration-300 ease-[var(--ease-out)]" style={{ width: `${(n / maxUf) * 100}%` }} />
                       </div>
                     </button>
                   ))}

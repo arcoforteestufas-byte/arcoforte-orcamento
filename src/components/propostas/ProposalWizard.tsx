@@ -191,7 +191,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
         
         {/* STEP 1: Capa/Cliente */}
         {currentStep === 1 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Informações da Capa e Contato</h2>
 
             <div>
@@ -256,7 +256,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
 
         {/* STEP 2: Ficha Técnica */}
         {currentStep === 2 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Dimensões e Ficha Técnica</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2 md:col-span-3">
@@ -315,7 +315,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
 
         {/* STEP 3: Croqui */}
         {currentStep === 3 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Seleção de Imagem / Croqui</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
@@ -347,7 +347,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
                         <div className="flex-1 overflow-y-auto py-4">
                           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                             <div 
-                              className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-all ${(!formData.croquiUrl || formData.croquiUrl.trim() === '') ? 'ring-2 ring-[#d97021]' : ''}`}
+                              className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-shadow ${(!formData.croquiUrl || formData.croquiUrl.trim() === '') ? 'ring-2 ring-[#d97021]' : ''}`}
                               onClick={() => {
                                 handleChange('croquiUrl', ' ')
                                 setIsLibraryOpen(false)
@@ -362,7 +362,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
                             {croquis.filter(c => c.titulo.toLowerCase().includes(searchQuery.toLowerCase())).map(c => (
                               <div 
                                 key={c.id}
-                                className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-all ${formData.croquiUrl === c.imagem_url ? 'ring-2 ring-[#d97021]' : ''}`}
+                                className={`group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col cursor-pointer hover:ring-2 hover:ring-[#d97021] transition-shadow ${formData.croquiUrl === c.imagem_url ? 'ring-2 ring-[#d97021]' : ''}`}
                                 onClick={() => {
                                   handleChange('croquiUrl', c.imagem_url)
                                   setIsLibraryOpen(false)
@@ -402,7 +402,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
 
         {/* STEP 4: Frente e Fundo */}
         {currentStep === 4 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Especificações (Frente e Fundo)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -447,7 +447,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
 
         {/* STEP 5: Características */}
         {currentStep === 5 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Características Técnicas Extras</h2>
             <div className="grid grid-cols-1 gap-4">
               <div className="space-y-2">
@@ -468,7 +468,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
 
         {/* STEP 6: Valores */}
         {currentStep === 6 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+          <div className="space-y-6 animate-in fade-in duration-150">
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Valores e Condições de Pagamento</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">

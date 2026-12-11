@@ -335,7 +335,7 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
                 return (
                   <button key={f.id} role="tab" aria-selected={ativo} onClick={() => router.push(`/crm?funil=${f.id}`)}
                     title={f.id === funilFollowup.id ? "Leads quentes que receberam proposta e não estão no momento de comprar" : undefined}
-                    className={cn("flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-all",
+                    className={cn("flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-[color,background-color,box-shadow]",
                       ativo ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                     {f.id === funilFollowup.id ? <><CalendarClock className="h-4 w-4" /> Follow-up</> : "Em negociação"}
                     <span className="tabular-nums text-xs text-muted-foreground">{quadro.contagemFunis[f.id] || 0}</span>

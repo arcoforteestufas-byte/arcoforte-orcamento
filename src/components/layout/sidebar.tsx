@@ -126,7 +126,7 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
                 title={recolhido ? item.name : undefined}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all",
+                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150",
                   (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-0 in-data-[menu=recolhido]:py-3" : ""),
                   isActive
                     ? "bg-primary text-primary-foreground"

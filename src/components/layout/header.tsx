@@ -66,10 +66,10 @@ export function Header({ user }: { user?: SupabaseUser | null }) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div 
-            className="fixed inset-0 bg-black/50 transition-opacity"
+            className="fixed inset-0 bg-black/50 animate-in fade-in duration-200"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative flex w-72 max-w-[85%] flex-col bg-white shadow-xl animate-in slide-in-from-left-4 duration-300">
+          <div className="relative flex w-72 max-w-[85%] flex-col bg-white shadow-xl animate-in slide-in-from-left duration-300 ease-[var(--ease-drawer)]">
             <button 
               className="absolute right-3 top-3 text-slate-700 hover:text-slate-950 hover:bg-slate-100 z-50 p-2 rounded-full"
               onClick={() => setMobileMenuOpen(false)}

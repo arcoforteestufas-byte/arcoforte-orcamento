@@ -4,6 +4,17 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Curvas de movimento do sistema (ease-out forte: a interface responde na hora) */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* Quem pede menos movimento no sistema operacional: sem deslizar/aumentar, só a troca de cor */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  [data-slot="button"]:active { transform: none !important; }
+}
+
 /* Espaçamentos e larguras em px: ao aumentar o TEXTO (preferência de acessibilidade),
    só as letras crescem e a tela mantém o desenho. Em 100% fica idêntico ao padrão (4px = 0.25rem). */
 @theme {
