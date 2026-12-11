@@ -220,7 +220,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
   const botoes = (grande = false) => (
     <div className={cn("grid gap-2", grande ? "grid-cols-2" : "grid-cols-1")}>
       <Button variant="outline" onClick={() => salvar(false)} disabled={salvando || salvoSemAlteracoes}
-        className={cn("gap-2 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white", grande && "py-6")}>
+        className={cn("gap-2 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white", grande && "py-6")}>
         {salvoSemAlteracoes ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}
         {salvando ? "Salvando..." : salvoSemAlteracoes ? "Salvo" : "Salvar"}
       </Button>
@@ -235,6 +235,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
       <div className="flex min-w-0 flex-col gap-6">
         {/* Cliente e tabela */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-[#d97021] to-[#ff9e5e]" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800"><User className="h-5 w-5 text-[#d97021]" /> Cliente</CardTitle>
           </CardHeader>
@@ -277,6 +278,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 
         {/* Adicionar produtos */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-slate-700 to-slate-900" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800"><PackagePlus className="h-5 w-5 text-slate-700" /> Adicionar itens</CardTitle>
             <CardDescription>Busque pelo nome ou código: plástico filme, tela ou qualquer produto do catálogo.</CardDescription>
@@ -333,6 +335,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 
         {/* Itens */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-emerald-700" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800">
               <ShoppingCart className="h-5 w-5 text-emerald-600" /> Itens do orçamento
@@ -377,13 +380,13 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 
       {/* Resumo */}
       <div className="hidden md:block">
-        <div className="sticky top-6 rounded-xl border border-white/10 bg-[var(--grafite)] p-5 text-white shadow-md">
+        <div className="sticky top-6 rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-white shadow-md">
           <div className="text-sm text-zinc-400">Total do orçamento</div>
           <div className="mb-3 text-4xl font-bold text-[#d97021] tabular-nums">{brl.format(total)}</div>
           <div className="mb-4 grid grid-cols-2 gap-y-1 text-sm">
-            <span className="text-zinc-400">Itens</span><span className="text-right text-white">{itensValidos.length}</span>
+            <span className="text-zinc-400">Itens</span><span className="text-right text-zinc-100">{itensValidos.length}</span>
             <span className="text-zinc-400">Peso (frete)</span>
-            <span className="text-right text-white" title={semPeso ? `${semPeso} produto(s) sem peso cadastrado` : undefined}>
+            <span className="text-right text-zinc-100" title={semPeso ? `${semPeso} produto(s) sem peso cadastrado` : undefined}>
               {pesoKg > 0 ? `${pesoKg.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} kg${semPeso ? " *" : ""}` : "—"}
             </span>
           </div>
@@ -392,7 +395,7 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
       </div>
 
       {/* Barra do celular */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[var(--grafite)] p-4 md:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-800 bg-zinc-900 p-4 md:hidden">
         <div className="mb-3 flex items-center justify-between px-1">
           <span className="text-sm font-medium text-zinc-400">Total:</span>
           <span className="text-2xl font-bold text-[#d97021]">{brl.format(total)}</span>

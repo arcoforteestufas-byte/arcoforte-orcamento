@@ -358,13 +358,13 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
       )}
 
       {/* Indicadores: uma faixa só */}
-      <div className="flex overflow-x-auto rounded-xl border bg-background divide-x shrink-0 sombra-superficie">
+      <div className="flex overflow-x-auto rounded-xl border bg-background divide-x shrink-0">
         {kpis.map(k => (
-          <div key={k.rotulo} className="min-w-[150px] flex-1 px-4 py-3" title={k.dica}>
-            <div className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+          <div key={k.rotulo} className="min-w-[150px] flex-1 px-4 py-2.5" title={k.dica}>
+            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <k.icone className="h-4 w-4" />{k.rotulo}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums leading-tight [font-stretch:112%]">{k.valor}</div>
+            <div className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">{k.valor}</div>
             {k.extra && <div className="text-xs text-muted-foreground truncate">{k.extra}</div>}
           </div>
         ))}
@@ -495,11 +495,9 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             const ativa = colunaAlvo === etapa.id
             return (
               <section key={etapa.id} aria-label={etapa.nome}
-                className={cn("relative flex w-[17rem] shrink-0 flex-col overflow-hidden rounded-xl bg-slate-200/45 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
+                className={cn("flex w-[17rem] shrink-0 flex-col rounded-xl bg-muted/50 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
                 {...eventosColuna(etapa.id, etapa)}>
-                <header className="px-3 pb-2 pt-3.5">
-                  {/* faixa com a cor da etapa */}
-                  <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: etapa.cor }} />
+                <header className="px-3 pb-2 pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                       {iconeEtapa(etapa)}<span className="truncate">{etapa.nome}</span>
@@ -647,14 +645,14 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
       tabIndex={0}
       aria-label={l.titulo}
       className={cn(
-        "group relative cursor-pointer rounded-lg border border-border bg-background p-3 sombra-superficie outline-none transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#d97021]/50",
+        "group relative cursor-pointer rounded-lg border bg-background p-3 shadow-xs outline-none transition-[border-color,box-shadow] hover:border-foreground/20 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#d97021]/50",
         arrastando === l.id && "opacity-40",
         cartaoAlvo === l.id && arrastando && arrastando !== l.id && "border-t-2 border-t-[#d97021]",
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-sm font-semibold leading-snug line-clamp-2">{l.titulo}</div>
+          <div className="text-sm font-medium leading-snug line-clamp-2">{l.titulo}</div>
           {l.cliente_nome && l.cliente_nome !== l.titulo && (
             <div className="truncate text-xs text-muted-foreground">{l.cliente_nome}</div>
           )}

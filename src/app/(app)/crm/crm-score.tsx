@@ -40,7 +40,7 @@ export function ScoreBarra({ score, maximo, config }: { score: number; maximo: n
             <Icone className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-[13px] font-medium text-muted-foreground">Score do lead</div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Score do lead</div>
             <div className="text-lg font-bold leading-tight" style={{ color: info.cor }}>{info.rotulo} · {score} pts</div>
           </div>
         </div>

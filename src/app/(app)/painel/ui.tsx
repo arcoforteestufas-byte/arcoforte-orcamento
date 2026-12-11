@@ -23,18 +23,15 @@ export function Kpi({ titulo, valor, sub, icone: Icone, tendencia, tom = "neutro
   tom?: "neutro" | "bom" | "alerta" | "ruim"
   href?: string
 }) {
-  const corIcone = { neutro: "text-slate-500", bom: "text-emerald-700", alerta: "text-amber-700", ruim: "text-red-700" }[tom]
-  const faixa = { neutro: "", bom: "bg-emerald-600", alerta: "bg-amber-500", ruim: "bg-red-600" }[tom]
+  const corIcone = { neutro: "bg-slate-100 text-slate-700", bom: "bg-emerald-50 text-emerald-700", alerta: "bg-amber-50 text-amber-700", ruim: "bg-red-50 text-red-700" }[tom]
   const conteudo = (
-    <div className={cn("relative flex h-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-white p-3 pl-4 sombra-superficie transition-colors sm:gap-2.5 sm:p-4 sm:pl-5",
-      href && "hover:border-slate-300")}>
-      {/* faixa de cor à esquerda: diz se o número está bom, em alerta ou ruim */}
-      {faixa && <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", faixa)} />}
+    <div className={cn("flex h-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs transition-shadow sm:gap-3 sm:p-4",
+      href && "hover:border-slate-300 hover:shadow-sm", tom === "ruim" && "border-red-200", tom === "alerta" && "border-amber-200")}>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[13px] font-medium leading-tight text-slate-600 sm:text-sm">{titulo}</span>
-        <Icone className={cn("hidden h-[18px] w-[18px] shrink-0 sm:block", corIcone)} aria-hidden />
+        <span className="text-[13px] font-semibold leading-tight text-slate-700 sm:text-sm">{titulo}</span>
+        <span className={cn("hidden h-9 w-9 shrink-0 sm:flex items-center justify-center rounded-xl", corIcone)}><Icone className="h-5 w-5" aria-hidden /></span>
       </div>
-      <div className="text-xl font-bold leading-none tracking-tight text-slate-950 tabular-nums [font-stretch:112%] sm:text-[1.65rem]">{valor}</div>
+      <div className="text-xl font-extrabold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[1.7rem]">{valor}</div>
       <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
         {tendencia !== undefined && tendencia !== null && (
           <span className={cn("inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-bold",
@@ -47,18 +44,18 @@ export function Kpi({ titulo, valor, sub, icone: Icone, tendencia, tom = "neutro
       </div>
     </div>
   )
-  return href ? <Link href={href} className="block h-full rounded-xl">{conteudo}</Link> : conteudo
+  return href ? <Link href={href} className="block h-full rounded-2xl focus-visible:outline-none">{conteudo}</Link> : conteudo
 }
 
 export function Secao({ titulo, descricao, acao, children, className }: {
   titulo: string; descricao?: string; acao?: { rotulo: string; href: string }; children: React.ReactNode; className?: string
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-white sombra-superficie", className)}>
-      <header className="flex items-start justify-between gap-3 px-4 pb-1 pt-4 sm:px-5">
+    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white shadow-xs", className)}>
+      <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-slate-900">{titulo}</h3>
-          {descricao && <p className="mt-0.5 text-xs text-slate-600">{descricao}</p>}
+          <h3 className="text-base font-bold text-slate-900">{titulo}</h3>
+          {descricao && <p className="text-xs text-slate-600">{descricao}</p>}
         </div>
         {acao && (
           <Link href={acao.href} className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-2 py-1 text-sm font-semibold text-[#b4561a] hover:bg-orange-50">
@@ -66,7 +63,7 @@ export function Secao({ titulo, descricao, acao, children, className }: {
           </Link>
         )}
       </header>
-      <div className="min-w-0 flex-1 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">{children}</div>
+      <div className="min-w-0 flex-1 p-4">{children}</div>
     </section>
   )
 }
@@ -178,7 +175,7 @@ export function Saudacao({ nome, subtitulo, acoes }: { nome: string; subtitulo: 
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-sm font-medium text-slate-600">{data}</p>
-        <h2 className="text-[1.75rem] font-bold leading-tight text-slate-950 sm:text-3xl">{ola}, {nome.split(" ")[0]}</h2>
+        <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">{ola}, {nome.split(" ")[0]}</h2>
         <p className="text-slate-700">{subtitulo}</p>
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}

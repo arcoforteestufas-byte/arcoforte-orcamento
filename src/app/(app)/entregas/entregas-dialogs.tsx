@@ -31,7 +31,7 @@ function Campo({ rotulo, children, className = "" }: { rotulo: string; children:
 function Secao({ titulo, icone, children }: { titulo: string; icone: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border bg-muted/20 p-3 space-y-3">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">{icone}{titulo}</div>
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{icone}{titulo}</div>
       {children}
     </div>
   )
