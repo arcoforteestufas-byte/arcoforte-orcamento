@@ -9,7 +9,7 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, Building2, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, Clock, Copy, Handshake, MapPin, MapPinned, Maximize2, Minimize2, Package, Pencil, Plus,
   Radio, RefreshCw, Route, Search, Sparkles, Star, Trash2, Trophy, Truck, UserRound, X, XCircle,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   cancelarEntrega, dadosEntregaDoLead, excluirCadastro, excluirTabelaFrete, programarEntrega, salvarOrigem, simularRota, salvarTabelaFrete, salvarTabelaFreteExtra,
 } from "@/app/actions/entregas"
@@ -132,10 +132,10 @@ export function EntregasClient({ painel, vendas = [], novaDoLead, abaInicial }: 
   const entreguesMes = painel.entregas.filter(e => e.status === "entregue" && e.entregue_em?.slice(0, 7) === mesAtual)
 
   const kpis = [
-    { r: "Caminhões em rota", v: emRota.length, i: Radio, c: "from-blue-500 to-blue-600" },
-    { r: "Entregas em 30 dias", v: prox30.length, extra: ufsProx.size ? `${ufsProx.size} estado(s)` : "", i: CalendarDays, c: "from-orange-400 to-[#d97021]" },
-    { r: "A programar", v: aProgramar.length, i: Clock, c: "from-amber-400 to-amber-500", acao: () => setAba("programar") },
-    { r: "Entregues no mês", v: entreguesMes.length, i: CheckCircle2, c: "from-emerald-500 to-emerald-600" },
+    { r: "Caminhões em rota", v: emRota.length, extra: emRota.length ? "ver no mapa" : "", acao: emRota.length ? () => setAba("mapa") : undefined },
+    { r: "Entregas nos próximos 30 dias", v: prox30.length, extra: ufsProx.size ? `para ${ufsProx.size} estado(s)` : "", acao: () => setAba("agenda") },
+    { r: "A programar", v: aProgramar.length, extra: aProgramar.length ? "sem viagem marcada" : "", acao: () => setAba("programar") },
+    { r: "Entregues no mês", v: entreguesMes.length, extra: "" as string, acao: undefined as undefined | (() => void) },
   ]
 
   const vendasSemEntrega = vendas.filter(v => !v.entregas.some(e => e.status === "entregue")).length // pendentes de entrega
@@ -164,72 +164,60 @@ export function EntregasClient({ painel, vendas = [], novaDoLead, abaInicial }: 
 
   return (
     <div className="flex flex-col gap-5 pb-10">
-      {/* Cabeçalho */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#1f2725] p-5 text-white shadow-sm">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#d97021]/30 blur-3xl" />
-        <div className="pointer-events-none absolute right-24 -bottom-20 h-40 w-40 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm text-white/60"><Truck className="h-4 w-4" /> Logística</div>
-            <h2 className="text-2xl font-bold tracking-tight">Entregas</h2>
-            <p className="text-sm text-white/60">Saindo de <b className="text-white/90">{painel.config.origem_nome} - {painel.config.origem_uf}</b> para todo o Brasil.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="icon" className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white" title="Atualizar" onClick={() => router.refresh()}><RefreshCw className="h-4 w-4" /></Button>
-            <Link href="/painel-entregas" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20" title="Painel em tela cheia (bom para TV)">
-              <Maximize2 className="h-4 w-4" /> Tela cheia
-            </Link>
-            {painel.podeGerenciar && (
-              <Link href="/entregas/relatorios" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20">
-                Relatórios
-              </Link>
-            )}
-            {painel.podeGerenciar && (
-              <Button variant="outline" className="gap-1 border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={() => setViagemEdit({})}><Truck className="h-4 w-4" /> Nova viagem</Button>
-            )}
-            <Button className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={() => setEntregaEdit({})}>
-              <Plus className="h-4 w-4" /> {painel.podeGerenciar ? "Nova entrega" : "Solicitar entrega"}
-            </Button>
-          </div>
+      {/* Cabeçalho: título, origem e ações */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-[1.75rem] font-semibold tracking-tight text-slate-950">Entregas</h2>
+          <p className="text-sm text-slate-500">Saindo de {painel.config.origem_nome} - {painel.config.origem_uf}</p>
         </div>
-        <div className="relative mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {kpis.map(k => (
-            <button key={k.r} onClick={k.acao} disabled={!k.acao}
-              className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-3 text-left ring-1 ring-white/10 transition-colors enabled:hover:bg-white/10">
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10`}><k.i className="h-5 w-5" /></span>
-              <div className="min-w-0">
-                <div className="text-[11px] text-white/60 truncate">{k.r}</div>
-                <div className="text-xl font-bold leading-tight">{k.v}</div>
-                {k.extra && <div className="text-[11px] text-white/50">{k.extra}</div>}
-              </div>
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="icon" title="Atualizar" aria-label="Atualizar" onClick={() => router.refresh()}><RefreshCw className="h-4 w-4" /></Button>
+          <Link href="/painel-entregas" className={buttonVariants({ variant: "outline", className: "gap-1.5" })} title="Painel em tela cheia (bom para TV)">
+            <Maximize2 className="h-4 w-4" /> Tela cheia
+          </Link>
+          {painel.podeGerenciar && <Link href="/entregas/relatorios" className={buttonVariants({ variant: "outline" })}>Relatórios</Link>}
+          {painel.podeGerenciar && (
+            <Button variant="outline" className="gap-1.5" onClick={() => setViagemEdit({})}><Truck className="h-4 w-4" /> Nova viagem</Button>
+          )}
+          <Button className="gap-1.5 bg-[#d97021] text-white hover:bg-[#c3631b]" onClick={() => setEntregaEdit({})}>
+            <Plus className="h-4 w-4" /> {painel.podeGerenciar ? "Nova entrega" : "Solicitar entrega"}
+          </Button>
         </div>
       </div>
 
+      {/* Números: uma faixa só, cada número leva para a aba certa */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
+        {kpis.map(k => (
+          <button key={k.r} type="button" onClick={k.acao} disabled={!k.acao}
+            className="flex flex-col bg-white px-4 py-3.5 text-left transition-colors enabled:hover:bg-slate-50 sm:px-5">
+            <span className="text-[13px] text-slate-600">{k.r}</span>
+            <span className="mt-1.5 text-2xl font-semibold leading-none tabular-nums text-slate-950">{k.v}</span>
+            <span className="mt-2 text-xs text-slate-500">{k.extra || "\u00a0"}</span>
+          </button>
+        ))}
+      </div>
+
       {totalAlerta > 0 && (
-        <div className={cn("flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center",
-          alertaPrazo.atrasada || alertaPrazo.depois_prazo ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900")}>
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <AlertTriangle className="h-5 w-5 shrink-0" /> Prazo do contrato: risco de multa
-          </div>
-          <div className="flex flex-wrap gap-1.5 sm:ml-2">
-            {(["atrasada", "depois_prazo", "risco"] as const).filter(r => alertaPrazo[r]).map(r => (
-              <button key={r} onClick={() => verRisco(r)} title={RISCO_PRAZO[r].dica}
-                className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset hover:opacity-80", RISCO_PRAZO[r].classe)}>
-                {alertaPrazo[r]} {RISCO_PRAZO[r].rotulo.toLowerCase()}
-              </button>
-            ))}
-          </div>
-          <button onClick={() => verRisco("sem")} className="text-xs font-medium underline sm:ml-auto">Ver vendas</button>
+        <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+          <span className="font-medium text-slate-950">Prazo do contrato</span>
+          {(["atrasada", "depois_prazo", "risco"] as const).filter(r => alertaPrazo[r]).map(r => (
+            <button key={r} type="button" onClick={() => verRisco(r)} title={RISCO_PRAZO[r].dica}
+              className="inline-flex items-center gap-2 text-slate-700 underline-offset-4 hover:text-slate-950 hover:underline">
+              <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", r === "risco" ? "bg-amber-500" : "bg-red-600")} />
+              {alertaPrazo[r]} {r === "atrasada" ? `venda${alertaPrazo[r] === 1 ? "" : "s"} com prazo vencido` : r === "depois_prazo" ? "programada(s) para depois do prazo" : "perto do prazo sem viagem"}
+            </button>
+          ))}
+          <span className="text-xs text-slate-500">Atraso gera multa no contrato</span>
         </div>
       )}
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl border bg-background p-1 shadow-sm w-fit max-w-full">
-        {listaAbas.map(([v, r, I]) => (
-          <button key={v} onClick={() => setAba(v)}
-            className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${aba === v ? "bg-[#d97021] text-white shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-            <I className="h-4 w-4" /> {r}
+      {/* Abas: texto com sublinhado na atual */}
+      <div className="flex gap-6 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Entregas">
+        {listaAbas.map(([v, r]) => (
+          <button key={v} role="tab" aria-selected={aba === v} onClick={() => setAba(v)}
+            className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1 text-sm font-medium transition-colors",
+              aba === v ? "border-slate-950 text-slate-950" : "border-transparent text-slate-500 hover:text-slate-900")}>
+            {r}
           </button>
         ))}
       </div>
@@ -1386,12 +1374,13 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
     const { risco, dias } = riscos.get(v.id) || { risco: "ok" as RiscoPrazo, dias: null }
     const br = v.prazo_entrega ? formatarData(v.prazo_entrega) : ""
     const classe = RISCO_PRAZO[risco].classe
+    const d = (n: number) => `${n} dia${n === 1 ? "" : "s"}`
     switch (risco) {
-      case "sem_prazo": return { texto: "sem prazo definido", classe }
-      case "entregue_prazo": return { texto: br ? `entregue no prazo (${br})` : "entregue", classe }
-      case "entregue_atraso": return { texto: `entregue com ${dias}d de atraso (prazo ${br})`, classe }
-      case "atrasada": return { texto: `ATRASADA ${-(dias || 0)}d · prazo ${br}`, classe }
-      default: return { texto: dias === 0 ? `prazo vence HOJE (${br})` : `prazo ${br} · faltam ${dias}d`, classe: risco === "ok" ? classe : RISCO_PRAZO.risco.classe }
+      case "sem_prazo": return { texto: "Sem prazo de entrega definido", classe }
+      case "entregue_prazo": return { texto: br ? `Entregue no prazo (${br})` : "Entregue", classe }
+      case "entregue_atraso": return { texto: `Entregue com ${d(dias || 0)} de atraso (prazo ${br})`, classe }
+      case "atrasada": return { texto: `Atrasada há ${d(-(dias || 0))} (prazo era ${br})`, classe }
+      default: return { texto: dias === 0 ? `Prazo vence hoje (${br})` : `Prazo ${br}, faltam ${d(dias || 0)}`, classe: risco === "ok" ? classe : RISCO_PRAZO.risco.classe }
     }
   }
   /** texto para mandar no WhatsApp da equipe com as vendas que precisam de atenção */
@@ -1408,45 +1397,50 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
   return (
     <div className="space-y-4">
     {/* Painel de risco do prazo do contrato */}
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-5">
       {cartoesRisco.map(r => {
         const n = qtdRisco(r)
         const ativo = filtro === r
-        const cor = r === "atrasada" ? "text-red-600" : r === "depois_prazo" ? "text-red-500" : r === "risco" ? "text-amber-600" : "text-slate-500"
+        const grave = n > 0 && (r === "atrasada" || r === "depois_prazo")
         return (
-          <button key={r} onClick={() => setFiltro(ativo ? "sem" : r)} title={RISCO_PRAZO[r].dica}
-            className={cn("rounded-xl border bg-background p-3 text-left shadow-sm transition-colors hover:bg-muted/50",
-              ativo && "ring-2 ring-[#d97021]", n > 0 && (r === "atrasada" || r === "depois_prazo") && "border-red-300")}>
-            <div className="text-[11px] font-medium text-muted-foreground">{RISCO_PRAZO[r].rotulo}</div>
-            <div className={cn("text-2xl font-bold", n ? cor : "text-muted-foreground/50")}>{n}</div>
-            <div className="text-[11px] leading-tight text-muted-foreground">
-              {r === "risco" ? `até ${ALERTA_PRAZO_DIAS} dias e sem viagem` : r === "depois_prazo" ? "viagem chega depois do prazo" : r === "atrasada" ? "prazo já passou" : "lead ganho sem data"}
-            </div>
+          <button key={r} type="button" onClick={() => setFiltro(ativo ? "sem" : r)} title={RISCO_PRAZO[r].dica} aria-pressed={ativo}
+            className={cn("relative flex flex-col bg-white px-4 py-3.5 text-left transition-colors hover:bg-slate-50", ativo && "bg-slate-50")}>
+            {ativo && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-950" />}
+            <span className="flex items-center gap-1.5 text-[13px] text-slate-600">
+              {n > 0 && r !== "sem_prazo" && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", grave ? "bg-red-600" : "bg-amber-500")} />}
+              {RISCO_PRAZO[r].rotulo}
+            </span>
+            <span className={cn("mt-1.5 text-2xl font-semibold leading-none tabular-nums", grave ? "text-red-700" : n ? "text-slate-950" : "text-slate-400")}>{n}</span>
+            <span className="mt-2 text-xs text-slate-500">
+              {r === "risco" ? `faltam ${ALERTA_PRAZO_DIAS} dias ou menos e sem viagem` : r === "depois_prazo" ? "a viagem chega depois do prazo" : r === "atrasada" ? "o prazo já passou" : "venda sem data de entrega"}
+            </span>
           </button>
         )
       })}
-      <div className="col-span-2 flex flex-col justify-between gap-2 rounded-xl border bg-background p-3 shadow-sm lg:col-span-1">
-        <div className="text-[11px] font-medium text-muted-foreground">No prazo</div>
-        <div className="text-2xl font-bold text-emerald-600">{qtdRisco("ok")}</div>
-        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={copiarAlerta}><Copy className="h-3 w-3" /> Copiar alerta p/ WhatsApp</Button>
+      <div className="col-span-2 flex flex-col bg-white px-4 py-3.5 lg:col-span-1">
+        <span className="text-[13px] text-slate-600">No prazo</span>
+        <span className="mt-1.5 text-2xl font-semibold leading-none tabular-nums text-slate-950">{qtdRisco("ok")}</span>
+        <button type="button" onClick={copiarAlerta} className="mt-2 inline-flex w-fit items-center gap-1 text-xs font-medium text-slate-700 underline-offset-4 hover:text-slate-950 hover:underline">
+          <Copy className="h-3 w-3" /> Copiar alerta para o WhatsApp
+        </button>
       </div>
     </div>
-    <div className="rounded-2xl border bg-background shadow-sm">
-      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="flex items-center gap-2 font-semibold"><Trophy className="h-4 w-4 text-[#d97021]" /> Vendas fechadas</h3>
-          <p className="text-xs text-muted-foreground">Leads ganhos no CRM. Abra o lead para ver tudo (cliente, orçamentos, itens e histórico) e programe a entrega.</p>
+          <h3 className="text-[15px] font-semibold text-slate-950">Vendas fechadas</h3>
+          <p className="text-xs text-slate-500">Leads ganhos no CRM. Programe a entrega ou registre a retirada na empresa.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {filtro in RISCO_PRAZO && (
-            <button onClick={() => setFiltro("sem")} className="inline-flex items-center gap-1 rounded-full bg-[#d97021] px-2.5 py-1 text-xs font-medium text-white">
+            <button onClick={() => setFiltro("sem")} className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white">
               {RISCO_PRAZO[filtro as RiscoPrazo].rotulo} <XCircle className="h-3.5 w-3.5" />
             </button>
           )}
           <div className="flex rounded-lg border p-0.5 text-xs">
             {([["sem", "Pendentes"], ["com", "Entregues"], ["todas", "Todas"]] as const).map(([v, r]) => (
               <button key={v} onClick={() => setFiltro(v)}
-                className={cn("rounded-md px-2.5 py-1 font-medium", filtro === v ? "bg-[#d97021] text-white" : "text-muted-foreground hover:bg-muted")}>
+                className={cn("rounded-md px-2.5 py-1 font-medium", filtro === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50")}>
                 {r} ({qtd[v]})
               </button>
             ))}
@@ -1473,11 +1467,13 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
               <div key={v.id} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/crm/lead/${v.id}`} className="font-semibold hover:text-[#d97021] hover:underline">{v.titulo}</Link>
-                    {v.valor ? <span className="text-sm font-medium text-emerald-700">{brl.format(v.valor)}</span> : null}
-                    {sp && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset", sp.classe)} title="Prazo de entrega do contrato">{sp.texto}</span>}
-                    {depoisDoPrazo && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white" title="A data programada passa do prazo do contrato">programada depois do prazo — risco de multa</span>}
-                    {semViagemPertoDoPrazo && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white" title={RISCO_PRAZO.risco.dica}>sem viagem marcada</span>}
+                    <Link href={`/crm/lead/${v.id}`} className="text-[15px] font-semibold text-slate-950 hover:underline">{v.titulo}</Link>
+                    {v.valor ? <span className="text-sm font-medium tabular-nums text-slate-600">{brl.format(v.valor)}</span> : null}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]">
+                    {sp && <span className={cn(["atrasada", "entregue_atraso"].includes(riscoDe(v)) ? "font-medium text-red-700" : riscoDe(v) === "risco" || /hoje/.test(sp.texto) ? "font-medium text-amber-700" : riscoDe(v) === "entregue_prazo" ? "text-emerald-700" : "text-slate-600")} title="Prazo de entrega do contrato">{sp.texto}</span>}
+                    {depoisDoPrazo && <span className="font-medium text-red-700" title="A data programada passa do prazo do contrato">Programada para depois do prazo (risco de multa)</span>}
+                    {semViagemPertoDoPrazo && <span className="font-medium text-amber-700" title={RISCO_PRAZO.risco.dica}>Sem viagem marcada</span>}
                   </div>
                   <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     {v.cliente && <span className="inline-flex items-center gap-1"><UserRound className="h-3 w-3" />{v.cliente}</span>}
@@ -1490,12 +1486,13 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
                   {ents.length ? ents.map(e => {
                     const data = e.chegada_prevista || viagem(e.viagem_id)?.saida_prevista
                     return (
-                      <span key={e.id} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", STATUS_ENTREGA[e.status].classe)}>
-                        {STATUS_ENTREGA[e.status].rotulo}{data ? ` · ${formatarData(data)}` : ""}
+                      <span key={e.id} className="inline-flex items-center gap-1.5 text-[13px] text-slate-700">
+                        <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_ENTREGA[e.status].cor }} />
+                        {STATUS_ENTREGA[e.status].rotulo}{data ? ` ${formatarData(data)}` : ""}
                       </span>
                     )
                   }) : (
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Sem entrega</span>
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-amber-700"><span aria-hidden className="h-2 w-2 rounded-full bg-amber-500" />Sem entrega cadastrada</span>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-2">
@@ -1509,7 +1506,7 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
                     </Button>
                   ) : null}
                   {!ents.length && (
-                    <Button size="sm" className="h-8 gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={() => onProgramar(v.id)}>
+                    <Button size="sm" className="h-8 gap-1 bg-[#d97021] text-white hover:bg-[#c3631b]" onClick={() => onProgramar(v.id)}>
                       <Truck className="h-3.5 w-3.5" /> {painel.podeGerenciar ? "Programar entrega" : "Solicitar entrega"}
                     </Button>
                   )}

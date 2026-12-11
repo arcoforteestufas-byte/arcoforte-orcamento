@@ -72,34 +72,36 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
     return (
       <li key={e.id} className="flex items-stretch gap-2">
         {podeLote(e) ? (
-          <label className={`flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${selValidas.includes(e.id) ? "border-[#d97021] bg-[#d97021]/10" : "bg-background"}`}
+          <label className={`flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border ${selValidas.includes(e.id) ? "border-[#d97021] bg-orange-50" : "border-slate-200 bg-white"}`}
             title="Separar junto com outras">
             <input type="checkbox" className="h-5 w-5 accent-[#d97021]" checked={selValidas.includes(e.id)} onChange={() => alternar(e.id)} />
           </label>
         ) : selecionaveisNaLista.length > 0 && <span className="w-11 shrink-0" />}
-        <Link href={`/expedicao/${e.id}`} className="block min-w-0 flex-1 rounded-xl border bg-background p-4 shadow-sm transition hover:border-[#d97021]/60 hover:shadow">
+        <Link href={`/expedicao/${e.id}`} className="block min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-4 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_2px_8px_rgb(31_39_37/0.08)]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-semibold">{e.destinatario}</div>
-              <div className="text-sm text-muted-foreground">
+              <div className="text-[15px] font-semibold text-slate-950">{e.destinatario}</div>
+              <div className="text-[13px] text-slate-600">
                 {[e.cidade && `${e.cidade}${e.uf ? ` - ${e.uf}` : ""}`, e.pedido_erp && `Pedido ${e.pedido_erp}`, `${e.itens.length} produto(s)`].filter(Boolean).join(" · ")}
               </div>
             </div>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${STATUS_SEPARACAO[st].classe}`}>{STATUS_SEPARACAO[st].rotulo}</span>
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-800">
+              <span aria-hidden className={`h-2 w-2 rounded-full ${st === "conferida" ? "bg-emerald-600" : st === "pendente" ? "bg-slate-300" : "bg-[#d97021]"}`} />
+              {STATUS_SEPARACAO[st].rotulo}
+            </span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className={`inline-flex items-center gap-1 ${urgente ? "font-semibold text-red-600" : ""}`}>
-              <Truck className="h-3.5 w-3.5" />
-              {saida ? `Sai ${dataBr(saida)}${e.viagem?.titulo ? ` · ${e.viagem.titulo}` : ""}` : "Sem viagem marcada"}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-600">
+            <span className={urgente ? "font-semibold text-red-700" : ""}>
+              {saida ? `${urgente ? "Sai logo: " : "Caminhão sai "}${dataBr(saida)}${e.viagem?.titulo ? ` · ${e.viagem.titulo}` : ""}` : "Sem viagem marcada"}
               {e.status === "em_rota" && " · já saiu sem conferir"}
             </span>
             {(st === "separando" || st === "conferindo") && <span>{p.feitos} de {p.total} marcados</span>}
             {e.separacao?.separado_por_nome && <span>Separou: {e.separacao.separado_por_nome}</span>}
             {e.separacao?.conferido_por_nome && <span>Conferiu: {e.separacao.conferido_por_nome}</span>}
-            {e.separacao?.divergencia && <span className="inline-flex items-center gap-1 font-semibold text-amber-700"><AlertTriangle className="h-3.5 w-3.5" /> com falta</span>}
+            {e.separacao?.divergencia && <span className="font-semibold text-amber-700">Separada com falta de produto</span>}
           </div>
           {(st === "separando" || st === "conferindo") && (
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div className="h-full bg-[#d97021]" style={{ width: `${p.total ? (p.feitos / p.total) * 100 : 0}%` }} />
             </div>
           )}
@@ -121,14 +123,14 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
     const produtos = itens.reduce((s, e) => s + e.itens.length, 0)
     const peso = itens.reduce((s, e) => s + (Number(e.peso_kg) || 0), 0)
     return (
-      <div className={`flex items-center gap-2 ${nivel === 1 ? "rounded-lg bg-[#d97021]/10 px-3 py-2" : "px-1"}`}>
+      <div className={`flex items-center gap-2 ${nivel === 1 ? "border-b border-slate-200 pb-2 pt-1" : "px-1"}`}>
         {ids.length > 0 && (
           <input type="checkbox" className="h-4 w-4 accent-[#d97021]" title="Marcar todas deste grupo para separar juntas"
             checked={marcadas === ids.length} ref={el => { if (el) el.indeterminate = marcadas > 0 && marcadas < ids.length }}
             onChange={() => marcarGrupo(itens)} />
         )}
-        <span className={nivel === 1 ? "text-base font-bold" : nivel === 2 ? "text-sm font-bold" : "text-sm font-semibold"}>{titulo}</span>
-        <span className="text-xs text-muted-foreground">
+        <span className={nivel === 1 ? "text-base font-semibold text-slate-950" : nivel === 2 ? "text-sm font-semibold text-slate-900" : "text-sm font-medium text-slate-800"}>{titulo}</span>
+        <span className="text-xs text-slate-500">
           {itens.length} entrega(s) · {produtos} produto(s){peso > 0 ? ` · ${peso.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} kg` : ""}
         </span>
       </div>
@@ -140,14 +142,14 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
     <div className="mx-auto w-full max-w-4xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold"><ClipboardCheck className="h-6 w-6 text-[#d97021]" /> Expedição</h1>
-          <p className="text-sm text-muted-foreground">Separação e conferência da carga de cada entrega. Uma pessoa separa, outra confere.</p>
+          <h1 className="text-[1.75rem] font-semibold tracking-tight text-slate-950">Expedição</h1>
+          <p className="text-sm text-slate-500">Separação e conferência da carga. Uma pessoa separa, outra confere.</p>
         </div>
         <div className="flex shrink-0 gap-2">
           {relatorios && (
-            <a href="/entregas/relatorios?aba=itens&falta=1" className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">Relatórios</a>
+            <a href="/entregas/relatorios?aba=itens&falta=1" className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium hover:bg-slate-50">O que falta separar</a>
           )}
-          <button onClick={() => router.refresh()} className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">
+          <button onClick={() => router.refresh()} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium hover:bg-slate-50">
             <RefreshCw className="h-4 w-4" /> Atualizar
           </button>
         </div>
@@ -157,11 +159,13 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{erro}</div>
       ) : (
         <>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {ABAS.map(a => (
-              <button key={a.id} onClick={() => setFiltro(a.id)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium ${filtro === a.id ? "border-[#d97021] bg-[#d97021] text-white" : "bg-background hover:bg-muted"}`}>
-                {a.rotulo}{contagem[a.id] ? ` (${contagem[a.id]})` : ""}
+          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-6" role="tablist" aria-label="Etapas da expedição">
+            {ABAS.map((a, i) => (
+              <button key={a.id} role="tab" aria-selected={filtro === a.id} onClick={() => setFiltro(a.id)}
+                className={`relative flex flex-col bg-white px-3 py-3 text-left transition-colors hover:bg-slate-50 ${filtro === a.id ? "bg-slate-50" : ""}`}>
+                {filtro === a.id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-950" />}
+                <span className="text-xs text-slate-500">{a.id === "todas" ? "Total" : `${i + 1}. ${a.rotulo}`}</span>
+                <span className={`mt-1 text-xl font-semibold leading-none tabular-nums ${contagem[a.id] ? "text-slate-950" : "text-slate-400"}`}>{contagem[a.id] || 0}</span>
               </button>
             ))}
           </div>
@@ -194,7 +198,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
                   <section key={r.regiao} className="space-y-2">
                     {cabecalho(1, r.regiao, r.itens)}
                     {r.estados.map(es => (
-                      <div key={es.uf} className="space-y-2 border-l-2 border-[#d97021]/20 pl-3">
+                      <div key={es.uf} className="space-y-2 pl-1">
                         {r.estados.length > 1 || es.cidades.length > 1 ? cabecalho(2, es.uf === "—" ? "Sem estado" : `${NOMES_UF[es.uf] || es.uf} (${es.uf})`, es.itens) : null}
                         {es.cidades.map(c => (
                           <div key={c.cidade} className="space-y-2">

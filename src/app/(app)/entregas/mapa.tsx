@@ -148,6 +148,8 @@ export function Mapa({
   const props = useRef({ onMover, onUf, coresUf, dicaUf, ufSelecionada, tema, onLinha, onLinhaHover, onPonto, soBrasil, estiloMapa, onCaminhao })
   props.current = { onMover, onUf, coresUf, dicaUf, ufSelecionada, tema, onLinha, onLinhaHover, onPonto, soBrasil, estiloMapa, onCaminhao }
   const ajustouRef = useRef(!ajustarInicial)
+  // a pessoa já mexeu no mapa (arrastou/zoom): não reenquadrar sozinho ao mudar o tamanho
+  const mexeuRef = useRef(false)
   const chaveAjusteRef = useRef("")
   const centralizarRef = useRef(0)
   const focoRef = useRef(0)
@@ -442,7 +444,18 @@ export function Mapa({
       mapa.on("zoomend", atualizarZoom)
       mapaRef.current = mapa
       // dentro de janelas/abas o tamanho muda depois de criar: reajusta
-      observador = new ResizeObserver(() => mapa.invalidateSize())
+      const marcarMexeu = () => { mexeuRef.current = true }
+      divRef.current.addEventListener("pointerdown", marcarMexeu)
+      divRef.current.addEventListener("wheel", marcarMexeu, { passive: true })
+      // o mapa pode nascer numa caixa ainda sem o tamanho final (aba que abriu agora):
+      // quando o tamanho muda, reenquadra os pontos, enquanto ninguém mexeu no mapa
+      let ultimo = ""
+      observador = new ResizeObserver(() => {
+        mapa.invalidateSize()
+        const el = divRef.current
+        const tam = el ? `${el.clientWidth}x${el.clientHeight}` : ""
+        if (tam !== ultimo && !mexeuRef.current && ajustarInicial) { ultimo = tam; ajustouRef.current = false; desenhar() }
+      })
       observador.observe(divRef.current)
       atualizarZoom()
       desenhar()
