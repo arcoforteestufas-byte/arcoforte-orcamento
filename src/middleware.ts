@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/utils/supabase/middleware'
+import { paginaInicial } from '@/lib/pagina-inicial'
 
 export async function middleware(request: NextRequest) {
   // Atualiza os cookies da sessão e confere o usuário (uma conferência só, local)
@@ -20,8 +21,8 @@ export async function middleware(request: NextRequest) {
   const ehVendedor = cargoUsuario === 'Vendedor' || cargoUsuario === 'SDR'
   const ehLogistica = cargoUsuario === 'Logística'
   const ehExpedicao = cargoUsuario === 'Expedição'
-  // vendedor trabalha pelo CRM, logística pelas Entregas, expedição na separação; os demais começam em orçamentos
-  const inicio = ehVendedor ? '/crm' : ehLogistica ? '/entregas?aba=vendas' : ehExpedicao ? '/expedicao' : '/orcamentos'
+  // vendedor abre no painel dele, SDR no funil, logística nas Entregas, expedição na separação; os demais em orçamentos
+  const inicio = paginaInicial(cargoUsuario)
 
   if (user && isLoginPage) {
     return NextResponse.redirect(new URL(inicio, request.url))

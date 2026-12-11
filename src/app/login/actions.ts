@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { paginaInicial } from '@/lib/pagina-inicial'
 
 export async function login(formData: FormData) {
   const email = formData.get('email') as string
@@ -31,7 +32,7 @@ export async function login(formData: FormData) {
     }
   )
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
   })
@@ -41,5 +42,5 @@ export async function login(formData: FormData) {
   }
 
   revalidatePath('/', 'layout')
-  redirect('/orcamentos')
+  redirect(paginaInicial(data.user?.user_metadata?.cargo))
 }

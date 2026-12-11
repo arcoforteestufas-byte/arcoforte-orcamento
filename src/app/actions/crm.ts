@@ -124,6 +124,30 @@ function funisDaFuncao(todos: CrmFunil[], user: { id: string; user_metadata?: Re
   return proprios
 }
 
+/**
+ * Funil que abre quando a pessoa entra no CRM sem escolher um:
+ * - SDR: o funil de SDR dele;
+ * - quem está na equipe do funil de Marketing (e não é vendedor nem SDR): o Marketing;
+ * - todos os outros (vendedor, administrador...): o funil de vendas.
+ */
+function funilInicial(funis: CrmFunil[], user: { id: string; user_metadata?: Record<string, unknown> }, proprios: Set<string> | null): CrmFunil | undefined {
+  const cargo = String(user.user_metadata?.cargo || "")
+  const principais = funis.filter(f => !f.funil_pai_id)
+  const vendas = principais.filter(f => f.permite_ganho)
+  const membro = (f: CrmFunil) => !!f.usuarios?.includes(user.id)
+  if (cargo === "SDR") {
+    const doSdr = principais.filter(f => !f.permite_ganho && proprios?.has(f.id))
+    return doSdr.find(f => /\bsdr\b/i.test(f.nome)) || doSdr.find(f => !/marketing/i.test(f.nome)) || doSdr[0]
+  }
+  if (cargo !== "Vendedor") {
+    const mkt = principais.find(f => /marketing/i.test(f.nome) && membro(f))
+    if (mkt) return mkt
+  }
+  return vendas.find(f => membro(f) && (!proprios || proprios.has(f.id)))
+    || vendas.find(f => !proprios || proprios.has(f.id))
+    || vendas[0]
+}
+
 const MSG_SO_OLHAR = "Este funil não é da sua função: aqui você só pode olhar. Quem trabalha nele é que mexe no lead."
 
 /** Bloqueia alterações de vendedor/SDR em leads de funis que não são da função deles (devolve a mensagem ou null) */
@@ -222,7 +246,8 @@ export async function obterQuadro(funilId?: string, opcoes?: { semLeads?: boolea
     .filter(f => isAdmin || ehLogistica || !f.usuarios!.length || f.usuarios!.includes(user.id))
   // vendedor e SDR focam no funil da função deles; os outros funis eles só olham
   const proprios = funisDaFuncao(funis, user)
-  const inicial = proprios ? funis.find(f => proprios.has(f.id) && !f.funil_pai_id) : undefined
+  const inicial = funilInicial(funis, user, proprios)
+    || (proprios ? funis.find(f => proprios.has(f.id) && !f.funil_pai_id) : undefined)
   const funilAtual = funis.find(f => f.id === funilId) || inicial || funis[0] || null
   const somenteLeitura = !!proprios && !!funilAtual && !proprios.has(funilAtual.id)
 
