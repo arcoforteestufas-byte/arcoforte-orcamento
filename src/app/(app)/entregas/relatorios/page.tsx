@@ -45,7 +45,7 @@ export default async function RelatoriosEntregasPage({ searchParams }: { searchP
   }
   const sp = await searchParams
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "")
-  const aba = s("aba") === "expedicao" ? "expedicao" : "entregas"
+  const aba = s("aba") === "expedicao" ? "expedicao" : s("aba") === "itens" ? "itens" : "entregas"
   const hoje = HOJE()
   const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d)
   let de = ok(s("de")) ? s("de") : `${hoje.slice(0, 7)}-01`
@@ -67,21 +67,21 @@ export default async function RelatoriosEntregasPage({ searchParams }: { searchP
         <div>
           <Link href="/entregas" className="text-sm text-slate-500 hover:text-slate-900 print:hidden">Entregas</Link>
           <h2 className="text-[1.75rem] font-semibold tracking-tight text-slate-950">Relatórios</h2>
-          <p className="text-sm text-slate-500">De {br(de)} a {br(ate)}</p>
+          <p className="text-sm text-slate-500">{aba === "itens" ? `Situação de agora (${brHora(new Date().toISOString())})` : `De ${br(de)} a ${br(ate)}`}</p>
         </div>
         <Imprimir />
       </div>
 
       <div className="flex flex-col gap-3 print:hidden">
         <div className="flex gap-6 border-b border-slate-200">
-          {([["entregas", "Entregas"], ["expedicao", "Expedição"]] as const).map(([k, r]) => (
+          {([["entregas", "Entregas"], ["expedicao", "Expedição"], ["itens", "Itens a separar e entregar"]] as const).map(([k, r]) => (
             <Link key={k} href={`/entregas/relatorios?${new URLSearchParams({ aba: k, de, ate })}`} aria-current={aba === k ? "page" : undefined}
               className={cn("-mb-px border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium", aba === k ? "border-slate-950 text-slate-950" : "border-transparent text-slate-500 hover:text-slate-900")}>
               {r}
             </Link>
           ))}
         </div>
-        <form className="flex flex-wrap items-end gap-2" action="/entregas/relatorios">
+        {aba !== "itens" && <form className="flex flex-wrap items-end gap-2" action="/entregas/relatorios">
           <input type="hidden" name="aba" value={aba} />
           <label className="grid gap-1 text-xs text-slate-500">De
             <input type="date" name="de" defaultValue={de} className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900" />
@@ -98,10 +98,12 @@ export default async function RelatoriosEntregasPage({ searchParams }: { searchP
               </Link>
             ))}
           </div>
-        </form>
+        </form>}
       </div>
 
-      {aba === "entregas" ? await Entregas({ supabase, de, ate, hoje }) : await Expedicao({ supabase, de, ate })}
+      {aba === "entregas" ? await Entregas({ supabase, de, ate, hoje })
+        : aba === "expedicao" ? await Expedicao({ supabase, de, ate })
+        : await Itens({ supabase, viagemSel: s("viagem"), soFalta: s("falta") === "1", hoje })}
     </div>
   )
 }
@@ -366,6 +368,186 @@ async function Expedicao({ supabase, de, ate }: { supabase: Awaited<ReturnType<t
           </div>
         ) : <Vazio texto="Nenhuma separação no período." />}
       </Secao>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------- ITENS
+/** chave do produto dentro da entrega (igual à da Expedição: pedido|código|descrição, repetidos ganham #2...) */
+function chaves(itens: Linha[]) {
+  const vistos: Record<string, number> = {}
+  return itens.map(i => {
+    const base = `${i.pedido || ""}|${i.codigo || ""}|${i.descricao}`
+    vistos[base] = (vistos[base] || 0) + 1
+    return vistos[base] > 1 ? `${base}#${vistos[base]}` : base
+  })
+}
+
+async function Itens({ supabase, viagemSel, soFalta, hoje }: { supabase: Awaited<ReturnType<typeof createClient>>; viagemSel: string; soFalta: boolean; hoje: string }) {
+  const [entR, sepR, vgR] = await Promise.all([
+    supabase.from("ent_entregas").select("id, destinatario, cidade, uf, pedido_erp, status, viagem_id, chegada_prevista, prazo_entrega, itens, lead_id, descricao_carga")
+      .in("status", ["a_programar", "programada", "em_rota"]).order("chegada_prevista", { nullsFirst: false }).limit(2000),
+    supabase.from("ent_separacoes").select("entrega_id, status, itens"),
+    supabase.from("ent_viagens").select("id, titulo, saida_prevista, status").in("status", ["planejada", "em_rota"]).order("saida_prevista"),
+  ])
+  const viagens = (vgR.data || []) as Linha[]
+  const seps = new Map(((sepR.data || []) as Linha[]).map(x => [x.entrega_id, x]))
+  let entregas = (entR.data || []) as Linha[]
+  if (viagemSel === "_sem") entregas = entregas.filter(e => !e.viagem_id)
+  else if (viagemSel) entregas = entregas.filter(e => e.viagem_id === viagemSel)
+  const semLista = entregas.filter(e => !(e.itens || []).length)
+  const comLista = entregas.filter(e => (e.itens || []).length)
+
+  type LinhaItem = { codigo: string | null; descricao: string; unidade: string | null; pedida: number; separada: number; falta: number; peso: number | null }
+  const porEntrega = comLista.map(e => {
+    const sep = seps.get(e.id)
+    const sepItens = new Map(((sep?.itens || []) as Linha[]).map(i => [i.chave, i]))
+    const ks = chaves(e.itens)
+    const itens: LinhaItem[] = (e.itens as Linha[]).map((i, n) => {
+      const pedida = Number(i.quantidade) || 0
+      const si = sepItens.get(ks[n])
+      const separada = Math.min(pedida, sep?.status === "conferida" ? (si?.conferida ?? si?.separada ?? pedida) : Number(si?.separada) || 0)
+      return { codigo: i.codigo || null, descricao: String(i.descricao || ""), unidade: i.unidade || null, pedida, separada, falta: Math.max(0, pedida - separada), peso: i.peso_unit_kg != null ? Number(i.peso_unit_kg) : null }
+    })
+    return { e, sep, itens, falta: itens.some(i => i.falta > 0) }
+  })
+
+  const produtos = new Map<string, LinhaItem & { entregas: number }>()
+  for (const pe of porEntrega) {
+    const vistos = new Set<string>()
+    for (const i of pe.itens) {
+      const k = `${(i.codigo || "").trim()}|${i.descricao.trim().toLowerCase()}|${(i.unidade || "").toLowerCase()}`
+      const x = produtos.get(k) || { codigo: i.codigo, descricao: i.descricao, unidade: i.unidade, pedida: 0, separada: 0, falta: 0, peso: 0, entregas: 0 }
+      x.pedida += i.pedida; x.separada += i.separada; x.falta += i.falta
+      if (i.peso != null) x.peso = (x.peso || 0) + i.peso * i.pedida
+      if (!vistos.has(k)) { x.entregas++; vistos.add(k) }
+      produtos.set(k, x)
+    }
+  }
+  const lista = [...produtos.values()].filter(p => !soFalta || p.falta > 0).sort((a, b) => a.descricao.localeCompare(b.descricao, "pt-BR"))
+  const pesoTotal = [...produtos.values()].reduce((s, p) => s + (p.peso || 0), 0)
+  const entregasFalta = porEntrega.filter(p => p.falta)
+  const conferidas = porEntrega.filter(p => p.sep?.status === "conferida").length
+  const vgNome = (id: string | null) => { const v = viagens.find(x => x.id === id); return v ? `${v.titulo || "Viagem"} (${br(v.saida_prevista)})` : null }
+
+  const csv: (string | number | null)[][] = [
+    ["Código", "Produto", "Unidade", "A entregar", "Já separado", "Falta separar", "Entregas", "Peso (kg)"],
+    ...lista.map(p => [p.codigo, p.descricao, p.unidade, p.pedida, p.separada, p.falta, p.entregas, p.peso ? Math.round(p.peso) : null]),
+  ]
+  const csvEnt: (string | number | null)[][] = [
+    ["Cliente", "Cidade", "UF", "Pedido", "Viagem", "Previsão", "Prazo do contrato", "Código", "Produto", "Unidade", "A entregar", "Já separado", "Falta separar"],
+    ...porEntrega.flatMap(pe => pe.itens.filter(i => !soFalta || i.falta > 0).map(i => [pe.e.destinatario, pe.e.cidade, pe.e.uf, pe.e.pedido_erp, vgNome(pe.e.viagem_id) || "Sem viagem",
+      br(pe.e.chegada_prevista), br(pe.e.prazo_entrega), i.codigo, i.descricao, i.unidade, i.pedida, i.separada, i.falta])),
+  ]
+  const urlFiltro = (p: Record<string, string>) => `/entregas/relatorios?${new URLSearchParams({ aba: "itens", ...(viagemSel ? { viagem: viagemSel } : {}), ...(soFalta ? { falta: "1" } : {}), ...p })}`
+
+  return (
+    <>
+      <form className="-mt-2 flex flex-wrap items-end gap-2 print:hidden" action="/entregas/relatorios">
+        <input type="hidden" name="aba" value="itens" />
+        <label className="grid gap-1 text-xs text-slate-500">Viagem
+          <select name="viagem" defaultValue={viagemSel} className="h-9 min-w-56 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900">
+            <option value="">Todas as entregas pendentes</option>
+            <option value="_sem">Ainda sem viagem</option>
+            {viagens.map(v => <option key={v.id} value={v.id}>{v.titulo || "Viagem"} · saída {br(v.saida_prevista)}{v.status === "em_rota" ? " (em rota)" : ""}</option>)}
+          </select>
+        </label>
+        <label className="flex h-9 items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" name="falta" value="1" defaultChecked={soFalta} className="h-4 w-4 accent-[#d97021]" /> Só o que falta separar
+        </label>
+        <button className="h-9 rounded-md bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-800">Ver</button>
+      </form>
+
+      <Indicadores className="xl:grid-cols-5">
+        <Kpi titulo="Entregas pendentes" valor={String(entregas.length)} sub={`${comLista.length} com lista de produtos`} />
+        <Kpi titulo="Falta separar" valor={String(entregasFalta.length)} sub="entregas com produto ainda não separado" tom={entregasFalta.length ? "alerta" : "bom"} />
+        <Kpi titulo="Já conferidas" valor={String(conferidas)} sub="prontas para carregar" />
+        <Kpi titulo="Produtos diferentes" valor={String(produtos.size)} />
+        <Kpi titulo="Peso a entregar" valor={`${kg(pesoTotal)} kg`} sub="produtos com peso cadastrado" />
+      </Indicadores>
+
+      <Secao titulo={soFalta ? "Produtos que falta separar" : "Produtos a entregar"} descricao="Soma de todas as entregas pendentes do filtro">
+        <div className="mb-3 flex flex-wrap justify-between gap-2">
+          <div className="flex gap-1 text-sm print:hidden">
+            <Link href={urlFiltro({ falta: "" })} className={cn("rounded-md px-2.5 py-1", !soFalta ? "bg-slate-100 font-medium text-slate-950" : "text-slate-600 hover:bg-slate-50")}>Tudo a entregar</Link>
+            <Link href={urlFiltro({ falta: "1" })} className={cn("rounded-md px-2.5 py-1", soFalta ? "bg-slate-100 font-medium text-slate-950" : "text-slate-600 hover:bg-slate-50")}>Só o que falta separar</Link>
+          </div>
+          <ExportarCsv nome={`itens-${soFalta ? "a-separar" : "a-entregar"}-${hoje}`} linhas={csv} />
+        </div>
+        {lista.length ? (
+          <div className="-mx-5 overflow-x-auto px-5">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead className="text-left text-xs text-slate-500">
+                <tr className="border-b border-slate-200">
+                  <th className="py-2 pr-2 font-medium">Produto</th><th className="px-2 py-2 text-right font-medium">A entregar</th><th className="px-2 py-2 text-right font-medium">Já separado</th>
+                  <th className="px-2 py-2 text-right font-medium">Falta separar</th><th className="px-2 py-2 text-right font-medium">Entregas</th><th className="py-2 pl-2 text-right font-medium">Peso</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 tabular-nums">
+                {lista.map(p => (
+                  <tr key={`${p.codigo}|${p.descricao}|${p.unidade}`}>
+                    <td className="py-2 pr-2"><div className="font-medium text-slate-900">{p.descricao}</div>{p.codigo && <div className="text-xs text-slate-500">Cód. {p.codigo}</div>}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right">{num(p.pedida)} {p.unidade || ""}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right text-slate-600">{num(p.separada)}</td>
+                    <td className={cn("whitespace-nowrap px-2 py-2 text-right", p.falta > 0 ? "font-semibold text-slate-950" : "text-emerald-700")}>{p.falta > 0 ? `${num(p.falta)} ${p.unidade || ""}` : "Separado"}</td>
+                    <td className="px-2 py-2 text-right text-slate-600">{p.entregas}</td>
+                    <td className="whitespace-nowrap py-2 pl-2 text-right text-slate-600">{p.peso ? `${kg(p.peso)} kg` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Vazio texto={soFalta ? "Nada falta separar." : "Nenhum produto nas entregas pendentes."} />}
+      </Secao>
+
+      <Secao titulo="Por entrega" descricao="O que cada cliente vai receber e o que ainda falta separar">
+        <div className="mb-3 flex justify-end"><ExportarCsv nome={`itens-por-entrega-${hoje}`} linhas={csvEnt} /></div>
+        {porEntrega.length ? (
+          <div className="flex flex-col divide-y divide-slate-100">
+            {porEntrega.filter(pe => !soFalta || pe.falta).map(pe => (
+              <details key={pe.e.id} className="group py-2.5" open={porEntrega.length <= 6}>
+                <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    <span className="font-medium text-slate-900">{pe.e.destinatario}</span>
+                    <span className="text-sm text-slate-500"> · {[pe.e.cidade, pe.e.uf].filter(Boolean).join(" - ") || "sem cidade"}{pe.e.pedido_erp ? ` · pedido ${pe.e.pedido_erp}` : ""}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {vgNome(pe.e.viagem_id) || "Sem viagem"}
+                    {pe.e.prazo_entrega && <> · prazo {br(pe.e.prazo_entrega)}{String(pe.e.prazo_entrega).slice(0, 10) < hoje && <span className="font-medium text-red-700"> (atrasada)</span>}</>}
+                    {" · "}{pe.sep?.status === "conferida" ? <span className="text-emerald-700">conferida</span> : pe.falta ? <span className="font-medium text-amber-700">falta separar</span> : <span className="text-slate-700">separada, falta conferir</span>}
+                  </span>
+                </summary>
+                <table className="mt-2 w-full text-sm">
+                  <tbody className="divide-y divide-slate-50 tabular-nums">
+                    {pe.itens.filter(i => !soFalta || i.falta > 0).map((i, n) => (
+                      <tr key={n}>
+                        <td className="py-1 pr-2 text-slate-800">{i.descricao}{i.codigo ? <span className="text-xs text-slate-500"> · {i.codigo}</span> : null}</td>
+                        <td className="whitespace-nowrap px-2 py-1 text-right text-slate-700">{num(i.pedida)} {i.unidade || ""}</td>
+                        <td className={cn("w-40 whitespace-nowrap py-1 pl-2 text-right", i.falta > 0 ? "font-medium text-amber-700" : "text-emerald-700")}>
+                          {i.falta > 0 ? `falta separar ${num(i.falta)}` : "separado"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            ))}
+          </div>
+        ) : <Vazio texto="Nenhuma entrega pendente com lista de produtos." />}
+      </Secao>
+
+      {semLista.length > 0 && (
+        <Secao titulo={`Entregas sem lista de produtos (${semLista.length})`} descricao="Importe o pedido do Sensio na entrega para elas entrarem nas contas acima">
+          <ul className="divide-y divide-slate-100 text-sm">
+            {semLista.map(e => (
+              <li key={e.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span className="font-medium text-slate-900">{e.destinatario}<span className="font-normal text-slate-500"> · {[e.cidade, e.uf].filter(Boolean).join(" - ")}</span></span>
+                <span className="text-xs text-slate-500">{vgNome(e.viagem_id) || "Sem viagem"}{e.descricao_carga ? ` · ${e.descricao_carga}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </Secao>
+      )}
     </>
   )
 }

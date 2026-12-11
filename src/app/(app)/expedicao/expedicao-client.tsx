@@ -145,7 +145,7 @@ export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entreg
         </div>
         <div className="flex shrink-0 gap-2">
           {relatorios && (
-            <a href="/entregas/relatorios?aba=expedicao" className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">Relatórios</a>
+            <a href="/entregas/relatorios?aba=itens&falta=1" className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">Relatórios</a>
           )}
           <button onClick={() => router.refresh()} className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">
             <RefreshCw className="h-4 w-4" /> Atualizar
