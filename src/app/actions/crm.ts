@@ -1427,7 +1427,7 @@ export async function salvarFunil(f: Partial<CrmFunil> & { nome: string }): Prom
     id = data.id as string
     // Funil novo já nasce com as etapas mínimas (Ganho só se for funil de vendas)
     await supabase.from("crm_etapas").insert([
-      { funil_id: id, nome: "Novo lead", cor: "#64748b", ordem: 0, tipo: "aberta", probabilidade: 5 },
+      { funil_id: id, nome: "Novo lead", cor: "#5d6664", ordem: 0, tipo: "aberta", probabilidade: 5 },
       ...(f.permite_ganho ? [{ funil_id: id, nome: "Ganho", cor: "#16a34a", ordem: 98, tipo: "ganho", probabilidade: 100 }] : []),
       { funil_id: id, nome: f.permite_ganho ? "Perdido" : "Descartado", cor: "#dc2626", ordem: 99, tipo: "perdido", probabilidade: 0 },
     ])
@@ -1471,7 +1471,7 @@ export async function salvarEtapa(e: Partial<CrmEtapa> & { funil_id: string; nom
   const campos = {
     funil_id: e.funil_id,
     nome: e.nome.trim(),
-    cor: e.cor || "#64748b",
+    cor: e.cor || "#5d6664",
     ordem: e.ordem ?? 0,
     tipo: e.tipo || "aberta",
     probabilidade: Math.min(100, Math.max(0, Math.round(Number(e.probabilidade) || 0))),

@@ -128,7 +128,7 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
             <Barras formato={brlCurto} itens={ranking.map((r, i) => ({
               rotulo: `${i + 1}. ${r.nome}`, valor: r.vendido,
               detalhe: `${r.vendas} venda${r.vendas === 1 ? "" : "s"} · ${r.abertos} em aberto (${brlCurto(r.valorAberto)})`,
-              cor: i === 0 && r.vendido ? "#d97021" : "#64748b",
+              cor: i === 0 && r.vendido ? "#d97021" : "#5d6664",
             }))} />
           ) : <Vazio texto="Nenhum lead da equipe ainda." />}
         </Secao>
@@ -139,10 +139,10 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
           {etapasFunil.length ? <Funil etapas={etapasFunil} /> : <Vazio texto="Nenhum funil de vendas configurado." />}
         </Secao>
         <Secao titulo="De onde vêm os leads" descricao={`Leads novos (${iv.rotulo}): ${atual.novos.length}`}>
-          {origemMes.length ? <Barras itens={origemMes} cor="#0f766e" /> : <Vazio texto="Nenhum lead novo neste mês." />}
+          {origemMes.length ? <Barras itens={origemMes} cor="#0b3930" /> : <Vazio texto="Nenhum lead novo neste mês." />}
         </Secao>
         <Secao titulo="Por que perdemos" descricao="Motivos de perda nos últimos 90 dias">
-          {motivos90.length ? <Barras itens={motivos90} cor="#b91c1c" /> : <Vazio texto="Nenhuma perda nos últimos 90 dias." />}
+          {motivos90.length ? <Barras itens={motivos90} cor="#5d6664" /> : <Vazio texto="Nenhuma perda nos últimos 90 dias." />}
         </Secao>
       </div>
 

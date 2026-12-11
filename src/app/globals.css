@@ -4,6 +4,75 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* =====================================================================
+   PALETA DA MARCA ARCOFORTE
+   Os cinzas e as cores de apoio saem do site e do configurador 3D da ArcoForte
+   (verde-escuro #0b3930, cinza #5d6664, bordas #d5dbd9 / #e3e7e5), no lugar do
+   cinza-azulado padrão do Tailwind (slate), que deixa tudo com cara de "modelo pronto".
+   Trocando aqui, todas as telas mudam juntas.
+   ===================================================================== */
+@theme {
+  /* cinza da marca (levemente esverdeado, como o site) */
+  --color-slate-50: #f6f8f7;
+  --color-slate-100: #eef1f0;
+  --color-slate-200: #e3e7e5;
+  --color-slate-300: #d5dbd9;
+  --color-slate-400: #a7b0ad;
+  --color-slate-500: #7a8481;
+  --color-slate-600: #5d6664;
+  --color-slate-700: #464f4d;
+  --color-slate-800: #2f3735;
+  --color-slate-900: #1f2725;
+  --color-slate-950: #141a19;
+  /* zinc (resumo do orçamento, barra do celular) = mesmo cinza da marca */
+  --color-zinc-50: #f6f8f7;
+  --color-zinc-100: #eef1f0;
+  --color-zinc-200: #e3e7e5;
+  --color-zinc-300: #d5dbd9;
+  --color-zinc-400: #a7b0ad;
+  --color-zinc-500: #7a8481;
+  --color-zinc-600: #5d6664;
+  --color-zinc-700: #464f4d;
+  --color-zinc-800: #2f3735;
+  --color-zinc-900: #1f2725;
+  --color-zinc-950: #141a19;
+  /* roxo/violeta (cor típica de "site feito por IA") vira o verde-escuro da marca */
+  --color-purple-50: #eef5f2;
+  --color-purple-100: #d9e9e2;
+  --color-purple-200: #b5d3c6;
+  --color-purple-300: #86b4a1;
+  --color-purple-400: #4f8a73;
+  --color-purple-500: #2a6a55;
+  --color-purple-600: #155645;
+  --color-purple-700: #0b3930;
+  --color-purple-800: #082c25;
+  --color-purple-900: #06211c;
+  --color-purple-950: #031411;
+  --color-violet-50: #eef5f2;
+  --color-violet-100: #d9e9e2;
+  --color-violet-200: #b5d3c6;
+  --color-violet-300: #86b4a1;
+  --color-violet-400: #4f8a73;
+  --color-violet-500: #2a6a55;
+  --color-violet-600: #155645;
+  --color-violet-700: #0b3930;
+  --color-violet-800: #082c25;
+  --color-violet-900: #06211c;
+  --color-violet-950: #031411;
+  /* azul-celeste (sky) vira um azul-aço mais sóbrio */
+  --color-sky-50: #f1f5f7;
+  --color-sky-100: #e2eaef;
+  --color-sky-200: #c6d5df;
+  --color-sky-300: #9db6c6;
+  --color-sky-400: #6f8fa3;
+  --color-sky-500: #4f7389;
+  --color-sky-600: #3d5d71;
+  --color-sky-700: #324c5c;
+  --color-sky-800: #2a3f4c;
+  --color-sky-900: #23343f;
+  --color-sky-950: #16222a;
+}
+
 /* Curvas de movimento do sistema (ease-out forte: a interface responde na hora) */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -67,22 +136,22 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #1f2725;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #1f2725;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: #1f2725;
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
+  --secondary: #eef1f0;
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: #f3f6f5;
+  --muted-foreground: #5d6664;
+  --accent: #eef1f0;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0 0);
-  --input: oklch(0.84 0 0);
+  --border: #e3e7e5;
+  --input: #d5dbd9;
   --ring: oklch(0.6 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -96,7 +165,7 @@
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-border: #e3e7e5;
   --sidebar-ring: oklch(0.708 0 0);
 }
 

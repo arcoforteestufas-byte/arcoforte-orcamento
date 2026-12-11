@@ -312,7 +312,7 @@ export function EnviarFunilDialog({ alvo, funis, usuarios, onFechar, onFeito }: 
             <div className="flex items-center gap-3 text-sm">
               <span className="rounded-full px-3 py-1 text-white font-medium" style={{ backgroundColor: atual?.cor }}>{atual?.nome}</span>
               <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              <span className="rounded-full px-3 py-1 text-white font-medium" style={{ backgroundColor: funilDestino?.cor || "#94a3b8" }}>{funilDestino?.nome || "?"}</span>
+              <span className="rounded-full px-3 py-1 text-white font-medium" style={{ backgroundColor: funilDestino?.cor || "#a7b0ad" }}>{funilDestino?.nome || "?"}</span>
             </div>
             <div className="grid gap-1.5">
               <Label>Funil de destino</Label>

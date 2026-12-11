@@ -124,7 +124,7 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
         <Secao titulo="Caminho dos leads novos" descricao={`${atual.novos.length} leads que entraram no período`}>
           {atual.novos.length ? (
             <Barras itens={[
-              { rotulo: "Entraram", valor: atual.novos.length, detalhe: brlCurto(soma(atual.novos)), cor: "#64748b" },
+              { rotulo: "Entraram", valor: atual.novos.length, detalhe: brlCurto(soma(atual.novos)), cor: "#5d6664" },
               { rotulo: "Receberam orçamento", valor: novosComOrc, detalhe: pct(novosComOrc / atual.novos.length), cor: "#d97021" },
               { rotulo: "Viraram venda", valor: novosGanhos.length, detalhe: `${pct(taxaNovos)} · ${brlCurto(soma(novosGanhos))}`, cor: "#15803d" },
               { rotulo: "Perdidos", valor: novosPerdidos.length, detalhe: pct(novosPerdidos.length / atual.novos.length), cor: "#b91c1c" },
@@ -139,10 +139,10 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
           {etapasFunil.length ? <Funil etapas={etapasFunil} /> : <Vazio texto="Nenhum funil configurado." />}
         </Secao>
         <Secao titulo="De onde vêm os leads" descricao="Leads novos por origem e quantos viraram venda">
-          {origens.length ? <Barras itens={origens} cor="#0f766e" /> : <Vazio texto="Nenhum lead novo no período." />}
+          {origens.length ? <Barras itens={origens} cor="#0b3930" /> : <Vazio texto="Nenhum lead novo no período." />}
         </Secao>
         <Secao titulo="Por que perdemos" descricao={`Leads perdidos no período (${atual.perdidos.length})`}>
-          {motivos.length ? <Barras itens={motivos} cor="#b91c1c" /> : <Vazio texto="Nenhuma perda no período." />}
+          {motivos.length ? <Barras itens={motivos} cor="#5d6664" /> : <Vazio texto="Nenhuma perda no período." />}
         </Secao>
       </div>
 
@@ -180,7 +180,7 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
           ) : <Vazio texto="Nenhuma atividade no período." />}
         </Secao>
         <Secao titulo="Leads novos por estado">
-          {ufs.length ? <Barras itens={ufs} cor="#7c3aed" /> : <Vazio texto="Nenhum lead novo no período." />}
+          {ufs.length ? <Barras itens={ufs} cor="#5d6664" /> : <Vazio texto="Nenhum lead novo no período." />}
         </Secao>
       </div>
       <p className="text-xs text-slate-600">Conversão do vendedor = vendas ÷ (vendas + perdas) fechadas no período. Valores dos leads abertos usam o valor estimado do negócio.</p>

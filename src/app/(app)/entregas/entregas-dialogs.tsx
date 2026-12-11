@@ -193,7 +193,7 @@ export function EntregaDialog({ aberto, inicial, viagens, podeGerenciar, config,
                 </div>
               </Campo>
               {(distancia || calculando) && (
-                <div className="flex items-center gap-3 rounded-lg bg-[#0f172a] px-3 py-2.5 text-white">
+                <div className="flex items-center gap-3 rounded-lg bg-[#1f2725] px-3 py-2.5 text-white">
                   <Route className="h-5 w-5 text-[#f3a35f]" />
                   <div className="text-sm">
                     {calculando ? "Calculando distância..." : (

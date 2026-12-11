@@ -161,7 +161,7 @@ export function Mapa({
     const zoom = mapaRef.current?.getZoom() ?? 4
     const comRuas = zoom >= ZOOM_RUAS
     return {
-      color: sel ? "#f59e0b" : esc ? "#94a3b8" : "#ffffff",
+      color: sel ? "#f59e0b" : esc ? "#a7b0ad" : "#ffffff",
       weight: sel ? 2.5 : 1.2,
       fillColor: cor || (esc ? "#1e293b" : "#e2e8f0"),
       // tema escuro: o mapa de terreno aparece em qualquer zoom, os estados ficam só no contorno
@@ -234,7 +234,7 @@ export function Mapa({
         continue
       }
       // contorno por baixo deixa a rota legível sobre qualquer fundo
-      L.polyline(ln.pontos, { color: escuro ? "#0f172a" : "#fff", weight: esp + 3, opacity: op, interactive: false }).addTo(camada)
+      L.polyline(ln.pontos, { color: escuro ? "#1f2725" : "#fff", weight: esp + 3, opacity: op, interactive: false }).addTo(camada)
       const pl = L.polyline(ln.pontos, {
         color: ln.cor, weight: esp, opacity: op, dashArray: ln.tracejada || ln.animada ? "10 10" : undefined,
         className: ln.animada ? "rota-animada" : undefined,
@@ -255,7 +255,7 @@ export function Mapa({
       L.marker([origem.lat, origem.lng], {
         icon: L.divIcon({
           className: "",
-          html: `<div style="width:20px;height:20px;border-radius:50%;background:#0f172a;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#f59e0b;font:700 11px/1 system-ui">★</div>`,
+          html: `<div style="width:20px;height:20px;border-radius:50%;background:#1f2725;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#f59e0b;font:700 11px/1 system-ui">★</div>`,
           iconSize: [20, 20], iconAnchor: [10, 10],
         }),
         zIndexOffset: 300,
@@ -429,7 +429,7 @@ export function Mapa({
           icon: L.divIcon({
             className: "",
             html: props.current.tema === "escuro"
-              ? `<span style="font:700 10px/1 system-ui;color:#94a3b8;letter-spacing:.06em;text-shadow:0 0 4px #0f172a,0 0 4px #0f172a">${f.properties.uf}</span>`
+              ? `<span style="font:700 10px/1 system-ui;color:#a7b0ad;letter-spacing:.06em;text-shadow:0 0 4px #1f2725,0 0 4px #1f2725">${f.properties.uf}</span>`
               : `<span style="font:700 10px/1 system-ui;color:#475569;letter-spacing:.04em;text-shadow:0 0 3px #fff,0 0 3px #fff">${f.properties.uf}</span>`,
             iconSize: [24, 12], iconAnchor: [12, 6],
           }),
@@ -487,7 +487,7 @@ export function Mapa({
       style={{
         height: altura,
         background: escuro
-          ? "radial-gradient(ellipse at 45% 40%, #1e293b 0%, #0f172a 60%, #020617 100%)"
+          ? "radial-gradient(ellipse at 45% 40%, #1e293b 0%, #1f2725 60%, #020617 100%)"
           : "radial-gradient(ellipse at 40% 35%, #f8fafc 0%, #eef2f7 55%, #e2e8f0 100%)",
       }}>
       {/* animação das rotas em andamento */}

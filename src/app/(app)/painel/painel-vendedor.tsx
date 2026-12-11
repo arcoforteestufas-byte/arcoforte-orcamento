@@ -120,7 +120,7 @@ export async function PainelVendedor({ supabase, userId, nome, sdr }: { supabase
         </Secao>
         {sdr ? (
           <Secao titulo="Origem dos seus leads" descricao={`Novos em ${nomeMes(mesAtual, false)}`}>
-            {origemMes.length ? <Barras itens={origemMes} cor="#0f766e" /> : <Vazio texto="Nenhum lead novo neste mês." />}
+            {origemMes.length ? <Barras itens={origemMes} cor="#0b3930" /> : <Vazio texto="Nenhum lead novo neste mês." />}
           </Secao>
         ) : (
           <Secao titulo="Seus últimos orçamentos" acao={{ rotulo: "CRM", href: "/crm" }}>

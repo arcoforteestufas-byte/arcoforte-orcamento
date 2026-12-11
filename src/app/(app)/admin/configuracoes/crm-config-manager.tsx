@@ -137,7 +137,7 @@ export function CrmConfigManager() {
             </div>
             {funil && (
               <Button variant="outline" className="gap-1 mt-2" onClick={() =>
-                res(salvarEtapa({ funil_id: funil.id, nome: "Nova etapa", ordem: etapas.length, tipo: "aberta", cor: "#64748b", probabilidade: 20 }), "Etapa criada")
+                res(salvarEtapa({ funil_id: funil.id, nome: "Nova etapa", ordem: etapas.length, tipo: "aberta", cor: "#5d6664", probabilidade: 20 }), "Etapa criada")
               }><Plus className="h-4 w-4" /> Adicionar etapa</Button>
             )}
           </div>

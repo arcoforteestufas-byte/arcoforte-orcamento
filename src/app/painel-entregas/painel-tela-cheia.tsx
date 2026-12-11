@@ -63,7 +63,7 @@ type Visao = "tudo" | "em_rota" | "programadas" | "a_programar" | "entregues"
 const VISOES: { v: Visao; r: string; cor: string; dica: string }[] = [
   { v: "tudo", r: "Tudo", cor: "#f97316", dica: "Tudo junto no período" },
   { v: "em_rota", r: "Em rota", cor: "#3b82f6", dica: "Caminhões na estrada agora, com as entregas deles" },
-  { v: "programadas", r: "Programadas", cor: "#94a3b8", dica: "Já têm viagem marcada, ainda não saíram" },
+  { v: "programadas", r: "Programadas", cor: "#a7b0ad", dica: "Já têm viagem marcada, ainda não saíram" },
   { v: "a_programar", r: "A programar", cor: STATUS_ENTREGA.a_programar.cor, dica: "Ainda sem viagem" },
   { v: "entregues", r: "Entregues", cor: STATUS_ENTREGA.entregue.cor, dica: "Entregues no período (para trás)" },
 ]
@@ -238,7 +238,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
     })
     const feito = pts.slice(0, corte + 1), falta = pts.slice(corte)
     const out: LinhaMapa[] = []
-    if (feito.length >= 2) out.push({ ...base, id: v.id + "-feito", pontos: feito, cor: "#94a3b8", opacidade: (base.opacidade ?? 1) * 0.55 })
+    if (feito.length >= 2) out.push({ ...base, id: v.id + "-feito", pontos: feito, cor: "#a7b0ad", opacidade: (base.opacidade ?? 1) * 0.55 })
     if (falta.length >= 2) out.push({ ...base, pontos: falta, animada: true })
     return out
   })
@@ -285,7 +285,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
     .filter(v => v.ultima_lat != null && v.ultima_lng != null && (v.status === "em_rota" || posicaoRecente(v.ultima_posicao_em)))
     .map(v => ({
       id: v.id, lat: v.ultima_lat!, lng: v.ultima_lng!, cor: veic(v.veiculo_id)?.cor || "#3b82f6", placa: veic(v.veiculo_id)?.placa || "Caminhão", recente: posicaoRecente(v.ultima_posicao_em),
-      popupHtml: `<div style="font:13px system-ui"><b>🚚 ${escaparHtml(veic(v.veiculo_id)?.placa || "Caminhão")}</b>${v.posicao_cidade ? "<br/>📍 " + escaparHtml(v.posicao_cidade) : ""}<br/>${v.ultima_posicao_em ? "Posição às " + escaparHtml(new Date(v.ultima_posicao_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })) : ""}${posicaoRecente(v.ultima_posicao_em) ? "" : " (sem sinal)"}<br/><span style="color:#64748b">clique para ver a viagem</span></div>`,
+      popupHtml: `<div style="font:13px system-ui"><b>🚚 ${escaparHtml(veic(v.veiculo_id)?.placa || "Caminhão")}</b>${v.posicao_cidade ? "<br/>📍 " + escaparHtml(v.posicao_cidade) : ""}<br/>${v.ultima_posicao_em ? "Posição às " + escaparHtml(new Date(v.ultima_posicao_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })) : ""}${posicaoRecente(v.ultima_posicao_em) ? "" : " (sem sinal)"}<br/><span style="color:#5d6664">clique para ver a viagem</span></div>`,
     }))
 
   const kmTotal = viagens.reduce((s, x) => s + (Number(x.v.distancia_total_km) || 0), 0)

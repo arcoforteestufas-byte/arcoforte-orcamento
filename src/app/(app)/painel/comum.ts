@@ -10,7 +10,7 @@ export function funilPrincipal(funis: FunilPainel[]) {
 export function etapasDoFunil(funilId: string, etapas: EtapaPainel[], leads: LeadPainel[]) {
   return etapas.filter(e => e.funil_id === funilId && e.tipo === "aberta").sort((a, b) => a.ordem - b.ordem).map(e => {
     const ls = leads.filter(l => l.status === "aberto" && l.etapa_id === e.id)
-    return { nome: e.nome, cor: e.cor || "#64748b", qtd: ls.length, valor: ls.reduce((s, l) => s + l.valor, 0) }
+    return { nome: e.nome, cor: e.cor || "#5d6664", qtd: ls.length, valor: ls.reduce((s, l) => s + l.valor, 0) }
   })
 }
 

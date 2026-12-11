@@ -164,7 +164,7 @@ export function EntregasClient({ painel, vendas = [], novaDoLead, abaInicial }: 
   return (
     <div className="flex flex-col gap-5 pb-10">
       {/* Cabeçalho */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#0f172a] p-5 text-white shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-[#1f2725] p-5 text-white shadow-sm">
         <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#d97021]/30 blur-3xl" />
         <div className="pointer-events-none absolute right-24 -bottom-20 h-40 w-40 rounded-full bg-blue-500/20 blur-3xl" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -520,7 +520,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
         ${escaparHtml([e.cidade, e.uf].filter(Boolean).join(" - "))}${e.distancia_km != null ? ` · ${escaparHtml(formatarKm(e.distancia_km))}` : ""}<br/>
         <span style="color:${st.cor};font-weight:600">${st.rotulo}</span>${d ? ` · ${escaparHtml(formatarData(d))}` : ""}<br/>
         ${v ? `${escaparHtml(v.placa)}${mot(vg?.motorista_id) ? " · " + escaparHtml(mot(vg?.motorista_id)!.nome) : ""}<br/>` : ""}
-        ${e.descricao_carga ? `<span style="color:#64748b">${escaparHtml(e.descricao_carga)}</span><br/>` : ""}
+        ${e.descricao_carga ? `<span style="color:#5d6664">${escaparHtml(e.descricao_carga)}</span><br/>` : ""}
         ${vg ? `<a href="/entregas/viagem/${vg.id}" style="color:#d97021;font-weight:600">Abrir viagem →</a>` : ""}
       </div>`,
     }
@@ -891,7 +891,7 @@ function CartaoViagem({ v, painel }: { v: EntViagem; painel: EntPainel }) {
   return (
     <Link href={`/entregas/viagem/${v.id}`} className="group block overflow-hidden rounded-2xl border bg-background shadow-sm transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] [@media(hover:hover)]:hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]">
       <div className="flex gap-3 p-4">
-        <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white" style={{ background: ve?.cor || "#94a3b8" }}>
+        <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white" style={{ background: ve?.cor || "#a7b0ad" }}>
           <span className="text-xl font-bold leading-none">{dia}</span>
           <span className="text-[10px] uppercase">{mes}</span>
         </div>
@@ -1038,9 +1038,9 @@ function AbaProgramar({ painel, entregas, onEditar, onNovaViagem }: {
     const i = selValidas.indexOf(e.id)
     return {
       id: e.id, lat: e.lat!, lng: e.lng!,
-      cor: i < 0 ? "#94a3b8" : i === selValidas.length - 1 ? "#ea4335" : "#1a73e8", rotulo: i >= 0 ? String(i + 1) : "", destaque: i >= 0, pequeno: i < 0,
+      cor: i < 0 ? "#a7b0ad" : i === selValidas.length - 1 ? "#ea4335" : "#1a73e8", rotulo: i >= 0 ? String(i + 1) : "", destaque: i >= 0, pequeno: i < 0,
       forma: i >= 0 && i < selValidas.length - 1 ? "parada" : undefined,
-      popupHtml: `<b>${escaparHtml(e.destinatario)}</b><br/>${escaparHtml([e.cidade, e.uf].filter(Boolean).join(" - "))}${e.peso_kg ? ` · ${escaparHtml(kg(Number(e.peso_kg)))} kg` : ""}<br/><span style="color:#64748b">${i >= 0 ? "clique para tirar da rota" : "clique para pôr na rota"}</span>`,
+      popupHtml: `<b>${escaparHtml(e.destinatario)}</b><br/>${escaparHtml([e.cidade, e.uf].filter(Boolean).join(" - "))}${e.peso_kg ? ` · ${escaparHtml(kg(Number(e.peso_kg)))} kg` : ""}<br/><span style="color:#5d6664">${i >= 0 ? "clique para tirar da rota" : "clique para pôr na rota"}</span>`,
     }
   })
   const linhas: LinhaMapa[] = rotaAtual?.desenho?.length

@@ -391,7 +391,7 @@ export const STATUS_VIAGEM: Record<StatusViagem, { rotulo: string; classe: strin
 
 export const STATUS_ENTREGA: Record<StatusEntrega, { rotulo: string; classe: string; cor: string }> = {
   a_programar: { rotulo: "A programar", classe: "bg-amber-50 text-amber-800 ring-amber-200", cor: "#f59e0b" },
-  programada: { rotulo: "Programada", classe: "bg-slate-100 text-slate-700 ring-slate-200", cor: "#64748b" },
+  programada: { rotulo: "Programada", classe: "bg-slate-100 text-slate-700 ring-slate-200", cor: "#5d6664" },
   em_rota: { rotulo: "Em rota", classe: "bg-blue-50 text-blue-700 ring-blue-200", cor: "#2563eb" },
   entregue: { rotulo: "Entregue", classe: "bg-emerald-50 text-emerald-700 ring-emerald-200", cor: "#16a34a" },
   cancelada: { rotulo: "Cancelada", classe: "bg-red-50 text-red-700 ring-red-200", cor: "#dc2626" },

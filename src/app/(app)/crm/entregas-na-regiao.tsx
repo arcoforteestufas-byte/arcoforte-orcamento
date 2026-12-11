@@ -41,7 +41,7 @@ export function EntregasNaRegiao({ leadId, cidade, uf }: { leadId: string; cidad
       id: en.id,
       lat: en.lat,
       lng: en.lng,
-      cor: STATUS_ENTREGA[en.status]?.cor || "#64748b",
+      cor: STATUS_ENTREGA[en.status]?.cor || "#5d6664",
       popupHtml:
         `<b>${escaparHtml([en.cidade, en.uf].filter(Boolean).join(" - ") || en.destinatario)}</b><br>` +
         `${escaparHtml(STATUS_ENTREGA[en.status]?.rotulo || en.status)} · ~${en.distancia_km} km do lead` +

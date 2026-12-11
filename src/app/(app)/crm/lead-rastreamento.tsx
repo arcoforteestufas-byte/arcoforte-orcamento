@@ -104,7 +104,7 @@ export function LeadRastreamento({ lead, atividades, historico, etapasNomes, nom
                 <li key={i} className="grid grid-cols-[minmax(7rem,11rem)_1fr_auto] items-center gap-3 text-sm">
                   <span className="truncate font-semibold" title={et?.nome}>{et?.nome || "Etapa removida"}</span>
                   <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full" style={{ width: `${Math.max(2, (e.minutos / maxEtapa) * 100)}%`, backgroundColor: et?.cor || "#64748b" }} />
+                    <div className="h-full rounded-full" style={{ width: `${Math.max(2, (e.minutos / maxEtapa) * 100)}%`, backgroundColor: et?.cor || "#5d6664" }} />
                   </div>
                   <span className="text-xs font-bold tabular-nums">{formatarDuracao(e.minutos)}</span>
                 </li>

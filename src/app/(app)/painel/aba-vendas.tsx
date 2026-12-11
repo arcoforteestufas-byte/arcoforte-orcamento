@@ -115,7 +115,7 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
       <div className="grid gap-6 lg:grid-cols-2">
         <Secao titulo="Como foi pago" descricao={somaFormas ? `${((aVista / somaFormas) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% à vista (PIX, dinheiro e débito)` : "Formas de pagamento das vendas"}>
           {formas.length ? (<>
-            <Barras formato={brlCurto} itens={formas.map(f => ({ ...f, detalhe: `${((f.valor / somaFormas) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do vendido`, cor: f.rotulo === "Não detalhado" ? "#94a3b8" : "#d97021" }))} />
+            <Barras formato={brlCurto} itens={formas.map(f => ({ ...f, detalhe: `${((f.valor / somaFormas) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do vendido`, cor: f.rotulo === "Não detalhado" ? "#a7b0ad" : "#d97021" }))} />
             {(mediaParc("Cartão de crédito") || mediaParc("Boleto")) && (
               <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-700">
                 Parcelas em média: {mediaParc("Cartão de crédito") ? <b>{mediaParc("Cartão de crédito")!.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}x no cartão</b> : null}
@@ -133,8 +133,8 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
                 <div className="rounded-xl bg-slate-50 p-3 text-center"><div className="text-xl font-extrabold tabular-nums">{brlCurto(insumos.reduce((s, o) => s + totalLiquidoOrcamento(o), 0))}</div><div className="text-xs font-medium text-slate-700">em insumos</div></div>
                 <div className="rounded-xl bg-slate-50 p-3 text-center"><div className="flex items-center justify-center gap-1 text-xl font-extrabold tabular-nums"><Ruler className="h-4 w-4" />{Math.round(m2).toLocaleString("pt-BR")}</div><div className="text-xs font-medium text-slate-700">m² de estufa</div></div>
               </div>
-              {porArco.length > 0 && <Barras formato={brlCurto} itens={porArco} cor="#0f766e" />}
-              {porLargura.length > 1 && <Barras formato={brlCurto} itens={porLargura} cor="#64748b" />}
+              {porArco.length > 0 && <Barras formato={brlCurto} itens={porArco} cor="#0b3930" />}
+              {porLargura.length > 1 && <Barras formato={brlCurto} itens={porLargura} cor="#5d6664" />}
             </div>
           ) : <Vazio texto="Nenhuma venda no período." />}
         </Secao>
@@ -142,12 +142,12 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Secao titulo="Quem vendeu"><>{porVendedor.length ? <Barras formato={brlCurto} itens={porVendedor} /> : <Vazio texto="Nenhuma venda." />}</></Secao>
-        <Secao titulo="De onde veio o cliente"><>{porOrigem.length ? <Barras formato={brlCurto} itens={porOrigem} cor="#0f766e" /> : <Vazio texto="Nenhuma venda." />}</></Secao>
-        <Secao titulo="Por estado"><>{porUf.length ? <Barras formato={brlCurto} itens={porUf.slice(0, 8)} cor="#7c3aed" /> : <Vazio texto="Nenhuma venda." />}</></Secao>
+        <Secao titulo="De onde veio o cliente"><>{porOrigem.length ? <Barras formato={brlCurto} itens={porOrigem} cor="#0b3930" /> : <Vazio texto="Nenhuma venda." />}</></Secao>
+        <Secao titulo="Por estado"><>{porUf.length ? <Barras formato={brlCurto} itens={porUf.slice(0, 8)} cor="#5d6664" /> : <Vazio texto="Nenhuma venda." />}</></Secao>
       </div>
 
       <Secao titulo="Produtos mais vendidos" descricao="Pelo valor nos orçamentos fechados do período">
-        {topProdutos.length ? <Barras formato={brlCurto} itens={topProdutos} cor="#b45309" /> : <Vazio texto="Nenhum item vendido no período." />}
+        {topProdutos.length ? <Barras formato={brlCurto} itens={topProdutos} cor="#0b3930" /> : <Vazio texto="Nenhum item vendido no período." />}
       </Secao>
 
       <Secao titulo={`Vendas (${vendas.length})`} descricao="Cada venda fechada no período">
