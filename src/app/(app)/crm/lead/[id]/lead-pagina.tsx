@@ -467,6 +467,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                 )}
                 {orcamentos.filter(o => o.id === principal?.id || (lead.status === "ganho" && o.status === "Aprovado")).map(o => (
                   <OrcamentoFluxo key={o.id} o={o} podeEditar={podeEditar}
+                    onCompletarCliente={podeEditar ? () => setModoCliente(cliente ? "editar" : "buscar") : undefined}
                     fechado={lead.status === "ganho" && o.status === "Aprovado"}
                     onFechado={lead.status === "ganho" && podeEditar ? async (sim) => {
                       const r = await definirOrcamentoFechado(lead.id, o.id, sim)
@@ -1339,8 +1340,10 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
   )
 }
 
-function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
+function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompletarCliente }: {
   o: CrmOrcamentoResumo
+  /** abre o cadastro do cliente (cartão Cliente) para completar o que falta */
+  onCompletarCliente?: () => void
   fechado: boolean
   podeEditar: boolean
   onDesligar: () => void
@@ -1349,29 +1352,42 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
 }) {
   const [mudando, setMudando] = useState(false)
   const faltam = o.faltam_para_proposta || []
-  const detalhesOk = faltam.length === 0
+  // o que falta se divide em: detalhes comerciais (no orçamento) e cadastro do cliente
+  const faltaCliente = faltam.filter(f => /cliente/i.test(f))
+  const faltaComercial = faltam.filter(f => !/cliente/i.test(f))
+  const detalhesOk = faltaComercial.length === 0
+  const prontoProposta = faltam.length === 0
   const propostaOk = !!o.proposta
+  const semCliente = (f: string) => f.replace(/ do Cliente$/i, "")
+  const motivoBloqueio = [
+    faltaComercial.length ? `Nos detalhes comerciais falta: ${faltaComercial.join(", ")}.` : "",
+    faltaCliente.length ? `No cadastro do cliente falta: ${faltaCliente.map(semCliente).join(", ")}.` : "",
+  ].filter(Boolean).join(" ")
 
   type Passo = {
     nome: string; ok: boolean; texto: string; dica?: string; emBreve?: boolean
     href?: string; acao?: string; principal?: boolean
     bloqueado?: string // motivo: mostra o botão desabilitado com o motivo ao lado
+    lista?: string[] // o que falta, escrito embaixo
+    onClick?: () => void // ação sem link (ex.: abrir o cadastro do cliente)
   }
   const passos: Passo[] = [
     { nome: "Orçamento", ok: true, texto: brlCentavos.format(o.valor_total), href: `/orcamentos/${o.id}`, acao: "Abrir orçamento" },
     {
       nome: "Detalhes comerciais", ok: detalhesOk,
-      texto: detalhesOk ? "Completo" : `Faltam ${faltam.length}`, dica: faltam.join(", "),
+      texto: detalhesOk ? "Completo" : `Faltam ${faltaComercial.length}`, dica: faltaComercial.join(", "), lista: faltaComercial,
       href: `/orcamentos/${o.id}/editar#comercial`, acao: detalhesOk ? "Ver detalhes comerciais" : "Abrir detalhes comerciais",
       principal: !detalhesOk,
     },
     propostaOk
       ? { nome: "Proposta", ok: true, texto: `${o.proposta!.status} · ${formatarData(o.proposta!.criado_em)}`, href: `/propostas/${o.proposta!.id}`, acao: "Ver proposta" }
-      : detalhesOk
+      : prontoProposta
         ? (podeEditar
           ? { nome: "Proposta", ok: false, texto: "Pronta para gerar", href: `/orcamentos/${o.id}/proposta`, acao: "Gerar proposta", principal: true }
           : { nome: "Proposta", ok: false, texto: "Ainda não gerada" })
-        : { nome: "Proposta", ok: false, texto: "Bloqueada", acao: "Gerar proposta", bloqueado: `Preencha antes os detalhes comerciais (faltam ${faltam.length}).` },
+        : !faltaComercial.length && onCompletarCliente
+          ? { nome: "Proposta", ok: false, texto: "Falta o cadastro do cliente", lista: faltaCliente.map(semCliente), acao: "Completar cadastro do cliente", onClick: onCompletarCliente, principal: true }
+          : { nome: "Proposta", ok: false, texto: "Bloqueada", acao: "Gerar proposta", bloqueado: motivoBloqueio },
     { nome: "Contrato", ok: false, texto: "Em breve", emBreve: true },
   ]
 
@@ -1411,6 +1427,11 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
               {p.nome}
             </div>
             <div className="mt-1 text-sm font-medium truncate" title={p.dica || p.texto}>{p.texto}</div>
+            {!!p.lista?.length && (
+              <ul className="mt-1 space-y-0.5 text-xs leading-snug text-amber-800">
+                {p.lista.map(f => <li key={f} className="flex gap-1.5"><span aria-hidden className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" />{f}</li>)}
+              </ul>
+            )}
             {p.emBreve ? (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><FileSignature className="h-3.5 w-3.5" /> em desenvolvimento</span>
             ) : p.bloqueado ? (
@@ -1421,6 +1442,10 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
                 </button>
                 <p className="text-xs leading-snug text-amber-700">{p.bloqueado}</p>
               </div>
+            ) : p.onClick ? (
+              <button type="button" onClick={p.onClick} className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#d97021] px-2 py-1 text-xs font-medium text-white transition-[background-color,transform] hover:bg-[#c3631b] active:scale-[0.97]">
+                {p.acao} <ChevronRight className="h-3.5 w-3.5" />
+              </button>
             ) : p.href && p.principal ? (
               <Link href={p.href} className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#d97021] px-2 py-1 text-xs font-medium text-white hover:bg-[#c3631b]">
                 {p.acao} <ChevronRight className="h-3.5 w-3.5" />
