@@ -125,6 +125,10 @@ export interface EntEntrega {
   pedido_erp?: string | null
   /** prazo final de entrega do contrato (vem do lead ganho) — SQL 20261201 */
   prazo_entrega?: string | null
+  /** concluída com o cliente retirando na empresa — SQL 20261217 */
+  retirada?: boolean
+  /** lista original de produtos (guardada na 1ª retirada parcial; itens passa a ser o que falta) */
+  itens_pedido?: EntItemCarga[] | null
 }
 
 /** Produto que vai na entrega */
@@ -510,4 +514,34 @@ export function situacaoPrazoEntrega(prazo: string | null | undefined, hoje: str
     cor: nivel === "atraso" ? "#b91c1c" : nivel === "risco" ? "#b45309" : "#0369a1",
     dias,
   }
+}
+
+// ---------------------------------------------------------------------
+// Retirada na empresa (o cliente vem buscar) — SQL 20261217
+// ---------------------------------------------------------------------
+
+export interface EntRetirada {
+  id: string
+  entrega_id: string
+  retirado_em: string
+  quem_retirou: string
+  documento: string | null
+  itens: { pedido?: string | null; codigo: string | null; descricao: string; unidade: string | null; quantidade: number }[]
+  tudo: boolean
+  concluiu: boolean
+  obs: string | null
+  registrado_por_nome: string | null
+}
+
+export interface EntregaParaRetirada {
+  id: string
+  destinatario: string
+  status: StatusEntrega
+  pedido_erp: string | null
+  /** o que ainda falta entregar */
+  itens: EntItemCarga[]
+  itens_pedido: EntItemCarga[] | null
+  retirada: boolean
+  entregue_em: string | null
+  retiradas: EntRetirada[]
 }

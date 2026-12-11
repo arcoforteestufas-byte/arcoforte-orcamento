@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { formatarData, inputClasse } from "../crm/crm-utils"
 import { Mapa, escaparHtml, type CaminhaoMapa, type LinhaMapa, type PontoMapa } from "./mapa"
 import { CidadeSelect } from "./cidade-select"
+import { RetiradaDialog } from "./retirada-dialog"
 import { Avatar } from "@/components/foto-perfil"
 import {
   EntregaDialog, MotoristaDialog, TransportadoraDialog, VeiculoDialog, ViagemDialog, type EntregaInicial,
@@ -178,6 +179,11 @@ export function EntregasClient({ painel, vendas = [], novaDoLead, abaInicial }: 
             <Link href="/painel-entregas" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20" title="Painel em tela cheia (bom para TV)">
               <Maximize2 className="h-4 w-4" /> Tela cheia
             </Link>
+            {painel.podeGerenciar && (
+              <Link href="/entregas/relatorios" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20">
+                Relatórios
+              </Link>
+            )}
             {painel.podeGerenciar && (
               <Button variant="outline" className="gap-1 border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={() => setViagemEdit({})}><Truck className="h-4 w-4" /> Nova viagem</Button>
             )}
@@ -950,6 +956,7 @@ function AbaProgramar({ painel, entregas, onEditar, onNovaViagem }: {
   const [rota, setRota] = useState<{ chave: string; dados: Awaited<ReturnType<typeof simularRota>> } | null>(null)
   const [colocando, setColocando] = useState(false)
   const [cheia, setCheia] = useState(false)
+  const [retirada, setRetirada] = useState<{ entregaId: string; titulo: string } | null>(null)
   // Esc sai da tela cheia
   useEffect(() => {
     if (!cheia) return
@@ -1085,6 +1092,10 @@ function AbaProgramar({ painel, entregas, onEditar, onNovaViagem }: {
         </div>
         <div className="flex shrink-0 items-center gap-0.5 opacity-60 group-hover:opacity-100" onClick={x => x.stopPropagation()}>
           {e.lead_id && <Link href={`/crm/lead/${e.lead_id}`} className="px-1 text-xs text-[#d97021] hover:underline">lead</Link>}
+          {painel.podeGerenciar && (
+            <button type="button" className="px-1 text-xs font-medium text-slate-700 hover:underline" title="O cliente veio buscar na empresa (tudo ou parte)"
+              onClick={() => setRetirada({ entregaId: e.id, titulo: `${e.destinatario}${e.pedido_erp ? ` · pedido ${e.pedido_erp}` : ""}` })}>retirou</button>
+          )}
           {podeEditar && <Button size="icon" variant="ghost" className="h-7 w-7" title="Editar" onClick={() => onEditar(e)}><Pencil className="h-3.5 w-3.5" /></Button>}
           {painel.podeGerenciar && (
             <Button size="icon" variant="ghost" className="h-7 w-7 text-red-600" title="Cancelar entrega" onClick={async () => {
@@ -1254,7 +1265,8 @@ function AbaProgramar({ painel, entregas, onEditar, onNovaViagem }: {
     </div>
   )
   // tela cheia por cima de tudo (fora do layout, senão o menu lateral fica na frente)
-  return cheia ? createPortal(conteudo, document.body) : conteudo
+  const janela = <RetiradaDialog alvo={retirada} onFechar={() => setRetirada(null)} />
+  return <>{cheia ? createPortal(conteudo, document.body) : conteudo}{janela}</>
 }
 
 // ======================================================================
@@ -1346,6 +1358,7 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
   onProgramar: (leadId: string) => void
 }) {
   const [busca, setBusca] = useState("")
+  const [retirada, setRetirada] = useState<{ leadId: string; titulo: string } | null>(null)
   const riscoDe = (v: VendaFechada) => riscos.get(v.id)?.risco || "ok"
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
   const ativas = (v: VendaFechada) => v.entregas.filter(e => e.status !== "cancelada")
@@ -1489,6 +1502,12 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
                   <Link href={`/crm/lead/${v.id}`} className="inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-muted">
                     Abrir lead <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
+                  {painel.podeGerenciar && ents.some(e => e.status !== "entregue") || (painel.podeGerenciar && !ents.length) ? (
+                    <Button size="sm" variant="outline" className="h-8" onClick={() => setRetirada({ leadId: v.id, titulo: `${v.titulo}${v.cliente && v.cliente !== v.titulo ? ` · ${v.cliente}` : ""}` })}
+                      title="O cliente veio buscar na empresa (tudo ou parte do material)">
+                      Cliente retirou
+                    </Button>
+                  ) : null}
                   {!ents.length && (
                     <Button size="sm" className="h-8 gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={() => onProgramar(v.id)}>
                       <Truck className="h-3.5 w-3.5" /> {painel.podeGerenciar ? "Programar entrega" : "Solicitar entrega"}
@@ -1501,6 +1520,7 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
         </div>
       )}
     </div>
+    <RetiradaDialog alvo={retirada} onFechar={() => setRetirada(null)} />
     </div>
   )
 }

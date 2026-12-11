@@ -39,7 +39,7 @@ const ABAS: { id: Filtro; rotulo: string }[] = [
   { id: "todas", rotulo: "Todas" },
 ]
 
-export function ExpedicaoClient({ entregas, erro }: { entregas: EntregaExpedicao[]; erro: string | null }) {
+export function ExpedicaoClient({ entregas, erro, relatorios = false }: { entregas: EntregaExpedicao[]; erro: string | null; relatorios?: boolean }) {
   const router = useRouter()
   const contagem = useMemo(() => {
     const c: Record<string, number> = { todas: entregas.length }
@@ -143,9 +143,14 @@ export function ExpedicaoClient({ entregas, erro }: { entregas: EntregaExpedicao
           <h1 className="flex items-center gap-2 text-2xl font-bold"><ClipboardCheck className="h-6 w-6 text-[#d97021]" /> Expedição</h1>
           <p className="text-sm text-muted-foreground">Separação e conferência da carga de cada entrega. Uma pessoa separa, outra confere.</p>
         </div>
-        <button onClick={() => router.refresh()} className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">
-          <RefreshCw className="h-4 w-4" /> Atualizar
-        </button>
+        <div className="flex shrink-0 gap-2">
+          {relatorios && (
+            <a href="/entregas/relatorios?aba=expedicao" className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">Relatórios</a>
+          )}
+          <button onClick={() => router.refresh()} className="inline-flex items-center gap-1 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">
+            <RefreshCw className="h-4 w-4" /> Atualizar
+          </button>
+        </div>
       </div>
 
       {erro ? (

@@ -8,6 +8,7 @@ import {
   type ResumoPrazos, type RiscoPrazo, type PedidoDoLeadOpcao, type EntItemCarga,
   type CalculoFrete, type CidadeOpcao, type EntConfig, type EntEntrega, type EntMotorista, type EntPainel, type EntTransportadora,
   type EntVeiculo, type EntViagem, type EntregaDoLead, type EntregaNaRegiao, type RegiaoDoLead, type StatusEntrega, type StatusViagem, type VeiculoFrete, type VendaFechada, type EntTabelaFrete,
+  type EntregaParaRetirada, type EntRetirada,
 } from "@/lib/entregas-types"
 
 type Resultado<T = undefined> = { ok: true; dados?: T } | { ok: false; erro: string }
@@ -1268,4 +1269,92 @@ export async function leiturasDaViagem(viagemId: string): Promise<Record<string,
     ;(porEntrega[l.entrega_id] ||= []).push({ etapa: l.etapa, item: l.item, etiqueta: l.etiqueta, total: l.total })
   }
   return porEntrega
+}
+
+// =====================================================================
+// RETIRADA NA EMPRESA (o cliente vem buscar tudo ou parte)
+// =====================================================================
+
+function podeRetirada(user: { user_metadata?: Record<string, unknown> } | null) {
+  return podeGerenciar(user) || user?.user_metadata?.cargo === "Expedição"
+}
+
+/** Entregas (de uma venda ou uma só) com o que falta entregar e as retiradas já feitas */
+export async function dadosRetirada(alvo: { entregaId?: string; leadId?: string }): Promise<Resultado<{ entregas: EntregaParaRetirada[] }>> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  let q = supabase.from("ent_entregas").select("id, destinatario, status, pedido_erp, itens, itens_pedido, retirada, entregue_em").neq("status", "cancelada")
+  if (alvo.entregaId) q = q.eq("id", alvo.entregaId)
+  else if (alvo.leadId) q = q.eq("lead_id", alvo.leadId)
+  else return { ok: false, erro: "Entrega não informada." }
+  const { data, error } = await q.order("criado_em")
+  if (error) return { ok: false, erro: /retirada|itens_pedido/.test(error.message) ? "Falta rodar o SQL da retirada na empresa (20261217000000_entregas_retirada.sql)." : msgErro(error.message) }
+  const ids = (data || []).map(e => e.id)
+  const { data: rets } = ids.length
+    ? await supabase.from("ent_retiradas").select("*").in("entrega_id", ids).order("retirado_em", { ascending: false })
+    : { data: [] as EntRetirada[] }
+  return {
+    ok: true,
+    dados: {
+      entregas: (data || []).map(e => ({
+        id: e.id, destinatario: e.destinatario, status: e.status, pedido_erp: e.pedido_erp ?? null,
+        itens: (e.itens || []) as EntregaParaRetirada["itens"], itens_pedido: (e.itens_pedido || null) as EntregaParaRetirada["itens_pedido"],
+        retirada: !!e.retirada, entregue_em: e.entregue_em,
+        retiradas: ((rets || []) as EntRetirada[]).filter(r => r.entrega_id === e.id),
+      })),
+    },
+  }
+}
+
+/**
+ * Registra que o cliente retirou na empresa: tudo (a entrega fica concluída) ou parte
+ * (informando produto e quantidade; a entrega passa a ter só o que falta).
+ * Venda sem entrega cadastrada: cria a entrega a partir do lead antes.
+ */
+export async function registrarRetirada(d: {
+  entregaId?: string; leadId?: string; tudo: boolean; itens: { indice: number; quantidade: number }[]
+  quem: string; documento?: string; quando?: string; obs?: string
+}): Promise<Resultado<{ concluiu: boolean; falta: number }>> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  if (!podeRetirada(user)) return { ok: false, erro: "Só Administrador, Logística ou Expedição registram retirada." }
+  if (!d.quem?.trim()) return { ok: false, erro: "Informe quem retirou." }
+
+  let entregaId = d.entregaId
+  let leadId = d.leadId || null
+  if (!entregaId && leadId) {
+    const { data: lead } = await supabase.from("crm_leads").select("prazo_entrega").eq("id", leadId).maybeSingle()
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+    const r = await criarEntregaDoGanho(leadId, lead?.prazo_entrega || hoje)
+    if (!r.ok) return { ok: false, erro: r.erro }
+    entregaId = r.dados!.id
+  }
+  if (!entregaId) return { ok: false, erro: "Entrega não informada." }
+
+  const quando = d.quando ? new Date(d.quando).toISOString() : new Date().toISOString()
+  const { data, error } = await supabase.rpc("ent_registrar_retirada", {
+    p_entrega: entregaId, p_tudo: d.tudo, p_itens: d.tudo ? [] : d.itens.filter(i => i.quantidade > 0),
+    p_quem: d.quem.trim(), p_documento: d.documento || null, p_quando: quando, p_obs: d.obs || null,
+  })
+  if (error) {
+    return { ok: false, erro: error.message.includes("ent_registrar_retirada") ? "Falta rodar o SQL da retirada na empresa (20261217000000_entregas_retirada.sql)." : msgErro(error.message) }
+  }
+  const r = data as { erro?: string; concluiu?: boolean; falta?: number }
+  if (r?.erro) return { ok: false, erro: r.erro }
+
+  if (!leadId) {
+    const { data: e } = await supabase.from("ent_entregas").select("lead_id").eq("id", entregaId).maybeSingle()
+    leadId = e?.lead_id || null
+  }
+  if (leadId) {
+    const levou = d.tudo ? "tudo" : "parte do material"
+    await supabase.from("crm_lead_atividades").insert({
+      lead_id: leadId, tipo: "sistema", usuario_id: user.id,
+      descricao: `Cliente retirou ${levou} na empresa (quem levou: ${d.quem.trim()})${r?.concluiu ? " — entrega concluída" : ""}`,
+    })
+    revalidatePath(`/crm/lead/${leadId}`)
+  }
+  revalidatePath("/entregas")
+  revalidatePath("/expedicao")
+  return { ok: true, dados: { concluiu: !!r?.concluiu, falta: Number(r?.falta) || 0 } }
 }
