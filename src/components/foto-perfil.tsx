@@ -13,7 +13,7 @@ export function Avatar({ nome, foto, className }: { nome: string; foto?: string 
     // eslint-disable-next-line @next/next/no-img-element
     <img src={foto} alt={nome} className={cn("h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-white", className)} />
   ) : (
-    <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#d97021] to-[#ff8c42] text-xs font-bold text-white", className)}>
+    <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#d97021] text-xs font-bold text-white", className)}>
       {iniciais}
     </div>
   )

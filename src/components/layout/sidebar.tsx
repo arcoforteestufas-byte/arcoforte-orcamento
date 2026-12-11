@@ -79,8 +79,8 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
   const alertaGrave = !!resumo && resumo.atrasada + resumo.depois_prazo > 0
 
   return (
-    <div className={cn("flex h-full w-72 flex-col border-r border-slate-200 bg-white shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40 transition-[width] duration-200", (recolhivel ? "in-data-[menu=recolhido]:w-[4.75rem]" : ""))}>
-      <div className={cn("flex flex-col items-center justify-center border-b border-slate-200 px-4 py-8 [@media(max-height:760px)]:py-3 bg-gradient-to-b from-slate-50/50 to-transparent", (recolhivel ? "in-data-[menu=recolhido]:px-2 in-data-[menu=recolhido]:py-3" : ""))}>
+    <div className={cn("flex h-full w-72 flex-col border-r border-slate-200 bg-white z-40 transition-[width] duration-200", (recolhivel ? "in-data-[menu=recolhido]:w-[4.75rem]" : ""))}>
+      <div className={cn("flex flex-col items-center justify-center border-b border-slate-200 px-4 py-8 [@media(max-height:760px)]:py-3", (recolhivel ? "in-data-[menu=recolhido]:px-2 in-data-[menu=recolhido]:py-3" : ""))}>
         <div className={cn("w-36 max-h-24 flex items-center justify-center rounded-xl mb-1 text-primary relative min-h-[60px] [@media(max-height:760px)]:min-h-[36px] [@media(max-height:760px)]:w-24", (recolhivel ? "in-data-[menu=recolhido]:w-12 in-data-[menu=recolhido]:min-h-[36px]" : ""))}>
           {settings.logo_url ? (
             <Image
@@ -95,8 +95,8 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
             </div>
           )}
         </div>
-        <span className={cn("font-black text-base tracking-tight text-slate-800", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>{settings.nome_empresa.toUpperCase()}</span>
-        <span className={cn("text-[11px] text-primary uppercase tracking-widest mt-0.5 font-bold [@media(max-height:760px)]:hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>Orçamento</span>
+        <span className={cn("font-black text-base tracking-tight text-slate-800", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>{settings.nome_empresa}</span>
+        <span className={cn("text-[11px] text-primary mt-0.5 font-bold [@media(max-height:760px)]:hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>Orçamento</span>
       </div>
 
       {recolhivel && (
@@ -104,7 +104,7 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
           <button type="button" onClick={alternar}
             aria-label={recolhido ? "Abrir o menu" : "Recolher o menu"} title={recolhido ? "Abrir o menu" : "Recolher o menu (só ícones)"}
             aria-expanded={!recolhido}
-            className="flex items-center gap-2 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950">
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950">
             {recolhido ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
             <span className={(recolhivel ? "in-data-[menu=recolhido]:hidden" : "")}>Recolher menu</span>
           </button>
@@ -129,7 +129,7 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
                   "relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all",
                   (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-0 in-data-[menu=recolhido]:py-3" : ""),
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                    ? "bg-primary text-primary-foreground"
                     : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                 )}
                 onClick={() => onClose?.()}
@@ -156,13 +156,13 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.user_metadata.foto_url} alt={nome} className="h-10 w-10 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
           ) : (
-            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-[#ff8c42] flex items-center justify-center text-white shadow-sm shrink-0">
+            <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-white shadow-sm shrink-0">
               <span className="font-bold text-xs">{nome.substring(0, 2).toUpperCase()}</span>
             </div>
           )}
           <div className={cn("flex flex-col overflow-hidden", (recolhivel ? "in-data-[menu=recolhido]:hidden" : ""))}>
             <span className="text-sm font-bold text-slate-800 leading-tight truncate" title={nome}>{nome}</span>
-            <span className="text-[11px] text-primary font-bold truncate" title={cargo.toUpperCase()}>{cargo.toUpperCase()}</span>
+            <span className="text-xs text-slate-600 truncate" title={cargo}>{cargo}</span>
           </div>
         </div>
         <Button

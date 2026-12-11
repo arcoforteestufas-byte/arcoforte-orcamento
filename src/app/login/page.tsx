@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: Props) {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 relative">
-      <div className="mx-auto grid w-full max-w-[450px] gap-8 bg-white border border-slate-100 p-10 sm:rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] z-10">
+      <div className="mx-auto grid w-full max-w-[450px] gap-8 bg-white border border-slate-100 p-10 sm:rounded-xl shadow-sm z-10">
         
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="flex items-center justify-center mb-2">
@@ -34,23 +34,23 @@ export default async function LoginPage({ searchParams }: Props) {
             )}
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-800">Bem-vindo de volta</h2>
+            <h2 className="text-xl font-bold text-slate-800">Entrar no sistema</h2>
             <p className="text-sm text-slate-500 mt-1">
-              Digite suas credenciais para acessar
+              Use o e-mail e a senha da sua conta ArcoForte.
             </p>
           </div>
         </div>
 
         {message && (
-          <div className="p-4 bg-red-50 text-red-600 rounded-xl text-sm border border-red-100 font-medium text-center shadow-sm">
-            🚨 {message}
+          <div className="p-4 bg-red-50 text-red-600 rounded-lg text-sm border border-red-200 font-medium text-center">
+            {message}
           </div>
         )}
 
         <form action={login} className="grid gap-6">
           <div className="grid gap-2">
-            <Label htmlFor="email" className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Email Corporativo
+            <Label htmlFor="email" className="text-sm font-medium text-slate-700">
+              E-mail
             </Label>
             <div className="relative">
               <Mail className="absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
@@ -60,18 +60,18 @@ export default async function LoginPage({ searchParams }: Props) {
                 type="email"
                 placeholder="seuemail@arcoforte.com.br"
                 required
-                className="pl-10 bg-slate-50 border-transparent focus:bg-white focus:border-[#d97021] focus:ring-[#d97021] h-11 rounded-xl"
+                className="pl-10 bg-slate-50 border-transparent focus:bg-white focus:border-[#d97021] focus:ring-[#d97021] h-11 rounded-lg"
               />
             </div>
           </div>
           
           <div className="grid gap-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="password" className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <Label htmlFor="password" className="text-sm font-medium text-slate-700">
                 Senha
               </Label>
               <Link href="#" className="text-xs font-medium text-[#d97021] hover:underline">
-                Esqueceu?
+                Esqueci a senha
               </Link>
             </div>
             <div className="relative">
@@ -82,13 +82,13 @@ export default async function LoginPage({ searchParams }: Props) {
                 type="password" 
                 placeholder="••••••••"
                 required 
-                className="pl-10 bg-slate-50 border-transparent focus:bg-white focus:border-[#d97021] focus:ring-[#d97021] h-11 rounded-xl"
+                className="pl-10 bg-slate-50 border-transparent focus:bg-white focus:border-[#d97021] focus:ring-[#d97021] h-11 rounded-lg"
               />
             </div>
           </div>
           
-          <Button type="submit" className="w-full h-12 rounded-xl bg-[#d97021] hover:bg-[#c3631b] text-white font-medium text-base gap-2 mt-2 shadow-md shadow-orange-500/20">
-            Acessar Sistema
+          <Button type="submit" className="w-full h-11 rounded-lg bg-[#d97021] hover:bg-[#c3631b] text-white font-medium text-base gap-2 mt-2">
+            Entrar
             <ArrowRight className="h-4 w-4" />
           </Button>
         </form>
@@ -100,7 +100,7 @@ export default async function LoginPage({ searchParams }: Props) {
       
       <div className="absolute bottom-6 w-full text-center">
         <p className="text-xs text-slate-400">
-          © 2026 ArcoForte Orçamento, Todos os direitos reservados.
+          © 2026 ArcoForte
         </p>
       </div>
     </div>

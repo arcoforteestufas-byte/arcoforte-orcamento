@@ -286,7 +286,7 @@ export function PropostaTopicsManager({
         </div>
 
         <div>
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Escopo Global</h3>
+          <h3 className="text-xs font-bold text-slate-400 mb-4">Escopo Global</h3>
           <div className="space-y-4">
             <div className="space-y-1">
               <label className="text-xs font-medium text-slate-500 uppercase">Instagram</label>
@@ -325,7 +325,7 @@ export function PropostaTopicsManager({
         
         {/* IDENTIDADE VISUAL */}
         <div className="mb-10">
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Identidade Visual (PDF)</h3>
+          <h3 className="text-xs font-bold text-slate-500 mb-4">Identidade Visual (PDF)</h3>
           <div className="flex flex-wrap gap-6">
             
             {/* CAPA */}
@@ -400,7 +400,7 @@ export function PropostaTopicsManager({
 
         {/* MODELO WORD (.DOCX) */}
         <div className="mb-10">
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Modelo Word (.docx)</h3>
+          <h3 className="text-xs font-bold text-slate-500 mb-2">Modelo Word (.docx)</h3>
           <p className="text-sm text-slate-500 mb-4">
             Suba um arquivo Word com "tags" (marcadores) nos lugares onde os dados devem entrar, tipo <code className="bg-slate-100 px-1 rounded">{'{cliente_nome}'}</code>.
             Quando esse modelo estiver configurado, toda proposta gerada preenche esse Word automaticamente e disponibiliza pra download.
@@ -480,7 +480,7 @@ export function PropostaTopicsManager({
         {/* VISIBILIDADE DAS SEÇÕES */}
         <div className="mb-10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Visibilidade das Seções por Padrão</h3>
+            <h3 className="text-xs font-bold text-slate-500">Visibilidade das Seções por Padrão</h3>
             <Dialog>
               <DialogTrigger render={<Button variant="ghost" size="sm" className="h-8 text-primary hover:text-primary hover:bg-primary/10 gap-1 text-xs px-2" />}>
                 <Edit className="w-3 h-3" />
@@ -507,7 +507,7 @@ export function PropostaTopicsManager({
 
         {/* FRASE FINAL */}
         <div>
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Frase Final de Destaque</h3>
+          <h3 className="text-xs font-bold text-slate-500 mb-4">Frase Final de Destaque</h3>
           <Input 
             value={fraseFinal}
             onChange={e => setFraseFinal(e.target.value)}

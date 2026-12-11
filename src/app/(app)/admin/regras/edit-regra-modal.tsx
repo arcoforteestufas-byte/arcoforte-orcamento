@@ -519,7 +519,7 @@ export function EditRegraModal({ isOpen, onClose, regra, posicoes, produtos }: E
                 <Button 
                   type="button"
                   onClick={runSimulation}
-                  className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold h-9 text-xs mb-3 shadow-md"
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 text-xs mb-3 shadow-md"
                 >
                   <Play className="h-4 w-4 mr-1.5" />
                   Calcular / Testar Regra Agora

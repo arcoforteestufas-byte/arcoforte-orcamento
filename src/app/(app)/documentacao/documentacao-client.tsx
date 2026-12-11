@@ -254,7 +254,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
           }}
           className={`cursor-pointer rounded-2xl border-2 p-5 transition-all shadow-sm ${
             manualAtivo === "humano"
-              ? "border-[#d97021] bg-gradient-to-br from-amber-50/90 via-orange-50/40 to-white ring-2 ring-[#d97021]/20 shadow-md"
+              ? "border-[#d97021] bg-orange-50/60 ring-2 ring-[#d97021]/20 shadow-md"
               : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 opacity-80"
           } ${isEditing ? "pointer-events-none opacity-60" : ""}`}
         >
@@ -295,7 +295,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
           }}
           className={`cursor-pointer rounded-2xl border-2 p-5 transition-all shadow-sm ${
             manualAtivo === "tecnico"
-              ? "border-purple-600 bg-gradient-to-br from-purple-50/90 via-indigo-50/40 to-white ring-2 ring-purple-600/20 shadow-md"
+              ? "border-purple-600 bg-purple-50/60 ring-2 ring-purple-600/20 shadow-md"
               : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 opacity-80"
           } ${isEditing ? "pointer-events-none opacity-60" : ""}`}
         >
@@ -337,8 +337,8 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
           <div className="flex items-start gap-4">
             <div className={`p-3 rounded-xl text-white shadow-md shrink-0 ${
               manualAtivo === "humano"
-                ? "bg-gradient-to-br from-[#d97021] to-amber-700"
-                : "bg-gradient-to-br from-purple-600 to-indigo-800"
+                ? "bg-[#d97021]"
+                : "bg-purple-700"
             }`}>
               {manualAtivo === "humano" ? <BookOpen className="h-7 w-7" /> : <Code2 className="h-7 w-7" />}
             </div>
@@ -383,7 +383,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
             {manualAtivo === "tecnico" && (
               <Button
                 onClick={handleCopiarParaClaude}
-                className="gap-2 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-800 text-white font-bold shadow-md h-9 text-xs"
+                className="gap-2 bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-md h-9 text-xs"
               >
                 {copiouClaude ? <Check className="h-4 w-4 text-white" /> : <Sparkles className="h-4 w-4" />}
                 {copiouClaude ? "Copiado para o Claude!" : "Copiar para o Claude Desktop"}
@@ -516,7 +516,7 @@ Por favor, atue como o engenheiro sênior da ArcoForte. Quando sugerir ou atuali
             <Card className="sticky top-6 border-slate-200 shadow-sm">
               <CardHeader className="pb-3 border-b bg-slate-50/70">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                  <CardTitle className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                     <ListTree className="h-4 w-4 text-primary" />
                     Índice do Manual
                   </CardTitle>

@@ -144,7 +144,7 @@ export default async function OrcamentoViewPage({ params }: { params: Promise<{ 
               </CardDescription>
             </div>
             <div className="flex flex-col items-end gap-2">
-              <Badge variant="outline" className="bg-orange-50 text-orange-600 border-orange-200 uppercase tracking-wider">
+              <Badge variant="outline" className="bg-orange-50 text-orange-600 border-orange-200">
                 {orcamento.status}
               </Badge>
               {!somenteLeitura && <CompletarClienteDialog clienteId={orcamento.cliente_id} cliente={orcamento.clientes} />}

@@ -197,7 +197,7 @@ export function CalculadoraFrete({
       </div>
 
       {/* Resultado */}
-      <div className="rounded-xl border bg-gradient-to-br from-slate-900 to-slate-800 p-4 text-white shadow-sm">
+      <div className="rounded-xl border bg-slate-900 p-4 text-white shadow-sm">
         {!uf || !cidade ? (
           <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 text-center text-sm text-white/60">
             <Calculator className="h-8 w-8 opacity-50" /> Escolha a cidade de entrega para calcular.
@@ -210,7 +210,7 @@ export function CalculadoraFrete({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-[11px] uppercase tracking-widest text-white/50">Frete sugerido</div>
+                <div className="text-[11px] text-white/50">Frete sugerido</div>
                 <div className="text-3xl font-bold tabular-nums">{brl.format(calc.valor)}</div>
               </div>
               {calculando && <Loader2 className="h-4 w-4 animate-spin text-white/60" />}

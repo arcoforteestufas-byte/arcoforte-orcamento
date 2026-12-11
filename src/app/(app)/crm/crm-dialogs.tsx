@@ -61,7 +61,7 @@ export function GanhoDialog({ alvo, onFechar, onFeito }: {
     const r = await marcarGanho(alvo.leadId, alvo.etapaId, escolhidos, prazo)
     setSalvando(false)
     if (!r.ok) return toast.error(r.erro)
-    toast.success("Venda ganha! 🎉 A entrega foi para a logística programar.")
+    toast.success("Venda ganha. A entrega foi para a logística programar.")
     if (r.dados?.aviso) toast.warning(r.dados.aviso, { duration: 10000 })
     onFeito()
   }

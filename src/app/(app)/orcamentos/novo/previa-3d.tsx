@@ -115,7 +115,7 @@ export function Previa3D({ params, aberta, setAberta, encaixada }: {
       : "fixed bottom-40 right-3 z-40 h-[260px] w-[calc(100vw-1.5rem)] sm:w-[420px] md:bottom-6 md:right-6 md:h-[320px]"
   return (
     <div className={`${classe} flex flex-col overflow-hidden rounded-2xl border bg-background shadow-xl`}>
-      <div className="flex items-center gap-2 border-b bg-gradient-to-r from-orange-50 to-transparent px-3 py-1.5">
+      <div className="flex items-center gap-2 border-b bg-slate-50 px-3 py-1.5">
         <Box className="h-4 w-4 text-[#d97021]" />
         <span className="flex-1 truncate text-sm font-semibold">
           Estufa em 3D

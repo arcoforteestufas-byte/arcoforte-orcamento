@@ -42,7 +42,7 @@ export function inferirTipoDocumento(documento?: string | null): "CNPJ" | "CPF" 
 
 function SecaoTitulo({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
+    <h3 className="text-xs font-semibold text-slate-500 mb-3">
       {children}
     </h3>
   )

@@ -256,7 +256,7 @@ export function UsersManager() {
 
             {form.cargo === 'Vendedor' && (
               <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Leads no CRM</div>
+                <div className="text-xs font-semibold text-slate-600">Leads no CRM</div>
                 <p className="text-xs text-slate-500">Por padrão o vendedor vê só os leads dele. Entregas, ele vê todas.</p>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#d97021]" checked={form.crm_ver_todos}

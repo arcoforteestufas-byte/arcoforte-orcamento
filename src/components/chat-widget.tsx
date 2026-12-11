@@ -94,7 +94,7 @@ export function ChatWidget() {
       {isOpen && (
         <div className="bg-background/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-[0_20px_50px_rgb(0,0,0,0.15)] w-[calc(100vw-32px)] sm:w-[380px] h-[75vh] max-h-[600px] flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
           {/* Header */}
-          <div className="bg-gradient-to-r from-primary to-[#ff8c42] text-primary-foreground px-4 py-3 flex items-center justify-between shadow-sm z-10">
+          <div className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between shadow-sm z-10">
             <div className="flex items-center gap-2">
               <div className="bg-white/20 p-1.5 rounded-full backdrop-blur-sm">
                 <Bot size={18} />

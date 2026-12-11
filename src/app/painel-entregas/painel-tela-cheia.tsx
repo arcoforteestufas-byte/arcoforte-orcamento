@@ -306,7 +306,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
       {/* TOPO */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start justify-between gap-3 p-4">
         <div className={`pointer-events-auto flex items-center gap-3 rounded-2xl px-4 py-3 ${vidro}`}>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 shadow-lg"><Truck className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d97021]"><Truck className="h-5 w-5" /></span>
           <div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">ArcoForte · Entregas</div>
             <div className="flex items-baseline gap-2">
@@ -478,7 +478,7 @@ export function PainelTelaCheia({ painel }: { painel: EntPainel }) {
                         <span className="tabular-nums font-semibold">{n}</span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-orange-600 to-amber-400 transition-all" style={{ width: `${(n / maxUf) * 100}%` }} />
+                        <div className="h-full rounded-full bg-[#d97021] transition-all" style={{ width: `${(n / maxUf) * 100}%` }} />
                       </div>
                     </button>
                   ))}

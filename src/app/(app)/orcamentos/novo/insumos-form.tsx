@@ -235,7 +235,6 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
       <div className="flex min-w-0 flex-col gap-6">
         {/* Cliente e tabela */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
-          <div className="h-1 w-full bg-gradient-to-r from-[#d97021] to-[#ff9e5e]" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800"><User className="h-5 w-5 text-[#d97021]" /> Cliente</CardTitle>
           </CardHeader>
@@ -278,7 +277,6 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 
         {/* Adicionar produtos */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
-          <div className="h-1 w-full bg-gradient-to-r from-slate-700 to-slate-900" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800"><PackagePlus className="h-5 w-5 text-slate-700" /> Adicionar itens</CardTitle>
             <CardDescription>Busque pelo nome ou código: plástico filme, tela ou qualquer produto do catálogo.</CardDescription>
@@ -335,7 +333,6 @@ export function InsumosForm({ produtos, clientes, tabelasPreco = [], orcamentoIn
 
         {/* Itens */}
         <Card className="overflow-hidden border-slate-200 shadow-sm">
-          <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-emerald-700" />
           <CardHeader className="border-b border-slate-100 pb-4">
             <CardTitle className="flex items-center gap-2 text-xl text-slate-800">
               <ShoppingCart className="h-5 w-5 text-emerald-600" /> Itens do orçamento

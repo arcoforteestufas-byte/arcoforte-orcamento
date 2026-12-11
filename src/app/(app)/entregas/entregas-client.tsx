@@ -190,9 +190,9 @@ export function EntregasClient({ painel, vendas = [], novaDoLead, abaInicial }: 
           {kpis.map(k => (
             <button key={k.r} onClick={k.acao} disabled={!k.acao}
               className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-3 text-left ring-1 ring-white/10 transition-colors enabled:hover:bg-white/10">
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${k.c} shadow`}><k.i className="h-5 w-5" /></span>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10`}><k.i className="h-5 w-5" /></span>
               <div className="min-w-0">
-                <div className="text-[11px] uppercase tracking-wide text-white/60 truncate">{k.r}</div>
+                <div className="text-[11px] text-white/60 truncate">{k.r}</div>
                 <div className="text-xl font-bold leading-tight">{k.v}</div>
                 {k.extra && <div className="text-[11px] text-white/50">{k.extra}</div>}
               </div>
@@ -297,7 +297,7 @@ function AbaRotas({ painel, dataDaEntrega, onSolicitar }: {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border bg-gradient-to-r from-orange-50 via-background to-background p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d97021] text-white"><Handshake className="h-5 w-5" /></span>
           <div>
@@ -519,7 +519,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
         <b>${escaparHtml(e.destinatario)}</b><br/>
         ${escaparHtml([e.cidade, e.uf].filter(Boolean).join(" - "))}${e.distancia_km != null ? ` · ${escaparHtml(formatarKm(e.distancia_km))}` : ""}<br/>
         <span style="color:${st.cor};font-weight:600">${st.rotulo}</span>${d ? ` · ${escaparHtml(formatarData(d))}` : ""}<br/>
-        ${v ? `🚚 ${escaparHtml(v.placa)}${mot(vg?.motorista_id) ? " · " + escaparHtml(mot(vg?.motorista_id)!.nome) : ""}<br/>` : ""}
+        ${v ? `${escaparHtml(v.placa)}${mot(vg?.motorista_id) ? " · " + escaparHtml(mot(vg?.motorista_id)!.nome) : ""}<br/>` : ""}
         ${e.descricao_carga ? `<span style="color:#64748b">${escaparHtml(e.descricao_carga)}</span><br/>` : ""}
         ${vg ? `<a href="/entregas/viagem/${vg.id}" style="color:#d97021;font-weight:600">Abrir viagem →</a>` : ""}
       </div>`,
@@ -535,7 +535,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
       return {
         id: v.id, lat: v.ultima_lat!, lng: v.ultima_lng!, cor: ve?.cor || "#2563eb", placa: ve?.placa || "Caminhão",
         recente: posicaoRecente(v.ultima_posicao_em),
-        popupHtml: `<div style="font:13px system-ui"><b>🚚 ${escaparHtml(ve?.placa || "Caminhão")}</b><br/>${escaparHtml(mot(v.motorista_id)?.nome || "")}<br/>
+        popupHtml: `<div style="font:13px system-ui"><b>${escaparHtml(ve?.placa || "Caminhão")}</b><br/>${escaparHtml(mot(v.motorista_id)?.nome || "")}<br/>
           Última posição: ${escaparHtml(quando)}${posicaoRecente(v.ultima_posicao_em) ? "" : " (desatualizada)"}<br/>
           <a href="/entregas/viagem/${v.id}" style="color:#d97021;font-weight:600">Abrir viagem →</a></div>`,
       }
@@ -674,7 +674,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
                           <span className="text-muted-foreground"> · {[a.proxima.cidade, a.proxima.uf].filter(Boolean).join(" - ")}{a.kmProxima != null ? ` · ~${a.kmProxima} km` : ""}</span></>
                       ) : <span className="font-semibold text-emerald-700">✓ Todas entregues · voltando</span>}
                     </div>
-                    {a.v.posicao_cidade && <div className="mt-0.5 truncate text-xs text-muted-foreground">📍 {a.v.posicao_cidade}</div>}
+                    {a.v.posicao_cidade && <div className="mt-0.5 truncate text-xs text-muted-foreground">{a.v.posicao_cidade}</div>}
                   </button>
                 )
               })}
@@ -689,7 +689,7 @@ function AbaMapa({ painel, dataDaEntrega, onEditar }: {
           <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS_ENTREGA.a_programar.cor }} /> A programar</span>
           <span>Programadas / em rota: cor do caminhão</span>
           <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS_ENTREGA.entregue.cor }} /> Entregue</span>
-          <span>🚚 posição ao vivo (atualiza a cada 30 s) · linha tracejada = para onde o caminhão está indo agora</span>
+          <span>Posição ao vivo (atualiza a cada 30 s) · linha tracejada = para onde o caminhão está indo agora</span>
           {semPonto > 0 && <span className="text-amber-700">{semPonto} entrega(s) sem local no mapa</span>}
         </div>
       </div>
@@ -1404,7 +1404,7 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
           <button key={r} onClick={() => setFiltro(ativo ? "sem" : r)} title={RISCO_PRAZO[r].dica}
             className={cn("rounded-xl border bg-background p-3 text-left shadow-sm transition-colors hover:bg-muted/50",
               ativo && "ring-2 ring-[#d97021]", n > 0 && (r === "atrasada" || r === "depois_prazo") && "border-red-300")}>
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{RISCO_PRAZO[r].rotulo}</div>
+            <div className="text-[11px] font-medium text-muted-foreground">{RISCO_PRAZO[r].rotulo}</div>
             <div className={cn("text-2xl font-bold", n ? cor : "text-muted-foreground/50")}>{n}</div>
             <div className="text-[11px] leading-tight text-muted-foreground">
               {r === "risco" ? `até ${ALERTA_PRAZO_DIAS} dias e sem viagem` : r === "depois_prazo" ? "viagem chega depois do prazo" : r === "atrasada" ? "prazo já passou" : "lead ganho sem data"}
@@ -1413,7 +1413,7 @@ function AbaVendas({ vendas, painel, riscos, filtro, setFiltro, onProgramar }: {
         )
       })}
       <div className="col-span-2 flex flex-col justify-between gap-2 rounded-xl border bg-background p-3 shadow-sm lg:col-span-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">No prazo</div>
+        <div className="text-[11px] font-medium text-muted-foreground">No prazo</div>
         <div className="text-2xl font-bold text-emerald-600">{qtdRisco("ok")}</div>
         <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={copiarAlerta}><Copy className="h-3 w-3" /> Copiar alerta p/ WhatsApp</Button>
       </div>

@@ -1123,7 +1123,6 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     <div className={`grid gap-6 pb-36 md:pb-0 ${dividir ? "lg:grid-cols-2" : "md:grid-cols-[2fr_1fr]"}`}>
       <div className="flex flex-col gap-6">
         <Card className="shadow-sm border-slate-200 overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-[#d97021] to-[#ff9e5e]" />
           <CardHeader className="bg-white pb-4 border-b border-slate-100">
             <div className="flex items-center justify-between">
               <div>
@@ -1253,7 +1252,6 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
         </Card>
 
         <Card className="shadow-sm border-slate-200 overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-slate-700 to-slate-900" />
           <CardHeader className="bg-white pb-4 border-b border-slate-100">
             <CardTitle className="text-xl text-slate-800 flex items-center gap-2">
               <Ruler className="h-5 w-5 text-slate-700" />
@@ -1265,7 +1263,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
             {/* Primeira Linha: Largura, Comprimento e Altura */}
             <div className="grid gap-6 grid-cols-1 md:grid-cols-3">
               <div className="grid gap-2 content-start">
-                <Label htmlFor="campo-largura-estufa" className="font-bold text-slate-800 uppercase text-xs">Largura da Estufa (m) *</Label>
+                <Label htmlFor="campo-largura-estufa" className="text-sm font-semibold text-slate-800">Largura da Estufa (m) *</Label>
                 <Input 
                   id="campo-largura-estufa"
                   type="number"
@@ -1310,7 +1308,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
               </div>
 
               <div className="grid gap-2 content-start">
-                <Label htmlFor="campo-comprimento-estufa" className="font-bold text-slate-800 uppercase text-xs">Comprimento da Estufa (m) *</Label>
+                <Label htmlFor="campo-comprimento-estufa" className="text-sm font-semibold text-slate-800">Comprimento da Estufa (m) *</Label>
                 <Input 
                   id="campo-comprimento-estufa"
                   type="number"
@@ -1341,7 +1339,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const opcoes = ordenarOpcoesNumericas(opcoesRaw)
                 return (
                   <div className="grid gap-2 content-start">
-                    <Label htmlFor="campo-pe-direito" className="font-bold text-slate-800 uppercase text-xs">Altura / Pé-Direito (m) *</Label>
+                    <Label htmlFor="campo-pe-direito" className="text-sm font-semibold text-slate-800">Altura / Pé-Direito (m) *</Label>
                     <Select
                       value={paramsForm['pe_direito']?.toString() || ''}
                       onValueChange={(val) => {
@@ -1380,7 +1378,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const rotuloModulos = paramModulos?.rotulo || 'Número de Módulos'
                 return (
                   <div className="grid gap-2 content-start">
-                    <Label htmlFor="campo-n-modulos" className="font-bold text-slate-800 uppercase text-xs">{rotuloModulos} *</Label>
+                    <Label htmlFor="campo-n-modulos" className="text-sm font-semibold text-slate-800">{rotuloModulos} *</Label>
                     <Input 
                       id="campo-n-modulos"
                       type="number"
@@ -1418,7 +1416,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const opcoes = ordenarOpcoesNumericas(opcoesRaw)
                 return (
                   <div className="grid gap-2 content-start">
-                    <Label htmlFor="campo-largura-modulo" className="font-bold text-slate-800 uppercase text-xs">{paramLargura.rotulo} *</Label>
+                    <Label htmlFor="campo-largura-modulo" className="text-sm font-semibold text-slate-800">{paramLargura.rotulo} *</Label>
                     <Select
                       value={paramsForm['largura_modulo']?.toString() || ''}
                       onValueChange={(val) => {
@@ -1470,7 +1468,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const opcoes = ordenarOpcoesNumericas(opcoesRaw)
                 return (
                   <div className="grid gap-2 content-start">
-                    <Label htmlFor="campo-vao" className="font-bold text-slate-800 uppercase text-xs">{paramVao.rotulo} *</Label>
+                    <Label htmlFor="campo-vao" className="text-sm font-semibold text-slate-800">{paramVao.rotulo} *</Label>
                     <Select
                       value={paramsForm['vao']?.toString() || ''}
                       onValueChange={(val) => {
@@ -1515,7 +1513,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                   {vaoError}
                 </div>
                 <div className="grid gap-2 sm:w-1/3">
-                  <Label htmlFor="campo-vao-ultimo" className="font-bold text-orange-900 uppercase text-xs">Tamanho do último vão (m) *</Label>
+                  <Label htmlFor="campo-vao-ultimo" className="text-sm font-semibold text-orange-900">Tamanho do último vão (m) *</Label>
                   <Input 
                     id="campo-vao-ultimo"
                     type="number"
@@ -1543,7 +1541,6 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
         </Card>
 
         <Card className="shadow-sm border-slate-200 overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-slate-400 to-slate-600" />
           <CardHeader className="bg-white pb-4 border-b border-slate-100">
             <CardTitle className="text-xl text-slate-800 flex items-center gap-2">
               <Settings2 className="h-5 w-5 text-slate-600" />
@@ -1655,7 +1652,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     </div>
                     {paramsForm['fixacao_inferior'] && tipoFixacaoInferior && (
                       <div className="grid gap-2 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[600px] max-w-full">
-                        <Label htmlFor="campo-tipo-fixacao-inferior" className="uppercase text-xs font-semibold text-slate-600">
+                        <Label htmlFor="campo-tipo-fixacao-inferior" className="text-sm font-medium text-slate-700">
                           {tipoFixacaoInferior.rotulo} *
                         </Label>
                         <Select 
@@ -1711,7 +1708,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     {paramsForm['master_travamentos_x'] && (
                       <div className="grid gap-4 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[300px] max-w-full">
                         <div className="grid gap-2">
-                          <Label htmlFor="campo-travamentos-x" className="uppercase text-xs font-semibold text-slate-600">Quantos X por linha? *</Label>
+                          <Label htmlFor="campo-travamentos-x" className="text-sm font-medium text-slate-700">Quantos X por linha? *</Label>
                           <Input 
                             id="campo-travamentos-x"
                             type="number"
@@ -1781,7 +1778,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     </div>
                     {paramsForm['master_modelo_cabo'] && (
                       <div className="grid gap-3 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[600px] max-w-full">
-                        <Label className="uppercase text-xs font-semibold text-slate-600 mb-1">Em quais lugares vai o cabo de aço? (Selecione um ou mais)</Label>
+                        <Label className="text-sm font-medium text-slate-700 mb-1">Em quais lugares vai o cabo de aço? (Selecione um ou mais)</Label>
                         
                         <div className="flex items-center space-x-2 mb-2 pb-3 border-b border-slate-200">
                           <Checkbox 
@@ -1839,7 +1836,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     {paramsForm['master_tipo_cobertura'] && (
                       <div className="grid gap-4 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[600px] max-w-full">
                         <div className="grid gap-2">
-                          <Label htmlFor="campo-tipo-cobertura" className="uppercase text-xs font-semibold text-slate-600">Qual o tipo de cobertura?</Label>
+                          <Label htmlFor="campo-tipo-cobertura" className="text-sm font-medium text-slate-700">Qual o tipo de cobertura?</Label>
                           <Select 
                             value={paramsForm['tipo_cobertura']?.toString() || ''}
                             onValueChange={(val) => {
@@ -1861,7 +1858,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
 
                         {showProducts && (
                           <div className="grid gap-2 pt-2 border-t border-slate-200">
-                            <Label htmlFor="campo-produto-cobertura" className="uppercase text-xs font-semibold text-slate-600">
+                            <Label htmlFor="campo-produto-cobertura" className="text-sm font-medium text-slate-700">
                               {isFilme ? 'Qual Filme / Plástico?' : 'Qual Tela?'}
                             </Label>
                             <ProdutoSelectComBusca
@@ -1935,7 +1932,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     {param.nome_tecnico === 'fechamento_lateral' && paramsForm['fechamento_lateral'] && (
                       <div className="grid gap-4 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[600px] max-w-full">
                         <div className="grid gap-2">
-                          <Label htmlFor="campo-tipo-fechamento-material" className="uppercase text-xs font-semibold text-slate-600">O que será usado no fechamento lateral?</Label>
+                          <Label htmlFor="campo-tipo-fechamento-material" className="text-sm font-medium text-slate-700">O que será usado no fechamento lateral?</Label>
                           <Select 
                             value={paramsForm['tipo_fechamento_material']?.toString() || ''}
                             onValueChange={(val) => {
@@ -1967,7 +1964,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                         {paramsForm['tipo_fechamento_material'] && (
                           <>
                             <div className="grid gap-2 pt-2 border-t border-slate-200">
-                              <Label htmlFor="campo-produto-fechamento" className="uppercase text-xs font-semibold text-slate-600">
+                              <Label htmlFor="campo-produto-fechamento" className="text-sm font-medium text-slate-700">
                                 {paramsForm['tipo_fechamento_material'] === 'filme' ? 'Qual Filme / Plástico?' : 'Qual Tela?'}
                               </Label>
                               <ProdutoSelectComBusca
@@ -1988,7 +1985,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
 
                             {paramsForm['tipo_fechamento_material'] === 'tela' && (
                               <div className="grid gap-2 pt-2 border-t border-slate-200">
-                                <Label htmlFor="campo-tela-largura-rolo" className="uppercase text-xs font-semibold text-slate-600">
+                                <Label htmlFor="campo-tela-largura-rolo" className="text-sm font-medium text-slate-700">
                                   Largura do rolo da tela escolhida (m)
                                 </Label>
                                 <Input
@@ -2042,7 +2039,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                                     <div className="grid gap-3 pl-6">
                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="grid gap-1.5">
-                                          <Label htmlFor="campo-divisas-frente" className="uppercase text-xs font-semibold text-slate-600">
+                                          <Label htmlFor="campo-divisas-frente" className="text-sm font-medium text-slate-700">
                                             Quantas divisas na FRENTE?
                                           </Label>
                                           <Input
@@ -2062,7 +2059,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                                           </span>
                                         </div>
                                         <div className="grid gap-1.5">
-                                          <Label htmlFor="campo-divisas-fundo" className="uppercase text-xs font-semibold text-slate-600">
+                                          <Label htmlFor="campo-divisas-fundo" className="text-sm font-medium text-slate-700">
                                             Quantas divisas no FUNDO?
                                           </Label>
                                           <Input
@@ -2094,7 +2091,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                             {((Number(paramsForm['divisas_frente']) || 0) > 0 ||
                               (Number(paramsForm['divisas_fundo']) || 0) > 0) && (
                               <div className="grid gap-2 pt-2 border-t border-slate-200">
-                                <Label className="uppercase text-xs font-semibold text-slate-600">
+                                <Label className="text-sm font-medium text-slate-700">
                                   Perfil nas divisas da frente e do fundo:
                                 </Label>
                                 <p className="text-[11px] text-slate-500 -mt-1">1 perfil em cada divisa da frente e do fundo. O perfil dos postes do arco de divisa é escolhido em "Tem Arco de Divisa?".</p>
@@ -2122,7 +2119,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
 
                             <div className="grid gap-3 pt-2 border-t border-slate-200">
                               <div className="grid gap-2">
-                                <Label className="uppercase text-xs font-semibold text-slate-600">
+                                <Label className="text-sm font-medium text-slate-700">
                                   Material da meia lua (arcos frontais):
                                 </Label>
                                 <Select
@@ -2149,7 +2146,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                               {paramsForm['meia_lua_material'] &&
                                 paramsForm['meia_lua_material'] !== paramsForm['tipo_fechamento_material'] && (
                                 <div className="grid gap-2">
-                                  <Label className="uppercase text-xs font-semibold text-slate-600">
+                                  <Label className="text-sm font-medium text-slate-700">
                                     {paramsForm['meia_lua_material'] === 'filme' ? 'Qual filme da meia lua?' : 'Qual tela da meia lua?'}
                                   </Label>
                                   <ProdutoSelectComBusca
@@ -2175,7 +2172,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     {param.nome_tecnico === 'arco_divisa' && paramsForm['arco_divisa'] && (
                       <div className="grid gap-4 mt-4 ml-6 p-4 bg-slate-50 border border-slate-200 rounded-md w-full md:w-[600px] max-w-full">
                         <div className="grid gap-2">
-                          <Label htmlFor="campo-n-divisas-por-modulo" className="uppercase text-xs font-semibold text-slate-600">Quantos arcos de divisa por módulo? *</Label>
+                          <Label htmlFor="campo-n-divisas-por-modulo" className="text-sm font-medium text-slate-700">Quantos arcos de divisa por módulo? *</Label>
                           <Input 
                             id="campo-n-divisas-por-modulo"
                             type="number"
@@ -2241,7 +2238,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                         {anticamaraConfig.map((item, index) => (
                           <div key={item.id} className="flex flex-col sm:flex-row items-start gap-4 relative pr-12">
                             <div className="grid gap-2 flex-1 w-full">
-                              <Label htmlFor={`campo-anticamara-qtd-${index}`} className="uppercase text-[10px] font-semibold text-slate-600">Quantidade de Anticâmaras *</Label>
+                              <Label htmlFor={`campo-anticamara-qtd-${index}`} className="text-xs font-medium text-slate-700">Quantidade de Anticâmaras *</Label>
                               <Input 
                                 id={`campo-anticamara-qtd-${index}`}
                                 type="number"
@@ -2266,7 +2263,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                               {renderErroCampo(`anticamara_qtd_${index}`)}
                             </div>
                             <div className="grid gap-2 flex-[2] w-full">
-                              <Label htmlFor={`campo-anticamara-modelo-${index}`} className="uppercase text-[10px] font-semibold text-slate-600">Qual o modelo da anticâmara? *</Label>
+                              <Label htmlFor={`campo-anticamara-modelo-${index}`} className="text-xs font-medium text-slate-700">Qual o modelo da anticâmara? *</Label>
                               <Select 
                                 value={item.modelo}
                                 onValueChange={(val) => {
@@ -2335,7 +2332,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const permite100x50 = Number(paramsForm['pe_direito']) !== 2
                 return (
                   <div key="tipo_poste" className="grid gap-2">
-                    <Label className="uppercase text-xs font-semibold text-slate-600">{param.rotulo}</Label>
+                    <Label className="text-sm font-medium text-slate-700">{param.rotulo}</Label>
                     <Select 
                       value={paramsForm['tipo_poste']?.toString() || '100X50 GALVANIZADO'}
                       onValueChange={(val) => handleParamChange('tipo_poste', val)}
@@ -2392,7 +2389,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                     : `Igual aos postes da lateral (${lateral75 ? '75x40' : '100x50'})`
                 return (
                   <div key="tipo_poste_central" className="grid gap-2 content-start">
-                    <Label className="uppercase text-xs font-semibold text-slate-600">{param.rotulo}</Label>
+                    <Label className="text-sm font-medium text-slate-700">{param.rotulo}</Label>
                     {semCentral75 ? (
                       <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
                         100x50 Galvanizado (não existe poste central 75x40 com pé-direito de {pdCentral} m)
@@ -2425,7 +2422,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                           : arcoAtual === 'SIMPLES' ? (largura === 10 ? '2 por arco' : '1 por arco') : arcoAtual ? '2 por arco' : '1 no simples, 2 no duplo e no lanternim'
                       return (
                         <div className="mt-2 grid gap-1.5">
-                          <Label htmlFor="campo-postes-topo" className="uppercase text-xs font-semibold text-slate-600">Postes de topo por arco frontal</Label>
+                          <Label htmlFor="campo-postes-topo" className="text-sm font-medium text-slate-700">Postes de topo por arco frontal</Label>
                           <Select value={escolhido || 'AUTO'} onValueChange={(val) => handleParamChange('postes_topo_por_arco', !val || val === 'AUTO' ? '' : val)}>
                             <SelectTrigger id="campo-postes-topo" className="w-full bg-white">
                               <SelectValue>{escolhido ? `${escolhido} ${escolhido === '1' ? 'poste' : 'postes'} por arco` : `Automático (${padrao})`}</SelectValue>
@@ -2452,7 +2449,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                 const obrigatorio = param.nome_tecnico === 'tipo_arco' || param.nome_tecnico === 'calha_lateral'
                 return (
                   <div key={param.nome_tecnico} className="grid gap-2 content-start">
-                    <Label htmlFor={`campo-${param.nome_tecnico}`} className="uppercase text-xs font-semibold text-slate-600">
+                    <Label htmlFor={`campo-${param.nome_tecnico}`} className="text-sm font-medium text-slate-700">
                       {param.rotulo}{obrigatorio ? ' *' : ''}
                     </Label>
                     <Select
@@ -2503,7 +2500,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                             <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
                               {arcosModulosForm.map((arco, i) => (
                                 <div key={i} className="grid gap-1 rounded-md border border-slate-200 bg-white p-2 shadow-xs">
-                                  <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Módulo {i + 1}</span>
+                                  <span className="text-xs font-medium text-slate-600">Módulo {i + 1}</span>
                                   <Select value={arco} onValueChange={(val) => { if (val) mudarArcoDoModulo(i, val) }}>
                                     <SelectTrigger aria-label={`Arco do módulo ${i + 1}`} className="h-8 w-full min-w-0 bg-white text-xs font-medium">
                                       <SelectValue placeholder="Selecione..." />
@@ -2535,7 +2532,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
 
               return (
                 <div key={param.nome_tecnico} className="grid gap-2 content-start">
-                  <Label htmlFor={`campo-${param.nome_tecnico}`} className="uppercase text-xs font-semibold text-slate-600">{param.rotulo}</Label>
+                  <Label htmlFor={`campo-${param.nome_tecnico}`} className="text-sm font-medium text-slate-700">{param.rotulo}</Label>
                   <Input 
                     id={`campo-${param.nome_tecnico}`}
                     type={param.tipo === 'numero' ? 'number' : 'text'} 
@@ -2582,7 +2579,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                   {portasConfig.map((porta, index) => (
                     <div key={porta.id} className="flex flex-col sm:flex-row items-start gap-4 relative pr-12">
                       <div className="grid gap-2 flex-1 w-full">
-                        <Label htmlFor={`campo-porta-qtd-${index}`} className="uppercase text-[10px] font-semibold text-slate-600">Quantas Portas? *</Label>
+                        <Label htmlFor={`campo-porta-qtd-${index}`} className="text-xs font-medium text-slate-700">Quantas Portas? *</Label>
                         <Input 
                           id={`campo-porta-qtd-${index}`}
                           type="number"
@@ -2607,7 +2604,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                         {renderErroCampo(`porta_qtd_${index}`)}
                       </div>
                       <div className="grid gap-2 flex-[2] w-full">
-                        <Label htmlFor={`campo-porta-tipo-${index}`} className="uppercase text-[10px] font-semibold text-slate-600">Qual o modelo da porta? *</Label>
+                        <Label htmlFor={`campo-porta-tipo-${index}`} className="text-xs font-medium text-slate-700">Qual o modelo da porta? *</Label>
                         <Select 
                           value={porta.tipo}
                           onValueChange={(val) => {
@@ -2695,7 +2692,6 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
 
         {resultado.length > 0 && (
           <Card className="shadow-sm border-slate-200 overflow-hidden">
-            <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-emerald-700" />
             <CardHeader className="bg-white pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-xl text-slate-800 flex items-center gap-2">
@@ -3035,7 +3031,7 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
               )}
             </div>
           </CardContent>
-          <CardFooter className="pt-6 hidden md:flex">
+          <CardFooter className="pt-6 hidden md:flex border-zinc-800 bg-transparent">
             <div className="grid w-full grid-cols-2 gap-2">
                 <Button variant="outline" className="gap-2 border-zinc-600 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:text-white" onClick={() => handleSalvarOrcamento(false)} disabled={isLoading || salvoSemAlteracoes}>
                   {salvoSemAlteracoes ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}

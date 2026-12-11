@@ -361,8 +361,8 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
       <div className="flex overflow-x-auto rounded-xl border bg-background divide-x shrink-0">
         {kpis.map(k => (
           <div key={k.rotulo} className="min-w-[150px] flex-1 px-4 py-2.5" title={k.dica}>
-            <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              <k.icone className="h-4 w-4" />{k.rotulo}
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              {k.rotulo}
             </div>
             <div className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">{k.valor}</div>
             {k.extra && <div className="text-xs text-muted-foreground truncate">{k.extra}</div>}

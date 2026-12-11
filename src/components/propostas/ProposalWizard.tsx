@@ -195,7 +195,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
             <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Informações da Capa e Contato</h2>
 
             <div>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Vendedor</h3>
+              <h3 className="text-sm font-semibold text-slate-500 mb-3">Vendedor</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Nome do Vendedor</Label>
@@ -209,7 +209,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Cliente / Contratante</h3>
+              <h3 className="text-sm font-semibold text-slate-500 mb-3">Cliente / Contratante</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2 md:col-span-2">
                   <Label>Nome / Razão Social *</Label>
@@ -239,7 +239,7 @@ export function ProposalWizard({ initialData, onSubmit, isSaving }: { initialDat
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Proposta</h3>
+              <h3 className="text-sm font-semibold text-slate-500 mb-3">Proposta</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Nº do Pedido</Label>

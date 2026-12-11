@@ -16,22 +16,20 @@ export function variacao(atual: number, anterior: number) {
   return (atual - anterior) / anterior
 }
 
-export function Kpi({ titulo, valor, sub, icone: Icone, tendencia, tom = "neutro", href }: {
-  titulo: string; valor: string; sub?: string; icone: LucideIcon
+export function Kpi({ titulo, valor, sub, tendencia, tom = "neutro", href }: {
+  titulo: string; valor: string; sub?: string; icone?: LucideIcon
   /** variação vs período anterior (0,12 = +12%) */
   tendencia?: number | null
   tom?: "neutro" | "bom" | "alerta" | "ruim"
   href?: string
 }) {
-  const corIcone = { neutro: "bg-slate-100 text-slate-700", bom: "bg-emerald-50 text-emerald-700", alerta: "bg-amber-50 text-amber-700", ruim: "bg-red-50 text-red-700" }[tom]
   const conteudo = (
-    <div className={cn("flex h-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs transition-shadow sm:gap-3 sm:p-4",
+    <div className={cn("flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs transition-shadow sm:gap-3 sm:p-4",
       href && "hover:border-slate-300 hover:shadow-sm", tom === "ruim" && "border-red-200", tom === "alerta" && "border-amber-200")}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-[13px] font-semibold leading-tight text-slate-700 sm:text-sm">{titulo}</span>
-        <span className={cn("hidden h-9 w-9 shrink-0 sm:flex items-center justify-center rounded-xl", corIcone)}><Icone className="h-5 w-5" aria-hidden /></span>
-      </div>
-      <div className="text-xl font-extrabold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[1.7rem]">{valor}</div>
+              </div>
+      <div className="text-xl font-bold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[1.7rem]">{valor}</div>
       <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
         {tendencia !== undefined && tendencia !== null && (
           <span className={cn("inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-bold",
@@ -44,14 +42,14 @@ export function Kpi({ titulo, valor, sub, icone: Icone, tendencia, tom = "neutro
       </div>
     </div>
   )
-  return href ? <Link href={href} className="block h-full rounded-2xl focus-visible:outline-none">{conteudo}</Link> : conteudo
+  return href ? <Link href={href} className="block h-full rounded-xl focus-visible:outline-none">{conteudo}</Link> : conteudo
 }
 
 export function Secao({ titulo, descricao, acao, children, className }: {
   titulo: string; descricao?: string; acao?: { rotulo: string; href: string }; children: React.ReactNode; className?: string
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white shadow-xs", className)}>
+    <section className={cn("flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-xs", className)}>
       <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0">
           <h3 className="text-base font-bold text-slate-900">{titulo}</h3>
@@ -126,8 +124,8 @@ export function Funil({ etapas }: { etapas: { nome: string; cor: string; qtd: nu
         <li key={e.nome} className="grid grid-cols-[minmax(7rem,10rem)_1fr] items-center gap-3">
           <span className="truncate text-sm font-semibold text-slate-800" title={e.nome}>{e.nome}</span>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 items-center rounded-lg px-2 text-sm font-bold text-white shadow-xs"
-              style={{ width: `${Math.max(12, (e.qtd / max) * 100)}%`, backgroundColor: e.cor }}>
+            <div className="flex h-7 items-center rounded-md bg-slate-600 px-2 text-sm font-semibold text-white"
+              style={{ width: `${Math.max(12, (e.qtd / max) * 100)}%` }}>
               {e.qtd}
             </div>
             <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700">{e.valor ? brlCurto(e.valor) : ""}</span>
@@ -147,11 +145,8 @@ export function Lista({ itens, vazio }: {
   return (
     <ul className="-my-2 divide-y divide-slate-100">
       {itens.map(i => {
-        const Icone = i.icone
         const corpo = (
           <div className="flex items-center gap-3 py-2.5">
-            {Icone && <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-              i.tom === "ruim" ? "bg-red-50 text-red-700" : i.tom === "alerta" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")}><Icone className="h-4 w-4" aria-hidden /></span>}
             <div className="min-w-0 flex-1">
               <div className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">{i.titulo}</div>
               {i.sub && <div className="line-clamp-2 text-xs text-slate-600 sm:truncate">{i.sub}</div>}
@@ -175,7 +170,7 @@ export function Saudacao({ nome, subtitulo, acoes }: { nome: string; subtitulo: 
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-sm font-medium text-slate-600">{data}</p>
-        <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">{ola}, {nome.split(" ")[0]}</h2>
+        <h2 className="text-3xl font-bold tracking-tight text-slate-950">{ola}, {nome.split(" ")[0]}</h2>
         <p className="text-slate-700">{subtitulo}</p>
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}

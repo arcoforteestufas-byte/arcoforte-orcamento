@@ -262,7 +262,7 @@ export function EtiquetasClient({ entrega: e }: { entrega: EntregaExpedicao }) {
         </header>
 
         <section className="rounded-xl border bg-background shadow-sm">
-          <div className="grid grid-cols-[1fr_auto] gap-2 border-b px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="grid grid-cols-[1fr_auto] gap-2 border-b px-4 py-2 text-[13px] font-semibold text-slate-700">
             <span>Produto</span><span>Etiquetas</span>
           </div>
           <ul className="divide-y">

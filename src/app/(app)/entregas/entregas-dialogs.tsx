@@ -31,7 +31,7 @@ function Campo({ rotulo, children, className = "" }: { rotulo: string; children:
 function Secao({ titulo, icone, children }: { titulo: string; icone: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border bg-muted/20 p-3 space-y-3">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{icone}{titulo}</div>
+      <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">{icone}{titulo}</div>
       {children}
     </div>
   )
@@ -131,7 +131,7 @@ export function EntregaDialog({ aberto, inicial, viagens, podeGerenciar, config,
   return (
     <Dialog open={aberto} onOpenChange={o => { if (!o) onFechar() }}>
       <DialogContent className="sm:max-w-5xl max-h-[94vh] overflow-y-auto p-0 gap-0">
-        <DialogHeader className="border-b bg-gradient-to-r from-orange-50 to-transparent px-6 py-4">
+        <DialogHeader className="border-b bg-slate-50 px-6 py-4">
           <DialogTitle className="flex items-center gap-2 text-lg">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d97021] text-white"><MapPin className="h-4 w-4" /></span>
             {e.id ? "Editar entrega" : podeGerenciar ? "Nova entrega" : "Solicitar entrega"}
@@ -410,7 +410,7 @@ function ProdutosDaEntrega({ entrega: e, onChange }: {
           </div>
           <div className={listaInteira ? "" : "max-h-[32rem] overflow-y-auto"}>
             <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-muted/90 text-[11px] uppercase tracking-wide text-muted-foreground backdrop-blur">
+              <thead className="sticky top-0 z-10 bg-muted/90 text-[11px] text-muted-foreground backdrop-blur">
                 <tr>
                   <th className="w-16 px-3 py-2 text-left">Cód.</th>
                   <th className="px-3 py-2 text-left">Produto</th>
@@ -639,7 +639,7 @@ export function ViagemDialog({ aberto, inicial, cadastros, entregas, escolhidasI
   return (
     <Dialog open={aberto} onOpenChange={o => { if (!o) onFechar() }}>
       <DialogContent className="sm:max-w-4xl max-h-[94vh] overflow-y-auto p-0 gap-0">
-        <DialogHeader className="border-b bg-gradient-to-r from-orange-50 to-transparent px-6 py-4">
+        <DialogHeader className="border-b bg-slate-50 px-6 py-4">
           <DialogTitle className="flex items-center gap-2 text-lg">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d97021] text-white"><Truck className="h-4 w-4" /></span>
             {v.id ? "Editar viagem" : "Nova viagem"}
@@ -785,7 +785,7 @@ export function VeiculoDialog({ item, transportadoras, tabelas = [], onFechar, o
           <Campo rotulo="Tipo / descrição"><input className={inputClasse} value={v.descricao || ""} onChange={x => set("descricao", x.target.value)} placeholder="Ex.: Carreta, Truck, Caminhão 3/4, Carro pequeno" /></Campo>
           <Campo rotulo="Capacidade (kg)"><input className={inputClasse} inputMode="decimal" value={v.capacidade_kg ?? ""} onChange={x => set("capacidade_kg", x.target.value)} /></Campo>
           <div className="rounded-xl border bg-orange-50/50 p-3 space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-[#a8541a]">Frete deste veículo</div>
+            <div className="text-xs font-semibold text-[#a8541a]">Frete deste veículo</div>
             {tabelas.length > 0 && (
               <Campo rotulo="Tabela de frete">
                 <select className={inputClasse} value={v.tabela_frete_id || ""} onChange={x => set("tabela_frete_id", x.target.value || null)}>
