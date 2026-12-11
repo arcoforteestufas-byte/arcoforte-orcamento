@@ -6,7 +6,7 @@ import { filtrarLeads, intervalo, type FiltrosPainel } from "@/lib/painel/filtro
 import { freteLiquidoOrcamento, totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, rotuloForma, valoresDasPartes } from "@/lib/condicoes-pagamento"
 import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
-import { Barras, Kpi, Secao, Vazio, brl, brlCurto, dataCurta, variacao } from "./ui"
+import { Indicadores, Barras, Kpi, Secao, Vazio, brl, brlCurto, dataCurta, variacao } from "./ui"
 
 type Orc = Record<string, any>
 
@@ -102,7 +102,7 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+      <Indicadores className="xl:grid-cols-6">
         <Kpi titulo={`Vendido (${iv.rotulo})`} valor={brlCurto(total)} icone={Trophy} tom="bom" tendencia={variacao(total, totalAnt)} sub={`antes: ${brlCurto(totalAnt)}`} />
         <Kpi titulo="Vendas" valor={String(vendas.length)} icone={HandCoins} tendencia={variacao(vendas.length, vendasAnt.length)} sub={`antes: ${vendasAnt.length}`} />
         <Kpi titulo="Ticket médio" valor={vendas.length ? brlCurto(ticket) : "—"} icone={HandCoins} />
@@ -110,7 +110,7 @@ export async function AbaVendas({ supabase, filtros }: { supabase: SupabaseClien
           sub={itensBrutos ? `${((descProd / itensBrutos) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% nos produtos${descFrete ? ` · ${brlCurto(descFrete)} no frete` : ""}` : undefined} />
         <Kpi titulo="Frete cobrado" valor={brlCurto(frete)} icone={Truck} />
         <Kpi titulo="Tempo para fechar" valor={diasMedio == null ? "—" : `${Math.round(diasMedio)} dias`} icone={CalendarClock} sub="da entrada do lead ao ganho (média)" />
-      </div>
+      </Indicadores>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Secao titulo="Como foi pago" descricao={somaFormas ? `${((aVista / somaFormas) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% à vista (PIX, dinheiro e débito)` : "Formas de pagamento das vendas"}>

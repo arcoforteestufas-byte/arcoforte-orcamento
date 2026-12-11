@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { HOJE, carregarEntregas, diasEntre } from "@/lib/painel/dados"
 import { resumoPrazos } from "@/app/actions/entregas"
-import { Kpi, Lista, Saudacao, Secao, Vazio, dataCurta } from "./ui"
+import { Indicadores, Kpi, Lista, Saudacao, Secao, Vazio, dataCurta } from "./ui"
 
 /** Painel da logística: entregas, viagens e prazos dos contratos */
 export async function PainelLogistica({ supabase, nome }: { supabase: SupabaseClient; nome: string }) {
@@ -19,12 +19,12 @@ export async function PainelLogistica({ supabase, nome }: { supabase: SupabaseCl
           <Link href="/entregas" className={buttonVariants({ className: "gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]" })}><Truck className="h-4 w-4" /> Entregas</Link>
           <Link href="/expedicao" className={buttonVariants({ variant: "outline", className: "gap-2" })}><ClipboardCheck className="h-4 w-4" /> Expedição</Link>
         </>} />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <Indicadores className="xl:grid-cols-4">
         <Kpi titulo="A programar" valor={String(entregas.aProgramar.length)} icone={PackageOpen} tom={entregas.aProgramar.length ? "alerta" : "bom"} href="/entregas" sub="vendas sem viagem" />
         <Kpi titulo="Programadas" valor={String(entregas.programadas)} icone={CalendarRange} href="/entregas" sub="já numa viagem" />
         <Kpi titulo="Em rota" valor={String(entregas.emRota)} icone={Route} href="/entregas" sub="saíram para entrega" />
         <Kpi titulo="Entregues no mês" valor={String(entregas.entreguesMes)} icone={CheckCircle2} tom="bom" />
-      </div>
+      </Indicadores>
       <div className="grid gap-6 lg:grid-cols-2">
         <Secao titulo="Prazos dos contratos" descricao="Vendas atrasadas, depois do prazo ou em risco" acao={{ rotulo: "Vendas", href: "/entregas?aba=vendas" }}>
           <Lista vazio="Nenhuma venda com prazo em risco." itens={(prazos?.urgentes || []).slice(0, 8).map(u => ({

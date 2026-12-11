@@ -126,21 +126,21 @@ export function Sidebar({ user, onClose, recolhivel = false }: { user?: Supabase
                 title={recolhido ? item.name : undefined}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150",
+                  "relative flex items-center gap-3 rounded-md px-3 py-2 transition-colors duration-150",
                   (recolhivel ? "in-data-[menu=recolhido]:justify-center in-data-[menu=recolhido]:px-0 in-data-[menu=recolhido]:py-3" : ""),
                   isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+                    ? "bg-slate-100 font-semibold text-slate-950"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"
                 )}
                 onClick={() => onClose?.()}
               >
-                <item.icon className={cn("h-5 w-5 shrink-0", isActive ? "text-primary-foreground" : "text-slate-600")} aria-hidden />
+                <item.icon className={cn("h-5 w-5 shrink-0", isActive ? "text-primary" : "text-slate-500")} aria-hidden />
                 <span className={(recolhivel ? "in-data-[menu=recolhido]:sr-only" : "")}>{item.name}</span>
                 {item.href === "/entregas" && alerta > 0 && (
                   <span title="Vendas com prazo do contrato atrasado ou em risco"
-                    className={cn("ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
+                    className={cn("ml-auto text-xs font-semibold tabular-nums",
                       (recolhivel ? "in-data-[menu=recolhido]:absolute in-data-[menu=recolhido]:right-1 in-data-[menu=recolhido]:top-0.5 in-data-[menu=recolhido]:ml-0 in-data-[menu=recolhido]:min-w-4 in-data-[menu=recolhido]:px-1 in-data-[menu=recolhido]:leading-4" : ""),
-                      alertaGrave ? "bg-red-600 text-white" : "bg-amber-400 text-amber-950")}>
+                      alertaGrave ? "text-red-700" : "text-amber-700")}>
                     {alerta}
                   </span>
                 )}

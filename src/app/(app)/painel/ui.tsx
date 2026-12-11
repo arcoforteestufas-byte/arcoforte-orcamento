@@ -16,6 +16,15 @@ export function variacao(atual: number, anterior: number) {
   return (atual - anterior) / anterior
 }
 
+/** Faixa de indicadores: um painel só, com linhas finas entre os números (no lugar de várias caixinhas) */
+export function Indicadores({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200", className)}>
+      {children}
+    </div>
+  )
+}
+
 export function Kpi({ titulo, valor, sub, tendencia, tom = "neutro", href }: {
   titulo: string; valor: string; sub?: string; icone?: LucideIcon
   /** variação vs período anterior (0,12 = +12%) */
@@ -24,44 +33,60 @@ export function Kpi({ titulo, valor, sub, tendencia, tom = "neutro", href }: {
   href?: string
 }) {
   const conteudo = (
-    <div className={cn("flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs transition-shadow sm:gap-3 sm:p-4",
-      href && "hover:border-slate-300 hover:shadow-sm", tom === "ruim" && "border-red-200", tom === "alerta" && "border-amber-200")}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[13px] font-semibold leading-tight text-slate-700 sm:text-sm">{titulo}</span>
-              </div>
-      <div className="text-xl font-bold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[1.7rem]">{valor}</div>
-      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-        {tendencia !== undefined && tendencia !== null && (
-          <span className={cn("inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-bold",
-            tendencia >= 0 ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>
-            {tendencia >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-            {Math.abs(tendencia * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%
-          </span>
-        )}
-        {sub && <span>{sub}</span>}
-      </div>
+    <div className={cn("flex h-full flex-col bg-white px-4 py-4 sm:px-5", href && "transition-colors hover:bg-slate-50")}>
+      <span className="flex items-center gap-1.5 text-[13px] text-slate-600">
+        {(tom === "ruim" || tom === "alerta") && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", tom === "ruim" ? "bg-red-600" : "bg-amber-500")} />}
+        {titulo}
+      </span>
+      <div className="mt-2 text-2xl font-semibold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[1.7rem]">{valor}</div>
+      {(sub || (tendencia !== undefined && tendencia !== null)) && (
+        <div className="mt-2.5 text-xs leading-snug text-slate-500">
+          {tendencia !== undefined && tendencia !== null && (
+            <span className={cn("mr-1.5 font-semibold tabular-nums", tendencia >= 0 ? "text-emerald-700" : "text-red-700")}>
+              {tendencia >= 0 ? "+" : "\u2212"}{Math.abs(tendencia * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%
+            </span>
+          )}
+          {sub}
+        </div>
+      )}
     </div>
   )
-  return href ? <Link href={href} className="block h-full rounded-xl focus-visible:outline-none">{conteudo}</Link> : conteudo
+  return href ? <Link href={href} className="block h-full">{conteudo}</Link> : conteudo
+}
+
+/** Pontos de atenção: uma linha discreta, sem faixas coloridas */
+export function Avisos({ itens }: { itens: { texto: string; href: string; tom: "ruim" | "alerta" }[] }) {
+  if (!itens.length) return null
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <span className="font-medium text-slate-950">Precisa de atenção</span>
+      {itens.map(a => (
+        <Link key={a.texto} href={a.href} className="inline-flex items-center gap-2 text-slate-700 underline-offset-4 hover:text-slate-950 hover:underline">
+          <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", a.tom === "ruim" ? "bg-red-600" : "bg-amber-500")} />
+          {a.texto}
+        </Link>
+      ))}
+    </div>
+  )
 }
 
 export function Secao({ titulo, descricao, acao, children, className }: {
   titulo: string; descricao?: string; acao?: { rotulo: string; href: string }; children: React.ReactNode; className?: string
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-xs", className)}>
-      <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
+    <section className={cn("flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white", className)}>
+      <header className="flex items-start justify-between gap-3 px-5 pb-1 pt-4">
         <div className="min-w-0">
-          <h3 className="text-base font-bold text-slate-900">{titulo}</h3>
-          {descricao && <p className="text-xs text-slate-600">{descricao}</p>}
+          <h3 className="text-[15px] font-semibold text-slate-950">{titulo}</h3>
+          {descricao && <p className="mt-0.5 text-xs text-slate-500">{descricao}</p>}
         </div>
         {acao && (
-          <Link href={acao.href} className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-2 py-1 text-sm font-semibold text-[#b4561a] hover:bg-orange-50">
+          <Link href={acao.href} className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[13px] font-medium text-slate-600 hover:text-slate-950">
             {acao.rotulo} <ChevronRight className="h-4 w-4" />
           </Link>
         )}
       </header>
-      <div className="min-w-0 flex-1 p-4">{children}</div>
+      <div className="min-w-0 flex-1 px-5 pb-5 pt-3">{children}</div>
     </section>
   )
 }
@@ -169,9 +194,8 @@ export function Saudacao({ nome, subtitulo, acoes }: { nome: string; subtitulo: 
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-sm font-medium text-slate-600">{data}</p>
-        <h2 className="text-3xl font-bold tracking-tight text-slate-950">{ola}, {nome.split(" ")[0]}</h2>
-        <p className="text-slate-700">{subtitulo}</p>
+        <h2 className="text-[1.75rem] font-semibold tracking-tight text-slate-950">{ola}, {nome.split(" ")[0]}</h2>
+        <p className="mt-0.5 text-sm text-slate-500" title={subtitulo}>{data}</p>
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}
     </div>

@@ -6,7 +6,7 @@ import {
   HOJE, carregarCrm, carregarEntregas, carregarOrcamentos, conversao, mesDe, mesesAtras, nomeMes, resumoPeriodo,
 } from "@/lib/painel/dados"
 import { resumoPrazos } from "@/app/actions/entregas"
-import { Barras, ColunasMes, Funil, Kpi, Lista, Saudacao, Secao, Vazio, brl, brlCurto, dataCurta, pct, variacao } from "./ui"
+import { Indicadores, Barras, ColunasMes, Funil, Kpi, Lista, Saudacao, Secao, Vazio, brl, brlCurto, dataCurta, pct, variacao, Avisos } from "./ui"
 import { contatosDoDia, etapasDoFunil, funilPrincipal, leadsParados, pipelinePonderado } from "./comum"
 import { filtrarLeads, intervalo, noIntervalo, temFiltro, type FiltrosPainel } from "@/lib/painel/filtros"
 import { resumoIntervalo } from "@/lib/painel/dados"
@@ -97,7 +97,7 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
   return (
     <div className="flex flex-col gap-6">
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+      <Indicadores className="xl:grid-cols-5">
         <Kpi titulo={`Vendido (${iv.rotulo})`} valor={brlCurto(atual.vendido)} icone={Trophy} tom="bom" href="/entregas?aba=vendas"
           tendencia={variacao(atual.vendido, anterior.vendido)} sub={`${atual.ganhos.length} venda${atual.ganhos.length === 1 ? "" : "s"} · antes ${brlCurto(anterior.vendido)}`} />
         <Kpi titulo="Em negociação" valor={brlCurto(valorAberto)} icone={Wallet} href="/crm"
@@ -109,15 +109,13 @@ async function VisaoGeral({ supabase, filtros }: { supabase: SupabaseClient; fil
         <Kpi titulo="Ticket médio" valor={atual.ganhos.length ? brlCurto(atual.ticket) : "—"} icone={HandCoins}
           tendencia={atual.ganhos.length && anterior.ganhos.length ? variacao(atual.ticket, anterior.ticket) : undefined}
           sub={anterior.ganhos.length ? `antes ${brlCurto(anterior.ticket)}` : undefined} />
-      </div>
+      </Indicadores>
 
-      {(prazosRuins > 0 || atrasados.length > 0 || parados.length > 0) && (
-        <div className="flex flex-wrap gap-2" role="status">
-          {prazosRuins > 0 && <Link href="/entregas?aba=vendas" className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900 hover:bg-red-100"><AlertTriangle className="h-4 w-4" /> {prazosRuins} venda(s) com prazo de entrega estourado</Link>}
-          {atrasados.length > 0 && <Link href="/crm" className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100"><CalendarClock className="h-4 w-4" /> {atrasados.length} lead(s) com contato atrasado</Link>}
-          {parados.length > 0 && <Link href="/crm" className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100"><Hourglass className="h-4 w-4" /> {parados.length} lead(s) parados há {diasParado}+ dias</Link>}
-        </div>
-      )}
+      <Avisos itens={[
+        ...(prazosRuins > 0 ? [{ texto: `${prazosRuins} venda(s) com prazo de entrega estourado`, href: "/entregas?aba=vendas", tom: "ruim" as const }] : []),
+        ...(atrasados.length > 0 ? [{ texto: `${atrasados.length} lead(s) com contato atrasado`, href: "/crm", tom: "alerta" as const }] : []),
+        ...(parados.length > 0 ? [{ texto: `${parados.length} lead(s) parados há ${diasParado}+ dias`, href: "/crm", tom: "alerta" as const }] : []),
+      ]} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Secao titulo="Vendas por mês" descricao="Valor dos leads ganhos nos últimos 6 meses" className="xl:col-span-2">

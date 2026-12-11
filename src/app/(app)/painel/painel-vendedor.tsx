@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import {
   HOJE, carregarCrm, carregarOrcamentos, carregarTarefas, conversao, dataLocal, mesDe, mesesAtras, nomeMes, resumoPeriodo,
 } from "@/lib/painel/dados"
-import { Barras, ColunasMes, Funil, Kpi, Lista, Saudacao, Secao, Vazio, brl, brlCurto, dataCurta, pct, variacao } from "./ui"
+import { Indicadores, Barras, ColunasMes, Funil, Kpi, Lista, Saudacao, Secao, Vazio, brl, brlCurto, dataCurta, pct, variacao } from "./ui"
 import { contatosDoDia, etapasDoFunil, funilPrincipal, leadsParados } from "./comum"
 
 /** Painel do vendedor e do SDR: o dia de trabalho, o funil dele e os resultados */
@@ -75,7 +75,7 @@ export async function PainelVendedor({ supabase, userId, nome, sdr }: { supabase
           {!sdr && <Link href="/propostas/nova" className={buttonVariants({ variant: "outline", className: "gap-2" })}><FilePlus className="h-4 w-4" /> Proposta avulsa</Link>}
         </>} />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <Indicadores className="xl:grid-cols-4">
         {sdr ? (<>
           <Kpi titulo={`Leads novos em ${nomeMes(mesAtual, false)}`} valor={String(atual.novos.length)} icone={UserPlus} tom="bom"
             tendencia={variacao(atual.novos.length, anterior.novos.length)} sub={`mês passado ${anterior.novos.length}`} />
@@ -92,7 +92,7 @@ export async function PainelVendedor({ supabase, userId, nome, sdr }: { supabase
             sub={`${contatos.length} contato(s) e ${tarefasHoje.length} tarefa(s)`} />
           <Kpi titulo="Sua conversão (90 dias)" valor={pct(conv.taxa)} icone={Target} sub={`${conv.ganhos} ganhos e ${conv.perdidos} perdidos`} />
         </>)}
-      </div>
+      </Indicadores>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Secao titulo="Seu dia" descricao="Contatos e tarefas de hoje e atrasados" className="xl:col-span-2" acao={{ rotulo: "CRM", href: "/crm" }}>

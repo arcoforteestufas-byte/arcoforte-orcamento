@@ -3,7 +3,7 @@ import { FileSignature, FileText, Percent, Sparkles, UserPlus, Wallet } from "lu
 import { carregarCrm, carregarOrcamentos, dataLocal, resumoIntervalo } from "@/lib/painel/dados"
 import { filtrarLeads, intervalo, noIntervalo, type FiltrosPainel } from "@/lib/painel/filtros"
 import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
-import { Barras, ColunasMes, Funil, Kpi, Secao, Vazio, brl, brlCurto, pct, variacao } from "./ui"
+import { Indicadores, Barras, ColunasMes, Funil, Kpi, Secao, Vazio, brl, brlCurto, pct, variacao } from "./ui"
 import { etapasDoFunil, funilPrincipal, pipelinePonderado } from "./comum"
 
 /** Aba Prospecção do painel: quantos leads, orçamentos e propostas entraram, quanto valem e como andam */
@@ -108,14 +108,14 @@ export async function AbaProspeccao({ supabase, filtros }: { supabase: SupabaseC
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+      <Indicadores className="xl:grid-cols-6">
         <Kpi titulo={`Leads novos (${iv.rotulo})`} valor={String(atual.novos.length)} icone={UserPlus} tendencia={variacao(atual.novos.length, anterior.novos.length)} sub={`antes: ${anterior.novos.length}`} />
         <Kpi titulo="Valor prospectado" valor={brlCurto(soma(atual.novos))} icone={Sparkles} tendencia={variacao(soma(atual.novos), soma(anterior.novos))} sub="soma dos leads novos" />
         <Kpi titulo="Orçamentos feitos" valor={String(orcAtual.length)} icone={FileText} href="/orcamentos" tendencia={variacao(orcAtual.length, orcAnt.length)} sub={`${brlCurto(soma(orcAtual))} orçados`} />
         <Kpi titulo="Propostas geradas" valor={String(propAtual.length)} icone={FileSignature} href="/propostas" tendencia={variacao(propAtual.length, propAnt.length)} sub={`${brlCurto(somaProp(propAtual))} em propostas`} />
         <Kpi titulo="Em negociação agora" valor={brlCurto(valorAberto)} icone={Wallet} href="/crm" sub={`${abertos.length} leads · ${brlCurto(ponderado)} pela chance`} />
         <Kpi titulo="Conversão dos leads novos" valor={pct(taxaNovos)} icone={Percent} tom={taxaNovos ? "bom" : "neutro"} sub={`${novosGanhos.length} ganhos · ${novosPerdidos.length} perdidos · ${novosAbertos.length} abertos`} />
-      </div>
+      </Indicadores>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Secao titulo="Entrada de leads" descricao={`Leads novos por ${passo === "dia" ? "dia" : passo === "semana" ? "semana" : "mês"} · orçamentos feitos abaixo de cada coluna`} className="xl:col-span-2">
