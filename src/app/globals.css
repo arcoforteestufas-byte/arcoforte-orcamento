@@ -13,7 +13,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-app);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -55,30 +55,34 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* Identidade ArcoForte: grafite (menu), aço (fundo das telas), laranja da marca (ações) */
+  --grafite: #1d232a;
+  --grafite-2: #29313a;
+  --aco: #f1f3f5;
+  --background: #ffffff;
+  --foreground: #1a2027;
+  --card: #ffffff;
+  --card-foreground: #1a2027;
+  --popover: #ffffff;
+  --popover-foreground: #1a2027;
+  --primary: #d97021;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f4;
+  --secondary-foreground: #1a2027;
+  --muted: #f3f5f7;
+  --muted-foreground: #56606b;
+  --accent: #f3f5f7;
+  --accent-foreground: #1a2027;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0 0);
-  --input: oklch(0.84 0 0);
-  --ring: oklch(0.6 0 0);
+  --border: #e0e4e9;
+  --input: #cbd2da;
+  --ring: #d97021;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -131,8 +135,21 @@
     @apply bg-background text-foreground;
   }
   html {
-    font-family: var(--font-geist-sans);
+    font-family: var(--font-app), system-ui, sans-serif;
   }
+  /* títulos na largura expandida da Archivo: dá o "peso de estrutura" da marca */
+  h1, h2, h3 {
+    font-stretch: 112%;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  /* números alinhados em tabelas (valores, quantidades) */
+  table { font-variant-numeric: tabular-nums; }
+}
+
+/* Sombra única das superfícies (cartões, seções): discreta, sem "flutuar" */
+@utility sombra-superficie {
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 0 0 1px rgb(16 24 40 / 0.02);
 }
 
 /* =====================================================================

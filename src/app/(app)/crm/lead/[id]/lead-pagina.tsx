@@ -302,7 +302,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           </div>
           <div className="flex flex-col items-start lg:items-end gap-3 shrink-0">
             <div className="text-left lg:text-right">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">{lead.status === "ganho" ? "Valor fechado" : "Valor do negócio"}</div>
+              <div className="text-[13px] font-medium text-muted-foreground">{lead.status === "ganho" ? "Valor fechado" : "Valor do negócio"}</div>
               <div className={`text-2xl font-bold ${lead.status === "ganho" ? "text-emerald-700" : ""}`}>{valor ? brlCentavos.format(valor) : "—"}</div>
               {sugerirValor && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs lg:justify-end">
@@ -602,7 +602,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
             <div className="space-y-5">
               {entregas.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Entregas deste cliente</div>
+                  <div className="text-[13px] font-semibold text-slate-700">Entregas deste cliente</div>
                   {entregas.map(en => <LinhaEntrega key={en.id} en={en} />)}
                 </div>
               )}
@@ -996,7 +996,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
       {/* calculadora de frete: o valor calculado cai no frete combinado (salva com "Salvar negociação") */}
       {calculadora && (
         <div className="mt-4 rounded-xl border border-[#d97021]/30 bg-orange-50/30 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Calcular frete</div>
+          <div className="mb-2 text-[13px] font-semibold text-slate-700">Calcular frete</div>
           <CalculadoraFrete uf={ufLead} cidade={cidadeLead} leadId={leadId} orcamentoFixo={o.id} viagemDisponivel={viagemDisponivel}
             onAplicar={(valor, desc, destino) => {
               setFrete(valor ? String(valor).replace(".", ",") : "")
@@ -1305,7 +1305,7 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
 
       {dados.itens.length > 0 && (
         <div className="overflow-x-auto">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Itens que mudam ({dados.itens.length}) · maior diferença primeiro</div>
+          <div className="mb-1 text-[13px] font-semibold text-slate-700">Itens que mudam ({dados.itens.length}) · maior diferença primeiro</div>
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -1404,7 +1404,7 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado }: {
       <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {passos.map((p, i) => (
           <li key={p.nome} className={`relative rounded-lg border p-2.5 ${p.ok ? "border-emerald-200 bg-emerald-50/60" : p.emBreve ? "border-dashed bg-muted/30" : "bg-background"}`}>
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700">
               <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[11px] ${p.ok ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>
                 {p.ok ? <Check className="h-2.5 w-2.5" /> : i + 1}
               </span>

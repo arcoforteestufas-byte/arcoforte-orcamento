@@ -46,7 +46,7 @@ export function PrazoContrato({ leadId, prazo, situacao, isAdmin, historico, onM
         </div>
         {historico.length > 0 && (
           <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mudanças registradas ({historico.length})</div>
+            <div className="text-[13px] font-semibold text-slate-700">Mudanças registradas ({historico.length})</div>
             {historico.map(h => (
               <div key={h.id} className="rounded-lg border bg-muted/30 p-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-x-2 font-medium">

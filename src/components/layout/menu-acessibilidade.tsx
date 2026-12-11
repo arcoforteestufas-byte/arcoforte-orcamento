@@ -54,8 +54,8 @@ export function MenuAcessibilidade({ preferenciaConta }: { preferenciaConta?: un
         aria-haspopup="dialog"
         title="Tamanho do texto e contraste"
         className={cn(
-          "flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-white transition-colors",
-          ativo ? "bg-black/30 ring-2 ring-white" : "bg-black/15 hover:bg-black/25"
+          "flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-bold transition-colors",
+          ativo ? "border-primary bg-primary/10 text-slate-950" : "border-border bg-white text-slate-800 hover:bg-slate-100"
         )}
       >
         <Type className="h-4 w-4" />

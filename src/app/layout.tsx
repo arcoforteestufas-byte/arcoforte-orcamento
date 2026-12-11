@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Archivo: grotesca de largura variável. Títulos usam a versão mais larga (estrutura, aço);
+// o texto corrido fica na largura normal.
+const archivo = Archivo({
+  variable: "--font-app",
   subsets: ["latin"],
+  axes: ["wdth"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -26,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${archivo.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -37,7 +41,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-slate-50" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-[var(--aco)]" suppressHydrationWarning>
         {children}
         <Toaster richColors position="top-right" />
       </body>
