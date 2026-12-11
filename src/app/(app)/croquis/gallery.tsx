@@ -130,7 +130,7 @@ export function CroquisGallery({ croquis, isAdministrador }: { croquis: any[], i
             <p>Nenhum croqui encontrado para "{searchTerm}".</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1900px]:grid-cols-6 gap-6">
             {filteredCroquis.map((croqui) => (
               <div key={croqui.id} className="group relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden flex flex-col">
                 <div className="aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center">
