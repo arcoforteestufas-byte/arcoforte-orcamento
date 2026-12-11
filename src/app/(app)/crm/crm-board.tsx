@@ -232,8 +232,8 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
   const filtrosExtras = (vendedor && vendedor !== quadro.userId && vendedor !== SEM_RESPONSAVEL ? 1 : 0) + (ordenacao !== "manual" ? 1 : 0) + (periodoFechados !== "30" ? 1 : 0)
   const temFiltro = !!(temp || busca || vendedor || ordenacao !== "manual" || periodoFechados !== "30")
   const chip = (ativo: boolean) => cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-    ativo ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground hover:border-foreground/30",
+    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors",
+    ativo ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-950",
   )
   const cartao = (l: CrmLead) => (
     <CartaoLead key={l.id} l={l} quadro={quadro} nomeUsuario={nomeUsuario}
@@ -254,13 +254,23 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
     <div className="flex flex-col gap-3 h-[calc(100vh-7rem)] min-h-0">
       {/* ------------------------------------------------ Cabeçalho: título, funis e ação principal */}
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-baseline gap-3">
           <h2 className="text-xl font-semibold tracking-tight">CRM</h2>
-          <p className="hidden sm:block text-sm text-muted-foreground truncate">
-            {funil.descricao || `${resumo.qtdAbertos} lead(s) em andamento em ${funilPai?.nome || funil.nome}`}
+          {/* resumo em uma linha (no lugar da faixa de indicadores) */}
+          <p className="hidden truncate text-sm text-slate-600 lg:block">
+            <b className="font-semibold text-slate-900 tabular-nums">{resumo.qtdAbertos}</b> em aberto ·{" "}
+            <b className="font-semibold text-slate-900 tabular-nums">{brl.format(resumo.aberto)}</b>
+            <span title="Valor em aberto × chance de cada etapa"> · previsão <b className="font-semibold text-slate-900 tabular-nums">{brl.format(resumo.ponderado)}</b></span>
+            {" "}· ganhos <b className="font-semibold text-slate-900 tabular-nums">{brl.format(resumo.ganhos)}</b>
+            {resumo.conversao !== null && <> ({resumo.conversao}% conversão)</>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {!quadro.ehLogistica && (
+            <Link href="/crm/rastreamento" className={buttonVariants({ variant: "outline", className: "gap-1.5" })} title="Tempo de resposta, quem está esperando e interação dos clientes">
+              <Activity className="h-4 w-4" /> <span className="hidden sm:inline">Rastreamento</span>
+            </Link>
+          )}
           {quadro.isAdmin && (
             <Link href="/admin/configuracoes?tab=crm" title="Configurar funis, etapas e campos" aria-label="Configurar CRM"
               className={buttonVariants({ variant: "ghost", size: "icon" })}>
@@ -357,19 +367,6 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
         </div>
       )}
 
-      {/* Indicadores: uma faixa só */}
-      <div className="flex overflow-x-auto rounded-xl border bg-background divide-x shrink-0">
-        {kpis.map(k => (
-          <div key={k.rotulo} className="min-w-[150px] flex-1 px-4 py-2.5" title={k.dica}>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              {k.rotulo}
-            </div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">{k.valor}</div>
-            {k.extra && <div className="text-xs text-muted-foreground truncate">{k.extra}</div>}
-          </div>
-        ))}
-      </div>
-
       {/* Busca e filtros */}
       <div className="flex flex-col gap-2 shrink-0">
         <div className="flex items-center gap-2">
@@ -400,11 +397,6 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
             <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Filtros</span>
             {filtrosExtras > 0 && <span className="rounded-full bg-[#d97021] px-1.5 text-[11px] font-semibold text-white">{filtrosExtras}</span>}
           </Button>
-          {!quadro.ehLogistica && (
-            <Link href="/crm/rastreamento" className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted" title="Tempo de resposta, quem está esperando e interação dos clientes">
-              <Activity className="h-4 w-4" /> <span className="hidden sm:inline">Rastreamento</span>
-            </Link>
-          )}
           {temFiltro && (
             <button className="hidden sm:inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => { setTemp(""); setBusca(""); setVendedor(""); setOrdenacao("manual"); setPeriodoFechados("30") }}>
@@ -488,31 +480,30 @@ export function CrmBoard({ quadro }: { quadro: CrmQuadro }) {
 
       {/* ------------------------------------------------ Quadro (computador) */}
       <div className="hidden min-h-0 flex-1 overflow-x-auto overflow-y-hidden pb-2 md:block">
-        <div className="flex h-full min-w-max gap-3">
+        <div className="flex h-full gap-3">
           {etapasVisiveis.map(etapa => {
             const cards = porEtapa[etapa.id] || []
             const total = cards.reduce((s, l) => s + valorDoLead(l), 0)
             const ativa = colunaAlvo === etapa.id
             return (
               <section key={etapa.id} aria-label={etapa.nome}
-                className={cn("flex w-[17rem] shrink-0 flex-col rounded-xl bg-muted/50 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
+                className={cn("flex min-w-0 flex-[1_0_15.5rem] flex-col rounded-xl bg-slate-100 transition-colors", ativa && "bg-orange-50 ring-2 ring-[#d97021]")}
                 {...eventosColuna(etapa.id, etapa)}>
                 <header className="px-3 pb-2 pt-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                    <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-950">
                       {iconeEtapa(etapa)}<span className="truncate">{etapa.nome}</span>
-                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{cards.length}</span>
                     </h3>
-                    {etapa.tipo === "aberta" && etapa.probabilidade ? (
-                      <span className="text-xs tabular-nums text-muted-foreground" title="Chance de fechar nesta etapa">{etapa.probabilidade}%</span>
-                    ) : null}
+                    <span className="rounded-md bg-white px-1.5 text-xs font-semibold tabular-nums text-slate-700">{cards.length}</span>
                   </div>
-                  <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">{brl.format(total)}</div>
+                  <div className="mt-1 text-xs tabular-nums text-slate-600" title={etapa.tipo === "aberta" && etapa.probabilidade ? "Chance de fechar nesta etapa" : undefined}>
+                    {brl.format(total)}{etapa.tipo === "aberta" && etapa.probabilidade ? ` · ${etapa.probabilidade}% de chance` : ""}
+                  </div>
                 </header>
                 <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                   {cards.map(cartao)}
                   {cards.length === 0 && (
-                    <div className="rounded-lg border-2 border-dashed border-muted-foreground/15 py-8 text-center text-xs text-muted-foreground">
+                    <div className="rounded-lg border border-dashed border-slate-300 py-8 text-center text-xs text-slate-500">
                       {etapa.tipo === "aberta" ? "Arraste leads para cá" : etapa.tipo === "ganho" ? "Solte aqui para ganhar" : "Solte aqui para perder"}
                     </div>
                   )}
@@ -645,78 +636,80 @@ function CartaoLead({ l, quadro, nomeUsuario, arrastando, cartaoAlvo, onDragStar
       tabIndex={0}
       aria-label={l.titulo}
       className={cn(
-        "group relative cursor-pointer rounded-lg border bg-background p-3 shadow-xs outline-none transition-[border-color,box-shadow] hover:border-foreground/20 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#d97021]/50",
+        "group relative cursor-pointer rounded-lg border border-slate-200 bg-white p-3 outline-none transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_2px_8px_rgb(31_39_37/0.08)] focus-visible:ring-2 focus-visible:ring-[#d97021]/50",
         arrastando === l.id && "opacity-40",
         cartaoAlvo === l.id && arrastando && arrastando !== l.id && "border-t-2 border-t-[#d97021]",
       )}
     >
+      {/* nome e responsável */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-sm font-medium leading-snug line-clamp-2">{l.titulo}</div>
+          <div className="text-[15px] font-semibold leading-snug text-slate-950 line-clamp-2">{l.titulo}</div>
           {l.cliente_nome && l.cliente_nome !== l.titulo && (
-            <div className="truncate text-xs text-muted-foreground">{l.cliente_nome}</div>
+            <div className="truncate text-[13px] text-slate-600">{l.cliente_nome}</div>
           )}
         </div>
-        <span title={nomeUsuario(l.vendedor_id)} aria-label={`Responsável: ${nomeUsuario(l.vendedor_id)}`}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
+        <span title={`Responsável: ${nomeUsuario(l.vendedor_id)}`} aria-label={`Responsável: ${nomeUsuario(l.vendedor_id)}`}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
           {iniciais(nomeUsuario(l.vendedor_id))}
         </span>
       </div>
 
+      {/* valor, cidade e temperatura */}
       <div className="mt-2 flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className={cn("text-sm font-semibold tabular-nums", l.status === "ganho" && "text-emerald-700")}>
-            {valor ? brl.format(valor) : <span className="text-xs font-normal text-muted-foreground">Sem valor</span>}
+          <div className={cn("text-[15px] font-semibold tabular-nums", l.status === "ganho" ? "text-emerald-700" : "text-slate-900")}>
+            {valor ? brl.format(valor) : <span className="text-[13px] font-normal text-slate-500">Sem valor</span>}
           </div>
           {(l.cidade || l.uf) && (
-            <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{[l.cidade, l.uf].filter(Boolean).join(" - ")}</span>
-            </div>
+            <div className="truncate text-[13px] text-slate-600">{[l.cidade, l.uf].filter(Boolean).join(" - ")}</div>
           )}
         </div>
         {temCampos && l.status === "aberto" && (
-          <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold ring-1", TEMPERATURA_INFO[t].classe)} title={`Score ${l.score}`}>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700" title={`Score ${l.score}`}>
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TEMPERATURA_INFO[t].cor }} aria-hidden />{TEMPERATURA_INFO[t].rotulo}
           </span>
         )}
       </div>
 
-      {(l.status === "aberto" || !!l.qtd_orcamentos || foraDeEtapa || (l.status === "perdido" && l.motivo_perda_id)) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
-          {l.status === "aberto" && (
-            <span className={cn("inline-flex items-center gap-1", parado && "font-medium text-amber-700")} title="Dias nesta etapa">
-              {parado ? <AlertTriangle className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}{dias}d
-            </span>
-          )}
+      {/* situação em palavras (sem ícones para adivinhar) */}
+      {(l.status === "aberto" || !!l.qtd_orcamentos || foraDeEtapa || (l.status === "perdido" && l.motivo_perda_id) || onAssumir) && (
+        <div className="mt-2.5 flex flex-col gap-1 border-t border-slate-100 pt-2.5 text-[12.5px] leading-tight">
           {l.proxima_acao_em && l.status === "aberto" && (
-            <span className={cn("inline-flex items-center gap-1", contatoAtrasado && "font-medium text-red-600")} title={contatoAtrasado ? "Próximo contato atrasado" : "Próximo contato"}>
-              <CalendarClock className="h-3.5 w-3.5" />{formatarData(l.proxima_acao_em).slice(0, 5)}
+            <span className={cn(contatoAtrasado ? "font-semibold text-red-700" : l.proxima_acao_em === hoje ? "font-semibold text-slate-900" : "text-slate-600")}>
+              {contatoAtrasado ? `Contato atrasado (${formatarData(l.proxima_acao_em).slice(0, 5)})` : l.proxima_acao_em === hoje ? "Contato hoje" : `Próximo contato ${formatarData(l.proxima_acao_em).slice(0, 5)}`}
             </span>
           )}
-          {!!l.tarefas_abertas && (
-            <span className={cn("inline-flex items-center gap-1", l.tarefa_atrasada && "font-medium text-red-600")} title={l.tarefa_atrasada ? "Tarefa atrasada" : "Tarefas abertas"}>
-              <ListTodo className="h-3.5 w-3.5" />{l.tarefas_abertas}
-            </span>
+          {l.status === "aberto" && !l.proxima_acao_em && (
+            <span className="text-amber-700">Sem próximo contato marcado</span>
           )}
-          {!!l.qtd_orcamentos && (
-            <span className="inline-flex items-center gap-1" title="Orçamentos">
-              <FileText className="h-3.5 w-3.5" />{l.qtd_orcamentos}
-            </span>
-          )}
-          {naFila && l.status === "aberto" && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">na fila</span>}
-          {foraDeEtapa && (
-            <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700" title="A etapa gravada não é deste funil. Arraste o cartão para a coluna certa.">sem etapa</span>
-          )}
-          {l.status === "perdido" && l.motivo_perda_id && (
-            <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-700">{quadro.motivos.find(m => m.id === l.motivo_perda_id)?.nome}</span>
-          )}
-          {onAssumir && (
-            <button onClick={e => { e.stopPropagation(); onAssumir() }}
-              className={cn("ml-auto rounded-md px-2 py-0.5 font-semibold transition-colors",
-                naFila ? "bg-[#d97021] text-white hover:bg-[#c3631b]" : "text-[#b4561a] opacity-70 hover:bg-orange-50 hover:opacity-100 group-hover:opacity-100 focus:opacity-100")}>
-              Assumir
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-500">
+            {l.status === "aberto" && (
+              <span className={cn(parado && "font-medium text-amber-700")} title="Tempo nesta etapa">
+                {dias === 0 ? "Entrou hoje na etapa" : `${dias} dia${dias === 1 ? "" : "s"} na etapa`}
+              </span>
+            )}
+            {!!l.tarefas_abertas && (
+              <span className={cn(l.tarefa_atrasada && "font-medium text-red-700")}>
+                {l.tarefa_atrasada ? "Tarefa atrasada" : `${l.tarefas_abertas} tarefa${l.tarefas_abertas === 1 ? "" : "s"}`}
+              </span>
+            )}
+            {!!l.qtd_orcamentos && <span>{l.qtd_orcamentos} orçamento{l.qtd_orcamentos === 1 ? "" : "s"}</span>}
+            {naFila && l.status === "aberto" && <span className="font-medium text-amber-700">Na fila</span>}
+            {foraDeEtapa && (
+              <span className="font-medium text-red-700" title="A etapa gravada não é deste funil. Arraste o cartão para a coluna certa.">Sem etapa</span>
+            )}
+            {l.status === "perdido" && l.motivo_perda_id && (
+              <span className="text-red-700">{quadro.motivos.find(m => m.id === l.motivo_perda_id)?.nome}</span>
+            )}
+            {onAssumir && (
+              <button onClick={e => { e.stopPropagation(); onAssumir() }}
+                className={cn("ml-auto rounded-md px-2 py-0.5 font-semibold transition-colors",
+                  naFila ? "bg-[#d97021] text-white hover:bg-[#c3631b]" : "text-[#b4561a] hover:bg-orange-50")}>
+                Assumir
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>
