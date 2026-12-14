@@ -27,11 +27,15 @@ export function construirDadosJsonParaPDF(formData: any, settings: any, itensFor
   // fonte usada pelo fluxo de Markdown), e NÃO a partir do texto bruto do tópico no banco
   // — o tópico no banco guarda apenas o título dessa seção (editável), não o corpo do texto,
   // para não arriscar perder/alterar o texto legal ao editar tópicos em Configurações.
-  const caracteristicasArray = TEXTOS_PROPOSTA.gerarCaracteristicas(
+  const caracteristicasTodas = TEXTOS_PROPOSTA.gerarCaracteristicas(
     formData.profundidadeFundacao,
     formData.alturaArco,
     formData.materialTravessa
   );
+  // sem cabo de aço nem esticadores no orçamento: tira os itens G e H (travamentos com cabo)
+  const caracteristicasArray = formData.temCabo === false
+    ? caracteristicasTodas.filter((t: string) => !/^[GH] - TRAVAMENTOS/.test(t))
+    : caracteristicasTodas;
 
   const clausulasArray = TEXTOS_PROPOSTA.gerarClausulasFixas(formData.prazoEntrega);
 
@@ -57,6 +61,7 @@ export function construirDadosJsonParaPDF(formData: any, settings: any, itensFor
       dataEmissao: formData.dataEmissao,
       dataValidade: formData.dataValidade,
       clienteNome: formData.clienteNome,
+      clienteNomeFantasia: formData.clienteNomeFantasia || '',
       clienteContato: formData.clienteContato,
       clienteCidade: formData.clienteCidade,
     },
@@ -88,28 +93,34 @@ export function construirDadosJsonParaPDF(formData: any, settings: any, itensFor
         { componente: 'Parafusos', especificacao: 'GALVANIZADOS' },
         { componente: 'Laterais', especificacao: formData.lateralTubo },
         { componente: 'Central', especificacao: formData.centralCalha },
-        { componente: 'Molas aço galvanizado', especificacao: 'ZIG ZAG' },
+        { componente: 'Molas aço galvanizado', especificacao: formData.molas || 'ZIG ZAG' },
         { componente: 'Travas internas', especificacao: formData.travasInternas },
         { componente: 'Travas externas', especificacao: formData.travasExternas },
-        { componente: 'Travamento frontal', especificacao: 'TUBO RETANGULAR 50/30' },
+        { componente: 'Travamento frontal', especificacao: formData.travamentoFrontal || 'TUBO RETANGULAR 50/30' },
       ]
     },
     caracteristicasArray: caracteristicasArray,
     revestimentos: {
       cobertura: formData.coberturaFilme,
       lateral: formData.fechamentoLateral,
-      frontal: formData.fechamentoLateral,
-      meiaLua: formData.fechamentoLateral
+      frontal: formData.fechamentoFrontal || formData.fechamentoLateral,
+      meiaLua: formData.fechamentoMeiaLua || formData.fechamentoLateral
     },
     itensFormatados: itensFormatados,
     financeiro: {
       valorEstruturaStr: formatCurrency(formData.valorEstrutura ?? formData.valorTotal),
       freteStr: isNaN(Number(formData.frete)) ? formData.frete : formatCurrency(formData.frete),
       totalLiquidoStr: formatCurrency(formData.valorTotal),
+      // desconto e outras despesas aparecem na tabela, para a conta fechar
+      descontoStr: Number(formData.desconto) > 0 ? `- ${formatCurrency(formData.desconto)}` : '',
+      outrasStr: Number(formData.outrasDespesas) > 0 ? formatCurrency(formData.outrasDespesas) : '',
     },
     pagamento: {
       finame: "PREÇO E CONDIÇÕES DE PAGAMENTO.\nCODIGO FINAME: 04213113",
-      varianteSelecionada: formData.variantePagamento === 'A'
+      // o combinado na negociação vale mais que as condições padrão
+      varianteSelecionada: formData.formaPagamento
+        ? String(formData.formaPagamento).toUpperCase()
+        : formData.variantePagamento === 'A'
         ? "50% DE ENTRADA VIA PIX (ASSINATURA DO CONTRATO) \n50% NO CARREGAMENTO DA MERCADORIA\nCARTAO DE CRÉDITO ATÉ 18X COM TAXAS DA MÁQUINA\n50% DE ENTRADA RESTANTE 2X NO BOLETO BANCARIO (COM TAXA)\n50% ENTRADA RESTANTE 6X NO BOLETO (COM TAXA)\n50% ENTRADA RESTANTE 10X NO BOLETO (COM TAXA)\nSE O PAGAMENTO FOR NO CARTÃO E PAGO TODO NO FECHAMENTO DO CONTRATO.\nBOLETO MEDIANTE APROVAÇÃO BANCÁRIA)"
         : `${formatCurrency(formData.valorTotal)} A SER PAGO VIA PIX NA ASSINATURA DO CONTRATO.`
     },

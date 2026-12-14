@@ -76,6 +76,25 @@ async function registrar(supabase: Supa, leadId: string, tipo: string, descricao
   await supabase.from("crm_lead_atividades").insert({ lead_id: leadId, tipo, descricao })
 }
 
+/**
+ * Propostas dos orçamentos, da mais nova para a mais antiga.
+ * Alguns bancos têm "created_at" em vez de "criado_em" (até rodar o SQL propostas-envio):
+ * tenta as duas formas para a ficha do lead sempre enxergar a proposta.
+ */
+async function lerPropostasDosOrcamentos(supabase: Supa, ids: string[]) {
+  type P = { id: string; status: string; criado_em: string; enviada_em?: string | null; orcamento_id: string }
+  if (!ids.length) return [] as P[]
+  for (const cols of ["id, status, orcamento_id, criado_em, enviada_em", "id, status, orcamento_id, criado_em", "id, status, orcamento_id, created_at"]) {
+    const { data, error } = await supabase.from("propostas").select(cols).in("orcamento_id", ids)
+    if (error) continue
+    return ((data || []) as unknown as Record<string, any>[])
+      .map(p => ({ id: p.id, status: p.status, orcamento_id: p.orcamento_id, criado_em: p.criado_em || p.created_at || "", enviada_em: p.enviada_em ?? null }))
+      .filter(p => p.orcamento_id)
+      .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em))) as P[]
+  }
+  return [] as P[]
+}
+
 function revalidar(leadId?: string) {
   revalidatePath("/crm")
   if (leadId) revalidatePath(`/crm/lead/${leadId}`)
@@ -320,15 +339,13 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
   const { supabase, user } = await sessao()
   if (!user) return { ok: false, erro: "Não autenticado" }
 
-  const { data: lead, error } = await supabase
-    .from("crm_leads")
-    .select("*, clientes(id, nome, tipo_documento, documento, telefone, email, cidade_uf, endereco, contato, contato_telefone, nome_fantasia)")
-    .eq("id", id)
-    .maybeSingle()
-  if (error) return { ok: false, erro: error.message }
-  if (!lead) return { ok: false, erro: "Lead não encontrado ou sem permissão." }
-
-  const [orcR, atvR, tarR, podeR, histR, etapasNomesR] = await Promise.all([
+  // tudo o que depende só do id vai junto com o lead (uma ida ao banco em vez de duas)
+  const [leadR, orcR, atvR, tarR, histR, etapasNomesR] = await Promise.all([
+    supabase
+      .from("crm_leads")
+      .select("*, clientes(id, nome, tipo_documento, documento, telefone, email, cidade_uf, endereco, contato, contato_telefone, nome_fantasia)")
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("orcamentos")
       .select("*, clientes(telefone, documento, cidade_uf, endereco)")
@@ -336,22 +353,22 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
       .order("criado_em", { ascending: false }),
     supabase.from("crm_lead_atividades").select("*").eq("lead_id", id).order("criado_em", { ascending: false }),
     supabase.from("crm_lead_tarefas").select("*").eq("lead_id", id).order("concluida").order("vence_em", { nullsFirst: false }),
-    supabase.rpc("crm_pode_editar_lead", { p_funil: lead.funil_id, p_vendedor: lead.vendedor_id }),
     supabase.from("crm_lead_historico").select("tipo, funil_id, de_id, para_id, usuario_id, criado_em").eq("lead_id", id).order("criado_em"),
     supabase.from("crm_etapas").select("id, nome, cor, funil_id"),
   ])
+  const { data: lead, error } = leadR
+  if (error) return { ok: false, erro: error.message }
+  if (!lead) return { ok: false, erro: "Lead não encontrado ou sem permissão." }
 
   // Propostas geradas a partir dos orçamentos do lead (consulta separada: se falhar, o resto continua)
   const ids = (orcR.data || []).map(o => o.id)
-  const propostasPorOrc: Record<string, { id: string; status: string; criado_em: string }> = {}
-  if (ids.length) {
-    const { data: props } = await supabase
-      .from("propostas")
-      .select("id, status, criado_em, orcamento_id")
-      .in("orcamento_id", ids)
-      .order("criado_em", { ascending: false })
-    for (const p of props || []) if (p.orcamento_id && !propostasPorOrc[p.orcamento_id]) propostasPorOrc[p.orcamento_id] = p
-  }
+  const [podeR, propostasLidas] = await Promise.all([
+    supabase.rpc("crm_pode_editar_lead", { p_funil: lead.funil_id, p_vendedor: lead.vendedor_id }),
+    lerPropostasDosOrcamentos(supabase, ids),
+  ])
+
+  const propostasPorOrc: Record<string, { id: string; status: string; criado_em: string; enviada_em?: string | null }> = {}
+  for (const p of propostasLidas) if (!propostasPorOrc[p.orcamento_id]) propostasPorOrc[p.orcamento_id] = p
 
   // mais de uma opção: carrega o nome das escolhas para mostrar o que muda em cada cartão
   const defsEscolhas = (orcR.data || []).length > 1 ? await lerDefsParametros().catch(() => [] as DefParametro[]) : []
@@ -793,7 +810,7 @@ export async function definirOrcamentoFechado(leadId: string, orcamentoId: strin
   let novoStatus = "Aprovado"
   if (!fechado) {
     // volta para Enviado se já tem proposta, senão Rascunho
-    const { data: prop } = await supabase.from("propostas").select("id").eq("orcamento_id", orcamentoId).limit(1)
+    const prop = await lerPropostasDosOrcamentos(supabase, [orcamentoId])
     novoStatus = prop?.length ? "Enviado" : "Rascunho"
   }
   const { data: orc, error: eOrc } = await supabase.from("orcamentos")
@@ -1116,16 +1133,25 @@ export async function atualizarClienteDoLead(leadId: string, clienteId: string, 
 export async function registrarOrcamentoNoLead(leadId: string, orcamentoId: string, valor: number): Promise<Resultado> {
   const { supabase } = await sessao()
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
-  await supabase.from("orcamentos").update({ lead_id: leadId }).eq("id", orcamentoId)
-  await registrar(supabase, leadId, "orcamento", `Novo orçamento criado — ${brl.format(valor || 0)}`)
+  // tudo de uma vez: liga o orçamento (se ainda não estava), registra no histórico e lê o lead
+  const [, , { data: lead }] = await Promise.all([
+    supabase.from("orcamentos").update({ lead_id: leadId }).eq("id", orcamentoId).is("lead_id", null),
+    registrar(supabase, leadId, "orcamento", `Novo orçamento criado — ${brl.format(valor || 0)}`),
+    supabase.from("crm_leads").select("valor_estimado, status, orcamento_principal_id").eq("id", leadId).maybeSingle(),
+  ])
   // Lead ainda sem valor: o valor do negócio passa a ser o do orçamento.
   // Se já tinha valor, a página do lead sugere atualizar (não troca sozinho).
-  const { data: lead } = await supabase.from("crm_leads").select("valor_estimado, status").eq("id", leadId).maybeSingle()
-  if (lead && lead.status === "aberto" && !Number(lead.valor_estimado) && valor > 0) {
-    await supabase.from("crm_leads").update({ valor_estimado: Math.round(valor * 100) / 100 }).eq("id", leadId)
+  // Sem orçamento principal: este passa a ser o do lead.
+  const campos: Record<string, unknown> = {}
+  if (lead && lead.status === "aberto" && !Number(lead.valor_estimado) && valor > 0) campos.valor_estimado = Math.round(valor * 100) / 100
+  if (lead && !lead.orcamento_principal_id) campos.orcamento_principal_id = orcamentoId
+  if (Object.keys(campos).length) {
+    const { error } = await supabase.from("crm_leads").update(campos).eq("id", leadId)
+    // antes do SQL v11 a coluna orcamento_principal_id não existe
+    if (error && "orcamento_principal_id" in campos && campos.valor_estimado) await supabase.from("crm_leads").update({ valor_estimado: campos.valor_estimado }).eq("id", leadId)
   }
-  await escolherSeNaoTem(supabase, leadId, orcamentoId)
-  revalidar(leadId)
+  // sem revalidar aqui: a tela vai direto para o lead (página sempre atualizada) e
+  // revalidar faria o servidor redesenhar a tela do orçamento antes de sair dela
   return { ok: true }
 }
 
@@ -1628,4 +1654,124 @@ export async function reordenarCampos(ids: string[]): Promise<Resultado> {
   }
   revalidar()
   return { ok: true }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Proposta como evento: gerada e enviada ao cliente                    */
+/* ------------------------------------------------------------------ */
+
+const brlProp = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+
+/** Soma dias úteis (pula sábado e domingo) a partir de hoje (horário de Brasília) */
+function diasUteisDepois(dias: number) {
+  const d = new Date(hojeISO() + "T12:00:00")
+  let faltam = dias
+  while (faltam > 0) {
+    d.setDate(d.getDate() + 1)
+    if (d.getDay() !== 0 && d.getDay() !== 6) faltam--
+  }
+  return d.toISOString().slice(0, 10)
+}
+
+/** Registra no histórico do lead que a proposta foi gerada (chamado depois de criar a proposta) */
+export async function registrarPropostaGerada(propostaId: string): Promise<Resultado<{ leadId: string | null }>> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  const { data: prop } = await supabase.from("propostas").select("id, valor_total, orcamento_id").eq("id", propostaId).maybeSingle()
+  if (!prop?.orcamento_id) return { ok: true, dados: { leadId: null } }
+  const { data: orc } = await supabase.from("orcamentos").select("lead_id, numero_pedido, id").eq("id", prop.orcamento_id).maybeSingle()
+  if (!orc?.lead_id) return { ok: true, dados: { leadId: null } }
+  const num = orc.numero_pedido || String(orc.id).slice(0, 8).toUpperCase()
+  await registrar(supabase, orc.lead_id, "orcamento", `Proposta gerada (pedido ${num}) — ${brlProp.format(Number(prop.valor_total) || 0)}`)
+  return { ok: true, dados: { leadId: orc.lead_id } }
+}
+
+/**
+ * O vendedor enviou a proposta ao cliente:
+ * - proposta fica "Enviada" (com a data) e o orçamento sai de Rascunho para "Enviado";
+ * - o lead aberto anda para a etapa de proposta/orçamento enviado (só para frente);
+ * - fica no histórico e cria a tarefa "Retornar ao cliente sobre a proposta" em 2 dias úteis.
+ * Devolve o telefone e o texto para abrir o WhatsApp.
+ */
+export async function registrarEnvioProposta(propostaId: string): Promise<Resultado<{ leadId: string | null; telefone: string; mensagem: string; etapa: string | null; retornoEm: string | null }>> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+
+  const { data: prop, error: eProp } = await supabase.from("propostas").select("id, valor_total, orcamento_id, cliente_nome, status").eq("id", propostaId).maybeSingle()
+  if (eProp || !prop) return { ok: false, erro: "Proposta não encontrada." }
+
+  // proposta enviada (a coluna enviada_em só existe depois do SQL propostas-envio)
+  const agora = new Date().toISOString()
+  let { error: eUp } = await supabase.from("propostas").update({ status: "Enviada", enviada_em: agora }).eq("id", propostaId)
+  if (eUp && /enviada_em/.test(eUp.message)) ({ error: eUp } = await supabase.from("propostas").update({ status: "Enviada" }).eq("id", propostaId))
+  if (eUp) return { ok: false, erro: eUp.message }
+
+  let leadId: string | null = null
+  let telefone = ""
+  let nome = String(prop.cliente_nome || "")
+  let etapaNova: string | null = null
+  let retornoEm: string | null = null
+  let validade = ""
+
+  if (prop.orcamento_id) {
+    const { data: orc } = await supabase.from("orcamentos")
+      .select("id, status, lead_id, numero_pedido, data_validade, clientes(nome, contato, telefone)")
+      .eq("id", prop.orcamento_id).maybeSingle()
+    if (orc) {
+      if (orc.status === "Rascunho") await supabase.from("orcamentos").update({ status: "Enviado" }).eq("id", orc.id)
+      const cli = (orc as Record<string, any>).clientes || {}
+      telefone = String(cli.telefone || "")
+      nome = String(cli.contato || cli.nome || nome)
+      if (orc.data_validade) validade = String(orc.data_validade).slice(0, 10).split("-").reverse().join("/")
+      leadId = orc.lead_id || null
+    }
+  }
+
+  if (leadId) {
+    const { data: lead } = await supabase.from("crm_leads")
+      .select("id, status, etapa_id, funil_id, telefone, contato_nome, titulo, crm_etapas(nome, ordem)")
+      .eq("id", leadId).maybeSingle()
+    if (lead) {
+      const l = lead as Record<string, any>
+      if (!telefone) telefone = String(l.telefone || "")
+      if (!nome) nome = String(l.contato_nome || l.titulo || "")
+      await registrar(supabase, leadId, "whatsapp", `Proposta enviada ao cliente — ${brlProp.format(Number(prop.valor_total) || 0)}`)
+
+      if (l.status === "aberto") {
+        // etapa de proposta enviada: "Proposta...", senão "Orçamento enviado", senão qualquer "...enviad..."
+        const { data: etapas } = await supabase.from("crm_etapas").select("id, nome, ordem, tipo").eq("funil_id", l.funil_id).eq("tipo", "aberta").order("ordem")
+        const lista = (etapas || []) as { id: string; nome: string; ordem: number }[]
+        const alvo = lista.find(e => /proposta/i.test(e.nome)) || lista.find(e => /or[çc]amento enviado/i.test(e.nome)) || lista.find(e => /enviad/i.test(e.nome))
+        const ordemAtual = Number(l.crm_etapas?.ordem ?? -1)
+        if (alvo && alvo.id !== l.etapa_id && alvo.ordem > ordemAtual) {
+          const { data: mov } = await supabase.from("crm_leads")
+            .update({ etapa_id: alvo.id, etapa_desde: agora, atualizado_em: agora }).eq("id", leadId).select("id")
+          if (mov?.length) {
+            etapaNova = alvo.nome
+            await registrar(supabase, leadId, "etapa", `Etapa: ${l.crm_etapas?.nome || "?"} → ${alvo.nome} (proposta enviada)`)
+          }
+        }
+        // tarefa de retorno (não duplica se já tem uma aberta)
+        const titulo = "Retornar ao cliente sobre a proposta"
+        const { data: jaTem } = await supabase.from("crm_lead_tarefas").select("id").eq("lead_id", leadId).eq("titulo", titulo).eq("concluida", false).limit(1)
+        if (!jaTem?.length) {
+          retornoEm = diasUteisDepois(2)
+          await supabase.from("crm_lead_tarefas").insert({ lead_id: leadId, titulo, vence_em: retornoEm })
+        }
+      }
+      await supabase.from("crm_leads").update({ atualizado_em: agora }).eq("id", leadId)
+    }
+  }
+
+  const primeiro = nome.trim().split(/\s+/)[0] || ""
+  const mensagem = [
+    `Olá${primeiro ? ` ${primeiro}` : ""}! Segue a proposta da sua estufa ArcoForte.`,
+    `Valor total: ${brlProp.format(Number(prop.valor_total) || 0)}.`,
+    validade ? `Proposta válida até ${validade}.` : "",
+    "Qualquer dúvida, estou à disposição.",
+  ].filter(Boolean).join("\n")
+
+  // a tela da proposta chama router.refresh(); o quadro e o lead são páginas sempre atualizadas
+  return { ok: true, dados: { leadId, telefone, mensagem, etapa: etapaNova, retornoEm } }
 }

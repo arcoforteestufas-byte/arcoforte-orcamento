@@ -1,7 +1,11 @@
 "use client"
 
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Printer, ArrowLeft, FileText } from "lucide-react"
+import { Printer, ArrowLeft, FileText, Send, Loader2, CheckCircle2 } from "lucide-react"
+import { registrarEnvioProposta } from "@/app/actions/crm"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import dynamic from "next/dynamic"
@@ -17,8 +21,66 @@ const PDFDownloadLink = dynamic(
 )
 import { PropostaDocument } from "../../components/PropostaDocument"
 
+const dataBR = (iso?: string | null) => iso ? new Date(iso).toLocaleDateString("pt-BR") : ""
+
 export function PropostaViewerClient({ proposta, voltarPara = "/propostas" }: { proposta: any; voltarPara?: string }) {
   const hasDadosJson = !!proposta.dados_json
+  const router = useRouter()
+  const [enviando, setEnviando] = useState(false)
+  const enviada = proposta.status === "Enviada"
+  const nomeArquivo = `proposta_${String(proposta.cliente_nome || "cliente").replace(/\s+/g, "_")}.pdf`
+
+  /**
+   * Enviar ao cliente: gera o PDF, registra o envio (histórico, etapa e tarefa de retorno)
+   * e abre o WhatsApp. No celular manda o PDF direto pelo compartilhar; no computador
+   * baixa o PDF e abre a conversa para anexar.
+   */
+  const enviar = async () => {
+    // abre a janela já no clique (senão o navegador bloqueia como pop-up)
+    // compartilhar com o arquivo só no celular (no computador abre a janela do sistema, não o WhatsApp)
+    const podeCompartilhar = typeof navigator !== "undefined" && "canShare" in navigator && window.matchMedia("(pointer: coarse)").matches
+    const janela = podeCompartilhar ? null : window.open("about:blank", "_blank")
+    setEnviando(true)
+    try {
+      let arquivo: File | null = null
+      if (hasDadosJson) {
+        const { pdf } = await import("@react-pdf/renderer")
+        const blob = await pdf(<PropostaDocument dados={proposta.dados_json} />).toBlob()
+        arquivo = new File([blob], nomeArquivo, { type: "application/pdf" })
+      }
+      const r = await registrarEnvioProposta(proposta.id)
+      if (!r.ok) { janela?.close(); toast.error(r.erro); return }
+      const { telefone, mensagem, etapa, retornoEm } = r.dados!
+
+      if (arquivo && podeCompartilhar && navigator.canShare({ files: [arquivo] })) {
+        await navigator.share({ files: [arquivo], text: mensagem }).catch(() => null)
+      } else {
+        if (arquivo) {
+          const url = URL.createObjectURL(arquivo)
+          const a = document.createElement("a")
+          a.href = url; a.download = nomeArquivo; a.click()
+          setTimeout(() => URL.revokeObjectURL(url), 10000)
+        }
+        const digitos = telefone.replace(/\D/g, "")
+        const numero = digitos ? (digitos.length <= 11 ? `55${digitos}` : digitos) : ""
+        const link = `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
+        if (janela) janela.location.href = link
+        else window.open(link, "_blank")
+      }
+      toast.success([
+        "Proposta marcada como enviada.",
+        arquivo && !podeCompartilhar ? "O PDF foi baixado: anexe na conversa do WhatsApp." : "",
+        etapa ? `Lead foi para "${etapa}".` : "",
+        retornoEm ? `Tarefa de retorno para ${retornoEm.split("-").reverse().join("/")}.` : "",
+      ].filter(Boolean).join(" "), { duration: 7000 })
+      router.refresh()
+    } catch (e) {
+      janela?.close()
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar.")
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   const handlePrint = () => {
     window.print()
@@ -33,7 +95,10 @@ export function PropostaViewerClient({ proposta, voltarPara = "/propostas" }: { 
           </Link>
           <div>
             <h2 className="text-3xl font-bold tracking-tight">Proposta Comercial</h2>
-            <p className="text-muted-foreground">Cliente: {proposta.cliente_nome}</p>
+            <p className="text-muted-foreground">
+              Cliente: {proposta.cliente_nome}
+              {enviada && <span className="ml-2 inline-flex items-center gap-1 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Enviada{proposta.enviada_em ? ` em ${dataBR(proposta.enviada_em)}` : ""}</span>}
+            </p>
           </div>
         </div>
 
@@ -47,12 +112,18 @@ export function PropostaViewerClient({ proposta, voltarPara = "/propostas" }: { 
             </a>
           )}
           {hasDadosJson ? (
-            <PDFDownloadLink document={<PropostaDocument dados={proposta.dados_json} />} fileName={`proposta_${proposta.cliente_nome.replace(/\s+/g, '_')}.pdf`}>
-              <Button className="gap-2 bg-[#d97021] hover:bg-[#c3631b] text-white">
-                <Printer className="h-4 w-4" />
-                Baixar PDF Oficial
+            <>
+              <PDFDownloadLink document={<PropostaDocument dados={proposta.dados_json} />} fileName={nomeArquivo}>
+                <Button variant="outline" className="gap-2">
+                  <Printer className="h-4 w-4" />
+                  Baixar PDF
+                </Button>
+              </PDFDownloadLink>
+              <Button onClick={enviar} disabled={enviando} className="gap-2 bg-[#d97021] hover:bg-[#c3631b] text-white">
+                {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {enviada ? "Enviar de novo" : "Enviar ao cliente"}
               </Button>
-            </PDFDownloadLink>
+            </>
           ) : (
             <Button 
               onClick={handlePrint}

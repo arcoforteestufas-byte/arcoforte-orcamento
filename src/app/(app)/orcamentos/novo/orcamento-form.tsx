@@ -990,7 +990,9 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     const supabase = createClient()
     
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      // sessão já guardada no navegador (o banco confere a permissão de qualquer forma)
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) throw new Error("Usuário não autenticado")
 
       const valorTotal = resultado.reduce((acc, curr) => acc + curr.valor_total, 0)

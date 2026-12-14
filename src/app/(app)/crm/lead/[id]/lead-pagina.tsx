@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
-  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardList, Eye, FileSignature, FileText, Layers, Star,
+  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Eye, FileSignature, FileText, Layers, Star,
   Link2, ListTodo, MapPin, MessageCircle, Phone, Plus, Save, Send, Trash2, Truck, Unlink, UserRound, X, XCircle,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -110,6 +110,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const [perdido, setPerdido] = useState<AlvoEtapa>(null)
   const [enviar, setEnviar] = useState(false)
   const [modoCliente, setModoCliente] = useState<ModoCliente>(null)
+  // o que falta para a proposta, com o que está sendo digitado na negociação (ainda sem salvar)
+  const [faltamVivo, setFaltamVivo] = useState<string[] | null>(null)
   const [precisaCliente, setPrecisaCliente] = useState(false)
   const [irParaOrcamento, setIrParaOrcamento] = useState(false)
 
@@ -467,6 +469,8 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                 )}
                 {orcamentos.filter(o => o.id === principal?.id || (lead.status === "ganho" && o.status === "Aprovado")).map(o => (
                   <OrcamentoFluxo key={o.id} o={o} podeEditar={podeEditar}
+                    faltamAgora={o.id === principal?.id ? faltamVivo : null}
+                    naPagina={o.id === principal?.id}
                     onCompletarCliente={podeEditar ? () => setModoCliente(cliente ? "editar" : "buscar") : undefined}
                     fechado={lead.status === "ganho" && o.status === "Aprovado"}
                     onFechado={lead.status === "ganho" && podeEditar ? async (sim) => {
@@ -481,7 +485,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
             )}
           </Cartao>
           {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.desconto_frete, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
-            leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar}
+            leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar} onFaltam={setFaltamVivo}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
             cidadeLead={lead.cidade} ufLead={lead.uf}
@@ -769,8 +773,10 @@ function lerPrazo(t: string | null | undefined) {
 }
 
 /** Itens da negociação: forma de pagamento, frete combinado e entrega (gravam no orçamento do lead e vão para a proposta) */
-function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente, cidadeLead, ufLead, viagemDisponivel }: {
+function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, enderecoCliente, cidadeLead, ufLead, viagemDisponivel }: {
   leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void
+  /** avisa o quadro de cima o que falta, enquanto digita */
+  onFaltam?: (faltam: string[]) => void
   lead: { status: string; prazo_entrega: string | null; entrega_prevista: string | null }
   enderecoCliente: string
   cidadeLead: string | null; ufLead: string | null; viagemDisponivel: string | null
@@ -858,6 +864,15 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
     !prazoTexto.trim() && "Prazo de entrega",
   ].filter(Boolean) as string[]
   const faltam = [...faltaAqui, ...faltaCliente]
+  const chaveFaltam = faltam.join("|")
+  useEffect(() => { onFaltam?.(chaveFaltam ? chaveFaltam.split("|") : []) }, [chaveFaltam]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // blocos recolhidos: abre só o que ainda falta preencher
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set([
+    !forma.trim() && "pagamento", !endereco.trim() && "entrega", !cultura.trim() && "proposta",
+  ].filter(Boolean) as string[]))
+  const alternar = (id: string) => setAbertos(a => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const curto = (t: string, n = 60) => t.length > n ? t.slice(0, n - 1) + "…" : t
 
   const salvar = async (): Promise<boolean> => {
     if (previstaDepois && !confirm("A data prevista ficou depois da data final do contrato. Salvar mesmo assim?")) return false
@@ -886,20 +901,21 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
   const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "bg-background text-muted-foreground hover:text-foreground"}`
 
   return (
+    <div id="negociacao" className="scroll-mt-20">
     <Cartao titulo="Itens da negociação" icone={<ClipboardList className="h-4 w-4 text-muted-foreground" />}
       acoes={podeEditar && (
         <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando || !mudou} onClick={() => salvar()}>
           <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar negociação"}
         </Button>
       )}>
-      <p className="mb-4 text-xs text-muted-foreground">
-        Do orçamento do lead ({o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {brlCentavos.format(o.valor_total)}). O que for combinado aqui vai para os detalhes comerciais e para a proposta.
+      <p className="mb-3 text-xs text-muted-foreground">
+        Orçamento {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}. O que for combinado aqui vai para a proposta.
       </p>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="divide-y overflow-hidden rounded-xl border">
         {/* ---- valores do pedido: desconto no produto e outras despesas */}
-        <div className="space-y-2.5 md:col-span-2">
-          <div className="text-sm font-semibold">Valores do pedido</div>
+        <BlocoNegociacao titulo="Valores" aberto={abertos.has("valores")} onAlternar={() => alternar("valores")} ok
+          resumo={`Total ${brlCentavos.format(total)}${valorDesconto > 0 ? ` · desconto ${brlCentavos.format(valorDesconto)}` : ""}`}>
           <div className="grid gap-x-6 gap-y-3 rounded-xl border bg-muted/20 p-3 sm:grid-cols-2">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
@@ -941,19 +957,19 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
               <div className="mt-1 flex justify-between border-t pt-1.5 font-bold"><span>Total para o cliente</span><span className="tabular-nums text-[#d97021]">{brlCentavos.format(total)}</span></div>
             </div>
           </div>
-        </div>
+        </BlocoNegociacao>
 
         {/* ---- forma de pagamento */}
-        <div className="space-y-2.5 md:col-span-2">
-          <div className="text-sm font-semibold">Forma de pagamento</div>
+        <BlocoNegociacao titulo="Pagamento" aberto={abertos.has("pagamento")} onAlternar={() => alternar("pagamento")}
+          falta={!forma.trim()} ok={!!forma.trim()} resumo={forma.trim() ? curto(forma) : "Falta definir"}>
           <p className="text-xs text-muted-foreground">Pode combinar mais de uma, ex.: metade no PIX e o restante em 6x no cartão de crédito.</p>
           <CondicoesPagamentoEditor partes={partesPagamento} onChange={setPartesPagamento} total={total}
             disabled={!podeEditar} textoAntigo={o.forma_pagamento} />
-        </div>
+        </BlocoNegociacao>
 
         {/* ---- frete */}
-        <div className="space-y-2.5">
-          <div className="text-sm font-semibold">Frete combinado</div>
+        <BlocoNegociacao titulo="Frete" aberto={abertos.has("frete")} onAlternar={() => alternar("frete")} ok={!!tipoFrete.trim()}
+          resumo={tipoFrete.trim() ? curto(`${tipoFrete}${valorFrete ? ` · ${brlCentavos.format(Math.max(0, valorFrete - valorDescFrete))}` : ""}`) : "Não combinado"}>
           <div className="flex flex-wrap gap-1.5">
             {FRETES.map(f => <button key={f} type="button" className={chip(tipoFrete === f)} onClick={() => setTipoFrete(f)}>{f}</button>)}
           </div>
@@ -991,8 +1007,6 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
           )}
           {destinoFrete?.cidade && <p className="text-xs text-muted-foreground">Calculado para {destinoFrete.cidade}{destinoFrete.uf ? ` - ${destinoFrete.uf}` : ""}.</p>}
           <EntregasProximasFrete leadId={leadId} cidade={destinoFrete?.cidade || cidadeLead} uf={destinoFrete?.uf || ufLead} />
-        </div>
-      </div>
 
       {/* calculadora de frete: o valor calculado cai no frete combinado (salva com "Salvar negociação") */}
       {calculadora && (
@@ -1007,10 +1021,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             }} />
         </div>
       )}
+        </BlocoNegociacao>
 
       {/* ---- entrega */}
-      <div className="mt-5 space-y-3 border-t pt-4">
-        <div className="text-sm font-semibold">Entrega</div>
+        <BlocoNegociacao titulo="Entrega" aberto={abertos.has("entrega")} onAlternar={() => alternar("entrega")}
+          falta={!endereco.trim()} ok={!!endereco.trim()}
+          resumo={endereco.trim() ? curto(`${endereco} · ${nDias} dias ${uteis ? "úteis" : "corridos"}${prazoFinal ? ` · até ${formatarData(prazoFinal)}` : ""}`) : "Falta o endereço de entrega"}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -1065,11 +1081,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             </p>
           </div>
         </div>
-      </div>
+        </BlocoNegociacao>
 
       {/* ---- proposta */}
-      <div className="mt-5 space-y-3 border-t pt-4">
-        <div className="text-sm font-semibold">Proposta</div>
+        <BlocoNegociacao titulo="Proposta" aberto={abertos.has("proposta")} onAlternar={() => alternar("proposta")}
+          falta={!cultura.trim()} ok={!!cultura.trim()}
+          resumo={cultura.trim() ? curto(`Cultura: ${cultura}${dataValidade ? ` · vale até ${formatarData(dataValidade)}` : ""}`) : "Falta a cultura / uso da estufa"}>
         <div className="space-y-1.5">
           <span className="text-xs text-muted-foreground">Descrição da proposta</span>
           <textarea className={`${inputClasse} min-h-[56px] py-2`} value={descricao} onChange={e => setDescricao(e.target.value)}
@@ -1101,21 +1118,17 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
             {o.croqui_url ? "Refazer no 3D" : "Gerar croqui no 3D"}
           </Link>
         </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-        <span className="text-muted-foreground">Itens <b className="text-foreground">{brlCentavos.format(o.valor_total)}</b></span>
-        {valorDesconto > 0 && <span className="text-muted-foreground">Desconto nos produtos <b className="text-red-700">− {brlCentavos.format(valorDesconto)}</b></span>}
-        <span className="text-muted-foreground">Frete <b className="text-foreground">{valorFrete ? brlCentavos.format(Math.max(0, valorFrete - valorDescFrete)) : "—"}</b>{valorDescFrete > 0 ? " (com desconto)" : ""}</span>
-        {valorOutras > 0 && <span className="text-muted-foreground">Outras despesas <b className="text-foreground">{brlCentavos.format(valorOutras)}</b></span>}
-        <span className="text-muted-foreground">Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b></span>
-        {mudou && <span className="ml-auto text-xs font-medium text-[#d97021]">alterações não salvas</span>}
+        </BlocoNegociacao>
       </div>
 
       {podeEditar && (
-        <div className={`mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 ${faltam.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}`}>
+        <div id="negociacao-acoes" className={`mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 ${faltam.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}`}>
           <FileSignature className={`h-5 w-5 shrink-0 ${faltam.length ? "text-amber-600" : "text-emerald-600"}`} />
           <div className="min-w-0 flex-1 text-sm">
+            <div className="mb-0.5 text-xs text-muted-foreground">
+              Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b>
+              {mudou && <span className="ml-2 font-medium text-[#d97021]">· alterações não salvas</span>}
+            </div>
             {faltam.length ? (
               <><b>Para gerar a proposta falta:</b> {faltam.join(", ")}.{faltaCliente.length ? <span className="text-xs text-muted-foreground"> Os dados do cliente se completam no cartão Cliente, ao lado.</span> : null}</>
             ) : o.proposta ? (
@@ -1129,6 +1142,26 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, lead, enderecoCliente
         </div>
       )}
     </Cartao>
+    </div>
+  )
+}
+
+/** Um bloco da negociação: título, resumo numa linha e o conteúdo quando aberto */
+function BlocoNegociacao({ titulo, resumo, falta, ok, aberto, onAlternar, children }: {
+  titulo: string; resumo: string; falta?: boolean; ok?: boolean
+  aberto: boolean; onAlternar: () => void; children: React.ReactNode
+}) {
+  return (
+    <section>
+      <button type="button" onClick={onAlternar} aria-expanded={aberto}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors [@media(hover:hover)]:hover:bg-slate-50">
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${falta ? "bg-amber-500" : ok ? "bg-emerald-500" : "bg-slate-300"}`} />
+        <span className="w-24 shrink-0 text-sm font-semibold sm:w-28">{titulo}</span>
+        <span className={`min-w-0 flex-1 truncate text-sm ${falta ? "text-amber-700" : "text-slate-600"}`}>{resumo}</span>
+        <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ease-[var(--ease-out)] ${aberto ? "rotate-180" : ""}`} />
+      </button>
+      {aberto && <div className="space-y-2.5 px-4 pb-4 pt-1">{children}</div>}
+    </section>
   )
 }
 
@@ -1340,8 +1373,12 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
   )
 }
 
-function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompletarCliente }: {
+function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompletarCliente, faltamAgora, naPagina }: {
   o: CrmOrcamentoResumo
+  /** o que falta com a negociação ainda não salva (só o orçamento do lead) */
+  faltamAgora?: string[] | null
+  /** a negociação deste orçamento está nesta página: os botões rolam até ela */
+  naPagina?: boolean
   /** abre o cadastro do cliente (cartão Cliente) para completar o que falta */
   onCompletarCliente?: () => void
   fechado: boolean
@@ -1351,7 +1388,8 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompl
   onFechado?: (fechado: boolean) => void
 }) {
   const [mudando, setMudando] = useState(false)
-  const faltam = o.faltam_para_proposta || []
+  const faltam = faltamAgora ?? o.faltam_para_proposta ?? []
+  const irPara = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
   // o que falta se divide em: detalhes comerciais (no orçamento) e cadastro do cliente
   const faltaCliente = faltam.filter(f => /cliente/i.test(f))
   const faltaComercial = faltam.filter(f => !/cliente/i.test(f))
@@ -1376,11 +1414,15 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompl
     {
       nome: "Detalhes comerciais", ok: detalhesOk,
       texto: detalhesOk ? "Completo" : `Faltam ${faltaComercial.length}`, dica: faltaComercial.join(", "), lista: faltaComercial,
-      href: `/orcamentos/${o.id}/editar#comercial`, acao: detalhesOk ? "Ver detalhes comerciais" : "Abrir detalhes comerciais",
+      ...(naPagina
+        ? { onClick: irPara("negociacao"), acao: detalhesOk ? "Ver na negociação" : "Preencher na negociação" }
+        : { href: `/orcamentos/${o.id}/editar#comercial`, acao: detalhesOk ? "Ver detalhes comerciais" : "Abrir detalhes comerciais" }),
       principal: !detalhesOk,
     },
     propostaOk
-      ? { nome: "Proposta", ok: true, texto: `${o.proposta!.status} · ${formatarData(o.proposta!.criado_em)}`, href: `/propostas/${o.proposta!.id}`, acao: "Ver proposta" }
+      ? o.proposta!.status === "Enviada"
+        ? { nome: "Proposta", ok: true, texto: `Enviada${o.proposta!.enviada_em ? ` ${formatarData(o.proposta!.enviada_em)}` : ""}`, href: `/propostas/${o.proposta!.id}`, acao: "Ver proposta" }
+        : { nome: "Proposta", ok: false, texto: "Falta enviar", dica: `Gerada em ${formatarData(o.proposta!.criado_em)}`, href: `/propostas/${o.proposta!.id}`, acao: "Enviar ao cliente", principal: !fechado }
       : prontoProposta
         ? (podeEditar
           ? { nome: "Proposta", ok: false, texto: "Pronta para gerar", href: `/orcamentos/${o.id}/proposta`, acao: "Gerar proposta", principal: true }
@@ -1442,8 +1484,12 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompl
                 </button>
                 <p className="text-xs leading-snug text-amber-700">{p.bloqueado}</p>
               </div>
-            ) : p.onClick ? (
+            ) : p.onClick && p.principal ? (
               <button type="button" onClick={p.onClick} className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#d97021] px-2 py-1 text-xs font-medium text-white transition-[background-color,transform] hover:bg-[#c3631b] active:scale-[0.97]">
+                {p.acao} <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            ) : p.onClick ? (
+              <button type="button" onClick={p.onClick} className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-[#d97021] hover:underline">
                 {p.acao} <ChevronRight className="h-3.5 w-3.5" />
               </button>
             ) : p.href && p.principal ? (

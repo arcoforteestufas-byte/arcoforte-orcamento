@@ -245,7 +245,8 @@ export function PropostaDocument({ dados }: { dados: any }) {
             <View style={{ marginTop: 10 }}>
               <Text style={styles.capaText}><Text style={styles.capaLabel}>Contratante:</Text></Text>
               <Text style={styles.capaText}>Nome: {dados.cabecalho.clienteNome}</Text>
-              <Text style={styles.capaText}>Contato: {dados.cabecalho.clienteContato}</Text>
+              {!!dados.cabecalho.clienteNomeFantasia && <Text style={styles.capaText}>{dados.cabecalho.clienteNomeFantasia}</Text>}
+              {!!dados.cabecalho.clienteContato && <Text style={styles.capaText}>Contato: {dados.cabecalho.clienteContato}</Text>}
             </View>
           </View>
         </View>
@@ -369,6 +370,20 @@ export function PropostaDocument({ dados }: { dados: any }) {
             <Text style={[styles.tableCol, { width: '15%', textAlign: 'center' }]}>1</Text>
             <Text style={[styles.tableCol, { width: '30%', textAlign: 'center', borderRight: 'none' }]}>{dados.financeiro.freteStr}</Text>
           </View>
+          {!!dados.financeiro.descontoStr && (
+            <View style={styles.tableRow}>
+              <Text style={[styles.tableCol, { width: '55%' }]}>DESCONTO</Text>
+              <Text style={[styles.tableCol, { width: '15%', textAlign: 'center' }]}></Text>
+              <Text style={[styles.tableCol, { width: '30%', textAlign: 'center', borderRight: 'none' }]}>{dados.financeiro.descontoStr}</Text>
+            </View>
+          )}
+          {!!dados.financeiro.outrasStr && (
+            <View style={styles.tableRow}>
+              <Text style={[styles.tableCol, { width: '55%' }]}>OUTRAS DESPESAS</Text>
+              <Text style={[styles.tableCol, { width: '15%', textAlign: 'center' }]}>1</Text>
+              <Text style={[styles.tableCol, { width: '30%', textAlign: 'center', borderRight: 'none' }]}>{dados.financeiro.outrasStr}</Text>
+            </View>
+          )}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>VALOR TOTAL</Text>
             <Text style={[styles.totalValue, { color: '#d97021' }]}>{dados.financeiro.totalLiquidoStr}</Text>

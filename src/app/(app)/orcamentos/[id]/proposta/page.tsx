@@ -16,8 +16,8 @@ export default async function PropostaViewPage({ params }: { params: Promise<{ i
     .from('orcamentos')
     .select(`
       *,
-      clientes ( nome, documento, cidade_uf, telefone, email, endereco, contato ),
-      usuarios ( nome, telefone )
+      clientes ( nome, documento, cidade_uf, telefone, email, endereco, contato, nome_fantasia ),
+      usuarios ( nome, telefone, dias_validade_padrao )
     `)
     .eq('id', id)
     .single()

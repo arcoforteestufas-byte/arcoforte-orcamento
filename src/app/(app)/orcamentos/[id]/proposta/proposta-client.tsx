@@ -13,26 +13,21 @@ import { construirVariaveisDocx } from "@/utils/construir-variaveis-docx"
 import { preencherDocxTemplate } from "@/utils/preencher-docx"
 import { uploadArquivoParaAssets } from "@/utils/upload-asset"
 import { freteLiquidoOrcamento, totalLiquidoOrcamento } from "@/lib/orcamento-totais"
+import { comprimentoDaEstufa, especificacoesDosItens } from "@/lib/proposta-especificacoes"
+import { registrarPropostaGerada } from "@/app/actions/crm"
 
-// Textos padrão da proposta — os mesmos valores fixos que o formulário manual
-// (Nova Proposta Avulsa) sempre usou como default. Não vêm do orçamento porque
-// não existe informação equivalente salva lá.
-const PADRAO = {
-  arcoCalandrado: 'ARCO CALANDRADO 8MTS 2"X1,25MM GALV',
-  colunasExtremidades: '4,80X100X50 2MM GALV',
-  colunasCentral: 'POSTE CENTRAL 6,75X100X50 2MM GALV',
-  filmeCobertura: 'FILME DIFUSOR 120 MIC 10,00 GINEGAR',
-  coberturaFilme: 'FILME DIF 120 MIC',
-  fechamentoLateral: 'TELA OPTINET 40 MESH 4,0MTS GINEGAR',
-  portaAcesso: 'KIT PORTA DE ABRIR 2,00X1,00 MT GALV',
-  lateralTubo: 'LATERAL 50X30MTS C/ MOLAS SEPARADAS GALV 1,25MM 6MTS',
-  centralCalha: 'CALHA BIG EXTRA FORTE DE ALUMÍNIO 8 MTS',
-  travasInternas: 'ESTICADOR O-O M8 EXTRA FORTE INTERNO C/CLIPS 3/16 + CABO',
-  travasExternas: 'ESTICADOR O-O M10 EXTRA FORTE EXTERNO C/ CHUMBADOR CLIPS 3/16',
+// Textos técnicos fixos (fundação, altura do arco, travessa). As especificações dos
+// produtos (arco, postes, filme, tela, calha, esticadores...) saem da lista de materiais
+// do orçamento: a proposta mostra exatamente o que foi orçado.
+const TEXTO_FIXO = {
   profundidadeFundacao: '0,80 metr.',
   alturaArco: '1,80',
   materialTravessa: 'tubo retangular 50/30',
 }
+
+const dataBR = (d: Date) => d.toLocaleDateString('pt-BR')
+// "2026-12-16" vira 16/12/2026 (sem cair para o dia anterior pelo fuso)
+const isoBR = (iso: string) => dataBR(new Date(String(iso).slice(0, 10) + 'T12:00:00'))
 
 // Proposta gerada a partir de um orçamento: diferente da "Nova Proposta Avulsa"
 // (que pede tudo no formulário porque não tem de onde puxar), aqui os dados já
@@ -68,17 +63,28 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
       const peDireito = param.pe_direito !== undefined && param.pe_direito !== null && param.pe_direito !== '' ? String(param.pe_direito) : ''
 
       const larguraTotalNum = (nModulos && larguraModulo) ? nModulos * larguraModulo : undefined
-      const comprimentoTotalNum = (nVaos && vao) ? nVaos * vao : undefined
-      const areaTotalNum = (larguraTotalNum && comprimentoTotalNum) ? larguraTotalNum * comprimentoTotalNum : undefined
+      // comprimento real: com último vão menor (ex.: 12 vãos de 4 m + 1 de 2 m = 50 m)
+      const compr = comprimentoDaEstufa(param)
+      const comprimentoTotalNum = compr.total || undefined
+      const areaTotalNum = (larguraTotalNum && comprimentoTotalNum) ? Math.round(larguraTotalNum * comprimentoTotalNum * 100) / 100 : undefined
+      const specs = especificacoesDosItens(itens)
+
+      // emissão = hoje; validade = a combinada, senão o padrão do vendedor (ou 5 dias)
+      const hoje = new Date()
+      const diasPadrao = Number(orcamento.usuarios?.dias_validade_padrao) || 5
+      const validadePadrao = new Date(hoje.getTime() + diasPadrao * 86400000)
+      const cli = orcamento.clientes || {}
+      const contato = cli.contato && cli.contato !== cli.nome ? cli.contato : ''
 
       const formData = {
         vendedorNome: orcamento.usuarios?.nome || '',
         vendedorTelefone: orcamento.usuarios?.telefone || '',
         orcamentoId: orcamento.numero_pedido || orcamento.id.split('-')[0].toUpperCase(),
-        dataEmissao: new Date(orcamento.criado_em).toLocaleDateString('pt-BR'),
-        dataValidade: orcamento.data_validade ? new Date(orcamento.data_validade).toLocaleDateString('pt-BR') : '',
-        clienteNome: orcamento.clientes?.nome || '',
-        clienteContato: orcamento.clientes?.contato || orcamento.clientes?.telefone || '',
+        dataEmissao: dataBR(hoje),
+        dataValidade: orcamento.data_validade ? isoBR(orcamento.data_validade) : dataBR(validadePadrao),
+        clienteNome: cli.nome || '',
+        clienteNomeFantasia: cli.nome_fantasia || '',
+        clienteContato: [contato, cli.telefone].filter(Boolean).join(' · '),
         clienteTelefone: orcamento.clientes?.telefone || '',
         clienteEmail: orcamento.clientes?.email || '',
         clienteEndereco: orcamento.clientes?.endereco || '',
@@ -91,20 +97,25 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
         comprimentoTotal: comprimentoTotalNum?.toString() || '',
         distanciaArcos: vao?.toString() || '',
         largura: (larguraTotalNum && larguraModulo) ? `${nModulos} VÃO ${larguraModulo} MT` : '',
-        comprimento: (comprimentoTotalNum && vao) ? `${nVaos} VÃO ${vao} MT` : '',
+        comprimento: compr.texto,
         modulos: nModulos?.toString() || '',
         alturaLateral: peDireito,
         alturaCentral: '',
         areaTotal: areaTotalNum?.toString() || '',
         croquiUrl: param.croqui_url || '',
 
-        ...PADRAO,
+        ...TEXTO_FIXO,
+        ...specs,
 
         valorEstrutura: (orcamento.valor_total || 0).toString(),
         valorTotal: total.toString(),
         frete: freteLiquidoOrcamento(orcamento) > 0 ? String(freteLiquidoOrcamento(orcamento)) : 'INCLUSO',
         prazoEntrega: orcamento.prazo_entrega || '45',
         variantePagamento: isVarianteB ? 'B' : 'A',
+        // o que foi combinado na negociação (ex.: "À vista no PIX — R$ 55.478,34")
+        formaPagamento: (orcamento.forma_pagamento || '').trim(),
+        desconto: Number(orcamento.desconto) || 0,
+        outrasDespesas: Number(orcamento.outras_despesas) || 0,
       }
 
       const supabase = createClient()
@@ -151,7 +162,10 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
       if (error) throw error
 
       if (data) {
-        router.push(`/propostas/${data.id}`)
+        // fica no histórico do lead (se falhar, a proposta já está salva: segue)
+        await registrarPropostaGerada(data.id).catch(() => null)
+        // replace: o "voltar" do navegador não passa de novo por aqui (não gera proposta repetida)
+        router.replace(`/propostas/${data.id}`)
       }
     } catch (err: any) {
       console.error('Erro ao gerar proposta:', err)

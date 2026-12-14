@@ -164,7 +164,7 @@ export interface CrmOrcamentoResumo {
   data_validade?: string | null
   cultura?: string | null
   croqui_url?: string | null
-  proposta?: { id: string; status: string; criado_em: string } | null
+  proposta?: { id: string; status: string; criado_em: string; enviada_em?: string | null } | null
 }
 
 /** Comparação das opções de orçamento de um lead (o que muda de uma para outra) */

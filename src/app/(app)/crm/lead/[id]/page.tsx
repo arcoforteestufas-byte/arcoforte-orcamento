@@ -16,6 +16,8 @@ export default async function LeadPage({
 }) {
   const { id } = await params
   const { salvo } = await searchParams
+  // entregas do lead só precisa do id: busca junto com a ficha
+  const entregasP = entregasDoLead(id).catch(() => [])
   const ficha = await obterFichaLead(id)
 
   if (!ficha.ok) {
@@ -31,7 +33,7 @@ export default async function LeadPage({
     obterQuadro(ficha.dados!.lead.funil_id, { semLeads: true }),
     // viagens programadas para o estado do lead (se o módulo de entregas ainda não existir, vem vazio)
     proximasViagensPorUf(ficha.dados!.lead.uf).catch(() => []),
-    entregasDoLead(id).catch(() => []),
+    entregasP,
     ficha.dados!.lead.status === "ganho" ? historicoPrazo(id).catch(() => []) : Promise.resolve([]),
   ])
   return <LeadPagina ficha={ficha.dados!} quadro={quadro} orcamentoSalvoId={salvo || null} fretes={fretes} entregas={entregas} historicoPrazos={historicoPrazos} />
