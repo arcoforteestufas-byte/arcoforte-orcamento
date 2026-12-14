@@ -3,6 +3,10 @@ import type { ItemOrcamento } from "@/utils/engine"
 import { PdfButtons } from "./pdf-buttons"
 import { OrcamentoComercial } from "./orcamento-comercial-client"
 import { CompletarClienteDialog } from "./completar-cliente-dialog"
+import Link from "next/link"
+import { ArrowRight } from "lucide-react"
+import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
+import { descricaoSugerida } from "@/lib/proposta-especificacoes"
 
 /**
  * Parte comercial do orçamento (cliente, PDFs, proposta, detalhes comerciais, fechamento e formas de pagamento).
@@ -44,7 +48,46 @@ export function SecaoComercial({ orcamento, itens, somenteLeitura = false }: { o
         </div>
       </div>
 
-      <OrcamentoComercial orcamento={orcamento} somenteLeitura={somenteLeitura} />
+      {orcamento.lead_id ? (
+        // orçamento de um lead: o que vai para a proposta é combinado na negociação do lead
+        // (um lugar só; antes havia estes campos aqui e lá, e um sobrescrevia o outro)
+        <NegociacaoNoLead orcamento={orcamento} brl={brl} />
+      ) : (
+        <OrcamentoComercial orcamento={orcamento} somenteLeitura={somenteLeitura} />
+      )}
     </section>
+  )
+}
+
+function NegociacaoNoLead({ orcamento, brl }: { orcamento: any; brl: Intl.NumberFormat }) {
+  const linhas: [string, string][] = [
+    ["Total para o cliente", brl.format(totalLiquidoOrcamento(orcamento))],
+    ["Pagamento", orcamento.forma_pagamento || "Falta definir"],
+    ["Frete", orcamento.tipo_frete ? `${orcamento.tipo_frete}${Number(orcamento.frete) ? ` · ${brl.format(Number(orcamento.frete))}` : ""}` : "Não combinado"],
+    ["Entrega", orcamento.endereco_entrega || "Falta o endereço"],
+    ["Cultura", orcamento.cultura || "Falta definir"],
+    ["Descrição", (orcamento.descricao_proposta || "").trim() || descricaoSugerida(orcamento.parametros_utilizados, orcamento.cultura)],
+  ]
+  return (
+    <div className="rounded-xl border bg-card p-5 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-semibold">Negociação</h3>
+          <p className="text-sm text-muted-foreground">Desconto, pagamento, frete, entrega e dados da proposta são combinados no lead.</p>
+        </div>
+        <Link href={`/crm/lead/${orcamento.lead_id}#negociacao`}
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d97021] px-3 text-sm font-medium text-white transition-[background-color,transform] hover:bg-[#c3631b] active:scale-[0.97]">
+          Abrir a negociação no lead <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        {linhas.map(([k, v]) => (
+          <div key={k} className="flex gap-3 border-t pt-2">
+            <dt className="w-36 shrink-0 text-muted-foreground">{k}</dt>
+            <dd className={/^Falta|Não combinado/.test(v) ? "text-amber-700" : "text-slate-800"}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }

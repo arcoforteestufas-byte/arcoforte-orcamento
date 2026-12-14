@@ -13,7 +13,7 @@ import { construirVariaveisDocx } from "@/utils/construir-variaveis-docx"
 import { preencherDocxTemplate } from "@/utils/preencher-docx"
 import { uploadArquivoParaAssets } from "@/utils/upload-asset"
 import { freteLiquidoOrcamento, totalLiquidoOrcamento } from "@/lib/orcamento-totais"
-import { comprimentoDaEstufa, especificacoesDosItens } from "@/lib/proposta-especificacoes"
+import { comprimentoDaEstufa, descricaoSugerida, especificacoesDosItens } from "@/lib/proposta-especificacoes"
 import { registrarPropostaGerada } from "@/app/actions/crm"
 
 // Textos técnicos fixos (fundação, altura do arco, travessa). As especificações dos
@@ -92,6 +92,7 @@ export function PropostaClient({ orcamento, itens }: { orcamento: any, itens: It
         clienteDocumento: orcamento.clientes?.documento || '',
 
         cultura: orcamento.cultura || '',
+        descricaoProposta: (orcamento.descricao_proposta || '').trim() || descricaoSugerida(param, orcamento.cultura),
         larguraTotal: larguraTotalNum?.toString() || '',
         tamanhoArco: larguraModulo?.toString() || '',
         comprimentoTotal: comprimentoTotalNum?.toString() || '',

@@ -45,16 +45,18 @@ export default async function PropostaViewPage({ params }: { params: Promise<{ i
         <AlertTriangle className="h-10 w-10 text-orange-500" />
         <h2 className="text-2xl font-bold tracking-tight">Faltam informações para gerar a proposta</h2>
         <p className="text-muted-foreground max-w-md">
-          Antes de gerar a proposta comercial, preencha os campos abaixo na aba
-          &quot;Detalhes Comerciais &amp; Logística&quot; deste orçamento e clique em &quot;Salvar Fechamento&quot;:
+          {orcamento.lead_id
+            ? <>Antes de gerar a proposta, complete na negociação do lead (e no cadastro do cliente):</>
+            : <>Antes de gerar a proposta comercial, preencha os campos abaixo na aba
+              &quot;Detalhes Comerciais &amp; Logística&quot; deste orçamento e clique em &quot;Salvar Fechamento&quot;:</>}
         </p>
         <ul className="text-sm font-medium text-slate-700 list-disc list-inside">
           {camposFaltando.map(({ campo, label }) => (
             <li key={campo}>{label}</li>
           ))}
         </ul>
-        <Link href={`/orcamentos/${id}`} className={buttonVariants({ variant: "default", className: "gap-2 bg-[#d97021] hover:bg-[#c3631b] mt-2" })}>
-          Voltar para o Orçamento
+        <Link href={orcamento.lead_id ? `/crm/lead/${orcamento.lead_id}#negociacao` : `/orcamentos/${id}`} className={buttonVariants({ variant: "default", className: "gap-2 bg-[#d97021] hover:bg-[#c3631b] mt-2" })}>
+          {orcamento.lead_id ? "Abrir a negociação no lead" : "Voltar para o Orçamento"}
         </Link>
       </div>
     )

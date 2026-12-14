@@ -65,3 +65,39 @@ export function comprimentoDaEstufa(param: Record<string, unknown>) {
       : `${nVaos} VÃOS ${fmt(vao)} MT`
   return { total: Math.round(total * 100) / 100, texto }
 }
+
+const sim = (v: unknown) => v === true || v === "true" || v === "SIM" || v === "sim" || v === 1 || v === "1"
+const fmtN = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",")
+
+/**
+ * Descrição da proposta montada sozinha a partir do orçamento, ex.:
+ * "14L x 50C x 4A, 2 módulos de 7 m, 12 vãos de 4 m + 1 de 2 m, arco simples, cobertura de filme, sem fechamento lateral, para tomate".
+ * O vendedor pode editar; se apagar tudo, volta a usar esta.
+ */
+export function descricaoSugerida(param: Record<string, unknown> | null | undefined, cultura?: string | null) {
+  const p = param || {}
+  const nMod = Number(p.n_modulos) || 0
+  const lMod = Number(p.largura_modulo) || 0
+  const pd = Number(String(p.pe_direito ?? "").replace(",", ".")) || 0
+  const { total: comp } = comprimentoDaEstufa(p)
+  const nVaos = Number(p.n_vaos) || 0
+  const vao = Number(p.vao) || 0
+  const partes: string[] = []
+  if (nMod && lMod && comp) partes.push(`${fmtN(nMod * lMod)}L x ${fmtN(comp)}C${pd ? ` x ${fmtN(pd)}A` : ""}`)
+  if (nMod && lMod) partes.push(`${nMod} ${nMod === 1 ? "módulo" : "módulos"} de ${fmtN(lMod)} m`)
+  if (nVaos && vao && comp) {
+    const ultimo = Math.round((comp - (nVaos - 1) * vao) * 100) / 100
+    partes.push(ultimo > 0 && Math.abs(ultimo - vao) > 0.001
+      ? `${nVaos - 1} vãos de ${fmtN(vao)} m + 1 de ${fmtN(ultimo)} m`
+      : `${nVaos} vãos de ${fmtN(vao)} m`)
+  }
+  if (p.tipo_arco) partes.push(`arco ${String(p.tipo_arco).toLowerCase()}`)
+  if (sim(p.master_tipo_cobertura) && p.tipo_cobertura) partes.push(`cobertura de ${String(p.tipo_cobertura).toLowerCase()}`)
+  if (sim(p.fechamento_lateral)) {
+    const mat = String(p.tipo_fechamento_material || "").toLowerCase()
+    partes.push(mat ? `fechamento lateral de ${mat}` : "com fechamento lateral")
+  } else if (nMod) partes.push("sem fechamento lateral")
+  if (sim(p.master_portas)) partes.push("com portas")
+  if (cultura && String(cultura).trim()) partes.push(`para ${String(cultura).trim().toLowerCase()}`)
+  return partes.join(", ")
+}

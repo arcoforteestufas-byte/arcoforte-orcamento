@@ -401,6 +401,7 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     endereco_entrega: o.endereco_entrega ?? null,
     prazo_texto: o.prazo_entrega ?? null,
     descricao_proposta: o.descricao_proposta ?? null,
+    parametros: o.parametros_utilizados ?? null,
     data_validade: o.data_validade ?? null,
     cultura: o.cultura ?? null,
     croqui_url: o.parametros_utilizados?.croqui_url || null,

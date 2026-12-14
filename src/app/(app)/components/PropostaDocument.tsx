@@ -263,6 +263,7 @@ export function PropostaDocument({ dados }: { dados: any }) {
         {/* FICHA TÉCNICA */}
         <Text style={styles.sectionTitle}>{dados.fichaTecnica.titulo}</Text>
         <Text style={styles.subTitle}>{dados.fichaTecnica.subtitulo}</Text>
+        {!!dados.fichaTecnica.descricao && <Text style={[styles.paragraph, { textAlign: 'center' }]}>{String(dados.fichaTecnica.descricao).toUpperCase()}</Text>}
         <Text style={styles.paragraph}>{dados.fichaTecnica.texto}</Text>
         
         <View style={styles.table}>

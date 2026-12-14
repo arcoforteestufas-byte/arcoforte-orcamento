@@ -68,6 +68,7 @@ export function construirDadosJsonParaPDF(formData: any, settings: any, itensFor
     fichaTecnica: {
       titulo: `ORÇAMENTO DE UMA ESTUFA PARA ${formData.cultura?.toUpperCase() || ''}`,
       subtitulo: `${formData.larguraTotal || ''}L X ${formData.comprimentoTotal || ''}C X ${formData.alturaLateral || ''}A`,
+      descricao: formData.descricaoProposta || '',
       texto: `Constitui objeto da presente proposta a prestação, pela Arco forte, em caráter de exclusividade, dos serviços de:\nORÇAMENTO DE UMA ESTUFA. A ESTUFA terá medidas de ${formData.comprimentoTotal || ''} metros de comprimento ${formData.larguraTotal || ''} metros na largura CONFORME apresentado antes neste projeto.`,
       croquiUrl: formData.croquiUrl || '',
       medidas: {

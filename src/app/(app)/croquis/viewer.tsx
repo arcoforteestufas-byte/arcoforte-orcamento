@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { createClient } from "@/utils/supabase/client"
 import { uploadArquivoParaAssets } from "@/utils/upload-asset"
 
-export type OpcaoOrcamento3D = { id: string; rotulo: string; hash: string; croquiUrl: string }
+export type OpcaoOrcamento3D = { id: string; rotulo: string; hash: string; croquiUrl: string; leadId?: string | null }
 
 type Captura = { url: string; cfg: Record<string, unknown> }
 
@@ -157,7 +157,11 @@ export function Estufa3DViewer({ opcoes, inicialId, podeSalvar }: { opcoes: Opca
       if (error) throw error
 
       setCroquiAtual(c => ({ ...c, [selecionado]: publicUrl }))
-      toast.success("Croqui salvo no orçamento. Ele já sai na proposta.")
+      const lead = opcoes.find(o => o.id === selecionado)?.leadId
+      toast.success("Croqui salvo no orçamento. Ele já sai na proposta.", lead ? {
+        duration: 10000,
+        action: { label: "Voltar ao lead", onClick: () => router.push(`/crm/lead/${lead}#negociacao`) },
+      } : undefined)
       router.refresh()
     } catch (e: any) {
       toast.error("Erro ao salvar o croqui: " + (e?.message || e))
@@ -208,7 +212,9 @@ export function Estufa3DViewer({ opcoes, inicialId, podeSalvar }: { opcoes: Opca
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={croquiUrl} alt="Croqui atual do orçamento" className="h-12 w-20 object-cover rounded shrink-0" />
           <span className="text-slate-600 flex-1">Croqui atual deste orçamento (é o que sai na proposta).</span>
-          <Link href={`/orcamentos/${selecionado}`} className="text-[#d97021] hover:underline whitespace-nowrap">Abrir orçamento →</Link>
+          {opcoes.find(o => o.id === selecionado)?.leadId
+            ? <Link href={`/crm/lead/${opcoes.find(o => o.id === selecionado)!.leadId}#negociacao`} className="font-medium text-[#d97021] hover:underline whitespace-nowrap">Voltar ao lead →</Link>
+            : <Link href={`/orcamentos/${selecionado}`} className="text-[#d97021] hover:underline whitespace-nowrap">Abrir orçamento →</Link>}
         </div>
       )}
 

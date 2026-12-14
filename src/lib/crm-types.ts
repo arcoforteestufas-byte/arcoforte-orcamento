@@ -161,6 +161,8 @@ export interface CrmOrcamentoResumo {
   /** prazo de entrega escrito no orçamento (vai para a cláusula da proposta), ex.: "30 dias úteis a contar da assinatura do contrato" */
   prazo_texto?: string | null
   descricao_proposta?: string | null
+  /** parâmetros da estufa (para montar a descrição automática da proposta) */
+  parametros?: Record<string, unknown> | null
   data_validade?: string | null
   cultura?: string | null
   croqui_url?: string | null

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Images } from "lucide-react"
+import { ArrowLeft, Images } from "lucide-react"
 import { createClient, obterUsuario } from "@/utils/supabase/server"
 import { buttonVariants } from "@/components/ui/button"
 import { configDoOrcamento, hashDaConfig } from "@/lib/estufa3d/config"
@@ -8,10 +8,10 @@ import { Estufa3DViewer, type OpcaoOrcamento3D } from "./viewer"
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-const CAMPOS = "id, criado_em, parametros_utilizados, clientes ( nome )"
+const CAMPOS = "id, criado_em, lead_id, parametros_utilizados, clientes ( nome )"
 
-export default async function CroquisPage({ searchParams }: { searchParams: Promise<{ orc?: string }> }) {
-  const { orc } = await searchParams
+export default async function CroquisPage({ searchParams }: { searchParams: Promise<{ orc?: string; lead?: string }> }) {
+  const { orc, lead } = await searchParams
   const supabase = await createClient()
   const user = await obterUsuario()
   const cargo = user?.user_metadata?.cargo || "Visualizador"
@@ -45,8 +45,11 @@ export default async function CroquisPage({ searchParams }: { searchParams: Prom
       rotulo: `#${String(o.id).split("-")[0].toUpperCase()} · ${cliente || "Sem cliente"} · ${medidas} · ${data}`,
       hash: hashDaConfig(cfg),
       croquiUrl: p.croqui_url || "",
+      leadId: o.lead_id || null,
     }
   })
+  // veio da negociação de um lead: botão para voltar para ela
+  const leadVolta = lead || (orc ? itens.find((o: any) => o.id === orc)?.lead_id : null) || null
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,10 +60,18 @@ export default async function CroquisPage({ searchParams }: { searchParams: Prom
             Escolha o orçamento, ajuste a estufa e a posição da câmera e gere o croqui que vai na proposta.
           </p>
         </div>
-        <Link href="/croquis/biblioteca" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
-          <Images className="h-4 w-4" />
-          Biblioteca antiga
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {leadVolta && (
+            <Link href={`/crm/lead/${leadVolta}#negociacao`} className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+              <ArrowLeft className="h-4 w-4" />
+              Voltar ao lead
+            </Link>
+          )}
+          <Link href="/croquis/biblioteca" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+            <Images className="h-4 w-4" />
+            Biblioteca antiga
+          </Link>
+        </div>
       </div>
       <Estufa3DViewer
         opcoes={opcoes}

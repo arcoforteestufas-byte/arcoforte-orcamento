@@ -33,6 +33,7 @@ import { LeadRastreamento } from "../../lead-rastreamento"
 import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-editor"
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
+import { descricaoSugerida } from "@/lib/proposta-especificacoes"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
 
 const ROTULO_ATIVIDADE: Record<string, string> = {
@@ -800,6 +801,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
   // dados da proposta (os mesmos dos detalhes comerciais do orçamento)
   const router = useRouter()
   const diasAte = (iso: string | null | undefined) => iso ? String(Math.max(0, Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hojeISO() + "T12:00:00").getTime()) / 86400000))) : ""
+  // descrição: o que o vendedor escreveu; vazio = a automática (muda junto com a cultura)
   const [descricao, setDescricao] = useState(o.descricao_proposta || "")
   const [numeroPedido, setNumeroPedido] = useState(o.numero_pedido || "")
   const [validadeDias, setValidadeDias] = useState(diasAte(o.data_validade))
@@ -847,6 +849,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
   const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, desconto_frete: valorDescFrete, outras_despesas: valorOutras })
   // texto da forma de pagamento: montado das formas escolhidas (ou o texto antigo, se ainda não tem formas)
   const forma = partesPagamento.length ? resumoCondicoes(partesPagamento, total) : (o.forma_pagamento || "")
+  const descricaoAuto = descricaoSugerida(o.parametros, cultura)
   const partesMudaram = JSON.stringify(partesPagamento) !== JSON.stringify(condicoesOriginais)
   const mudou = partesMudaram || forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
     || valorDesconto !== (o.desconto || 0) || valorOutras !== (o.outras_despesas || 0) || valorDescFrete !== (o.desconto_frete || 0)
@@ -1088,8 +1091,14 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
           falta={!cultura.trim()} ok={!!cultura.trim()}
           resumo={cultura.trim() ? curto(`Cultura: ${cultura}${dataValidade ? ` · vale até ${formatarData(dataValidade)}` : ""}`) : "Falta a cultura / uso da estufa"}>
         <div className="space-y-1.5">
-          <span className="text-xs text-muted-foreground">Descrição da proposta</span>
-          <textarea className={`${inputClasse} min-h-[56px] py-2`} value={descricao} onChange={e => setDescricao(e.target.value)}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">Descrição da proposta {descricao.trim() ? "" : <span className="text-slate-500">(automática, pode editar)</span>}</span>
+            {descricao.trim() && descricaoAuto && descricao.trim() !== descricaoAuto && (
+              <button type="button" className="text-xs font-medium text-[#d97021] hover:underline" onClick={() => setDescricao("")}>usar a automática</button>
+            )}
+          </div>
+          <textarea className={`${inputClasse} min-h-[56px] py-2`} value={descricao || descricaoAuto}
+            onChange={e => setDescricao(e.target.value === descricaoAuto ? "" : e.target.value)}
             placeholder="Ex.: 48L x 52C x 3A, secagem de café, 3 cortinas..." />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
@@ -1114,7 +1123,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
           {o.croqui_url
             ? <a href={o.croqui_url} target="_blank" rel="noreferrer" className="font-medium text-[#d97021] hover:underline">ver o croqui da estufa</a>
             : <span className="text-muted-foreground">nenhum ainda</span>}
-          <Link href={`/croquis?orc=${o.id}`} className="rounded-md border border-[#d97021]/50 px-2 py-0.5 font-medium text-[#d97021] hover:bg-orange-50">
+          <Link href={`/croquis?orc=${o.id}&lead=${leadId}`} className="rounded-md border border-[#d97021]/50 px-2 py-0.5 font-medium text-[#d97021] hover:bg-orange-50">
             {o.croqui_url ? "Refazer no 3D" : "Gerar croqui no 3D"}
           </Link>
         </div>
