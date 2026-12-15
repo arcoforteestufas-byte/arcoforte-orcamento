@@ -120,7 +120,7 @@ export function Previa3D({ params, aberta, setAberta, encaixada }: {
         <span className="flex-1 truncate text-sm font-semibold">
           Estufa em 3D
           <span className="ml-1.5 font-normal text-muted-foreground">
-            {params["n_modulos"]} × {String(params["largura_modulo"]).replace(".", ",")} m · {params["n_vaos"]} vãos
+            {params["n_modulos"]} × {String(params["largura_modulo"]).replace(".", ",")} m · {params["n_vaos"]} vãos{Number(params["vao_ultimo"]) > 0 ? ` (último de ${String(params["vao_ultimo"]).replace(".", ",")} m)` : ""}
           </span>
         </span>
         <button type="button"

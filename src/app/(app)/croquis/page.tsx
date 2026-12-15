@@ -35,7 +35,7 @@ export default async function CroquisPage({ searchParams }: { searchParams: Prom
     const p = o.parametros_utilizados || {}
     const cliente = Array.isArray(o.clientes) ? o.clientes[0]?.nome : o.clientes?.nome
     const medidas = p.n_modulos && p.largura_modulo
-      ? `${p.n_modulos} × ${fmt(p.largura_modulo)} m · ${p.n_vaos || "?"} vãos de ${fmt(p.vao) || "?"} m`
+      ? `${p.n_modulos} × ${fmt(p.largura_modulo)} m · ${p.n_vaos || "?"} vãos de ${fmt(p.vao) || "?"} m${Number(p.vao_ultimo) > 0 ? ` (último de ${fmt(p.vao_ultimo)} m)` : ""}`
       : "sem medidas"
     const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(o.criado_em))
     // Se o croqui já foi gerado no 3D, reabre do jeito que o vendedor deixou
