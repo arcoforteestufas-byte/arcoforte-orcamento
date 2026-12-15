@@ -25,6 +25,12 @@ export function configDoOrcamento(p: ParametrosEstufa | null | undefined): Confi
   if (nV > 0) cfg.nV = Math.round(nV)
   const vao = num(p["vao"])
   if (vao > 0) cfg.vao = vao >= 3.5 ? 4 : 3
+  // último vão de outro tamanho (ex.: 7 vãos de 3 m + 1 de 4 m = 25 m)
+  let ult = num(p["vao_ultimo"])
+  if (!ult && nV > 0 && vao > 0 && num(p["comprimento_estufa"]) > 0) {
+    ult = Math.round((num(p["comprimento_estufa"]) - (Math.round(nV) - 1) * vao) * 100) / 100
+  }
+  if (ult > 0 && ult <= 6 && Math.abs(ult - vao) > 0.001) cfg.vU = ult
   const pd = num(p["pe_direito"])
   if (pd > 0) cfg.PD = pd
 

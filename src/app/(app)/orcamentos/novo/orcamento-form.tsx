@@ -220,6 +220,24 @@ type Props = {
   }
 }
 
+
+/** Maior último vão aceito (m) */
+const ULTIMO_VAO_MAX = 4
+const fmtM = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+/**
+ * Tamanhos possíveis do último vão quando o comprimento não divide pelo vão:
+ * o resto e, se couber até 4 m, o resto + 1 vão. Ex.: 25 m / 3 m → [1, 4]; 50 m / 4 m → [2].
+ * Divide certinho: lista vazia (todos os vãos iguais).
+ */
+function opcoesUltimoVao(c: number, vao: number): number[] {
+  if (!(c > 0) || !(vao > 0)) return []
+  const resto = Math.round((c % vao) * 100) / 100
+  if (resto < 0.001 || Math.abs(resto - vao) < 0.001) return []
+  const ops: number[] = []
+  for (let x = resto; x <= ULTIMO_VAO_MAX + 0.001; x = Math.round((x + vao) * 100) / 100) ops.push(x)
+  return ops
+}
+
 export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, clientes, tabelasPreco = [], orcamentoInicial }: Props) {
   const router = useRouter()
 
@@ -356,7 +374,14 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     return initialL
   })
   const [vaoError, setVaoError] = useState('')
-  const [vaoUltimo, setVaoUltimo] = useState<number | ''>('')
+  // último vão: '' = igual aos outros. Pode ser o resto (ex.: 1 m) ou o resto + 1 vão, até 4 m (ex.: 4 m)
+  const [vaoUltimo, setVaoUltimo] = useState<number | ''>(() => {
+    const p = orcamentoInicial?.parametros_utilizados
+    const v = Number(p?.vao) || 0
+    const n = Number(p?.n_vaos) || 0
+    const ult = Number(p?.vao_ultimo) || (Number(p?.comprimento_estufa) && n && v ? Math.round((Number(p?.comprimento_estufa) - (n - 1) * v) * 100) / 100 : 0)
+    return ult > 0 && v && Math.abs(ult - v) > 0.001 ? ult : ''
+  })
   const [tentouCalcular, setTentouCalcular] = useState(false)
   const [camposTocados, setCamposTocados] = useState<Record<string, boolean>>({})
   const [avisosDigitacao, setAvisosDigitacao] = useState<Record<string, string>>({})
@@ -481,46 +506,42 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
     }))
   }
 
-  // Efeito para calcular n_vaos e comprimento_estufa
+  // Comprimento que não divide pelo vão: o último vão fica diferente.
+  // Ex.: 25 m com vão de 3 m → último vão de 1 m (9 vãos) ou de 4 m (8 vãos: 7 de 3 m + 1 de 4 m).
   useEffect(() => {
     const c = Number(comprimento)
     const vaoNum = Number(paramsForm['vao'])
     if (comprimento !== '' && !isNaN(c) && c >= 3 && c <= 500 && vaoNum > 0) {
-      const calculadoNVaos = Math.ceil(c / vaoNum)
-      setParamsForm(prev => ({ ...prev, n_vaos: calculadoNVaos }))
-      
-      if (c % vaoNum !== 0) {
-        const resto = c % vaoNum
-        setVaoError(`Nota: Como ${c}m não divide perfeitamente por ${vaoNum}m, haverá um vão de ${resto}m no final.`)
-        if (vaoUltimo === '') {
-          setVaoUltimo(resto)
-        }
-      } else {
+      const ops = opcoesUltimoVao(c, vaoNum)
+      if (!ops.length) {
         setVaoError('')
         setVaoUltimo('')
+      } else {
+        setVaoError(`Como ${fmtM(c)} m não divide por ${fmtM(vaoNum)} m, o último vão fica com outro tamanho. Escolha qual:`)
+        // mantém a escolha se ainda vale; senão, o menor (o resto)
+        setVaoUltimo(prev => prev !== '' && ops.some(x => Math.abs(x - Number(prev)) < 0.001) ? prev : ops[0])
       }
     } else {
       setVaoError('')
       setVaoUltimo('')
       if (comprimento === '' || isNaN(c) || c <= 0 || c > 500) {
-        setParamsForm(prev => ({ ...prev, n_vaos: '', comprimento_estufa: '' }))
+        setParamsForm(prev => ({ ...prev, n_vaos: '', comprimento_estufa: '', vao_ultimo: '' }))
       }
     }
   }, [comprimento, paramsForm['vao']])
 
-  // Efeito para atualizar comprimento_estufa no paramsForm
+  // Número de vãos, comprimento real e último vão a partir do comprimento e do último vão escolhido
   useEffect(() => {
-    if (paramsForm['vao'] && paramsForm['n_vaos']) {
-      const vao = Number(paramsForm['vao'])
-      const nVaos = Number(paramsForm['n_vaos'])
-      const vaoUlt = vaoUltimo !== '' ? Number(vaoUltimo) : vao
-
-      if (vao > 0 && nVaos > 0 && vaoUlt > 0) {
-        const comprimento_estufa = vao * (nVaos - 1) + vaoUlt
-        setParamsForm(prev => ({ ...prev, comprimento_estufa }))
-      }
-    }
-  }, [paramsForm['vao'], paramsForm['n_vaos'], vaoUltimo])
+    const c = Number(comprimento)
+    const vao = Number(paramsForm['vao'])
+    if (comprimento === '' || isNaN(c) || c < 3 || c > 500 || !(vao > 0)) return
+    const ult = vaoUltimo !== '' ? Number(vaoUltimo) : vao
+    const k = (c - ult) / vao
+    const exato = ult > 0 && k >= 0 && Math.abs(k - Math.round(k)) < 0.001
+    const nVaos = exato ? Math.round(k) + 1 : Math.ceil(c / vao)
+    const comprimento_estufa = exato ? Math.round(c * 100) / 100 : vao * (nVaos - 1) + (ult > 0 ? ult : vao)
+    setParamsForm(prev => ({ ...prev, n_vaos: nVaos, comprimento_estufa, vao_ultimo: exato && Math.abs(ult - vao) > 0.001 ? ult : '' }))
+  }, [comprimento, paramsForm['vao'], vaoUltimo])
 
   const ordenarOpcoesNumericas = (opcoes: string[]) =>
     [...opcoes].sort((a, b) => {
@@ -711,11 +732,12 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
   if (vaoError) {
     const vUlt = Number(vaoUltimo)
     const vPadrao = Number(paramsForm['vao'] || 4)
+    const ops = opcoesUltimoVao(Number(comprimento), vPadrao)
     if (vaoUltimo === '' || isNaN(vUlt) || vUlt <= 0) {
-      errosValidacao['vaoUltimo'] = 'O tamanho do último vão deve ser maior que 0.'
+      errosValidacao['vaoUltimo'] = 'Escolha o tamanho do último vão.'
       if (vaoUltimo !== '') valorInvalidoImediato['vaoUltimo'] = true
-    } else if (vUlt > vPadrao) {
-      errosValidacao['vaoUltimo'] = `O último vão não pode ser maior que ${vPadrao} m.`
+    } else if (ops.length && !ops.some(x => Math.abs(x - vUlt) < 0.001)) {
+      errosValidacao['vaoUltimo'] = `Com ${fmtM(Number(comprimento))} m e vãos de ${fmtM(vPadrao)} m, o último vão pode ser ${ops.map(fmtM).join(' ou ')} m.`
       valorInvalidoImediato['vaoUltimo'] = true
     }
   }
@@ -1514,13 +1536,28 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                   <span className="text-orange-600 font-bold">!</span>
                   {vaoError}
                 </div>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Tamanho do último vão">
+                  {opcoesUltimoVao(Number(comprimento), Number(paramsForm['vao'])).map(op => {
+                    const v = Number(paramsForm['vao'])
+                    const n = Math.round((Number(comprimento) - op) / v)
+                    const ativo = vaoUltimo !== '' && Math.abs(Number(vaoUltimo) - op) < 0.001
+                    return (
+                      <button key={op} type="button" role="radio" aria-checked={ativo}
+                        onClick={() => { marcarTocado('vaoUltimo'); limparAvisoDigitacao('vaoUltimo'); setVaoUltimo(op) }}
+                        className={`rounded-lg border px-3 py-2 text-left text-sm transition-[background-color,border-color,transform] active:scale-[0.97] ${ativo ? 'border-[#d97021] bg-white font-semibold text-[#b45309] ring-1 ring-[#d97021]' : 'border-orange-200 bg-white/60 text-slate-700 hover:bg-white'}`}>
+                        Último vão de {fmtM(op)} m
+                        <span className="block text-xs font-normal text-slate-500">{n} {n === 1 ? 'vão' : 'vãos'} de {fmtM(v)} m + 1 de {fmtM(op)} m</span>
+                      </button>
+                    )
+                  })}
+                </div>
                 <div className="grid gap-2 sm:w-1/3">
                   <Label htmlFor="campo-vao-ultimo" className="text-sm font-semibold text-orange-900">Tamanho do último vão (m) *</Label>
                   <Input 
                     id="campo-vao-ultimo"
                     type="number"
                     min={0.5}
-                    max={Number(paramsForm['vao']) || 4}
+                    max={ULTIMO_VAO_MAX}
                     step="any"
                     value={vaoUltimo}
                     aria-invalid={!!obterErroVisivel('vaoUltimo')}
