@@ -438,7 +438,6 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
             acoes={podeEditar && (
               <div className="flex flex-wrap justify-end gap-1.5">
                 <LigarOrcamento leadId={lead.id} clienteId={lead.cliente_id} onLigado={atualizar} />
-                {(quadro.cargo === "Vendedor" || quadro.isAdmin) && <ImportarPedidoSensio leadId={lead.id} onImportado={atualizar} />}
                 <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={novoOrcamento}>
                   <Plus className="h-4 w-4" /> Novo orçamento
                 </Button>
@@ -500,8 +499,11 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
           {aba === "orcamentos" && (<>
           <Cartao titulo="Orçamentos: opções para o cliente" icone={<Layers className="h-4 w-4 text-muted-foreground" />}
             acoes={podeEditar && (
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap justify-end gap-1.5">
                 <LigarOrcamento leadId={lead.id} clienteId={lead.cliente_id} onLigado={atualizar} />
+                {(quadro.cargo === "Vendedor" || quadro.isAdmin) && (
+                  <ImportarPedidoSensio leadId={lead.id} temOrcamentoDoLead={!!principal} onImportado={atualizar} />
+                )}
                 <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" onClick={novoOrcamento}>
                   <Plus className="h-4 w-4" /> Nova opção
                 </Button>

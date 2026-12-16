@@ -421,10 +421,13 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     croqui_url: o.parametros_utilizados?.croqui_url || null,
     medidas: medidasDosParametros(o.parametros_utilizados),
     medidas_a_conferir: o.parametros_utilizados?.medidas_origem === "sensio",
-    medidas_sugeridas: itensPorOrc[o.id] ? medidasDosItens(itensPorOrc[o.id]) : null,
+    medidas_sugeridas: itensPorOrc[o.id] && o.parametros_utilizados?.pedido_tipo !== "insumos" ? medidasDosItens(itensPorOrc[o.id]) : null,
     // orçamento rápido de estufa: medidas vêm do formulário; pedido do Sensio / materiais: medidas na negociação
-    medidas_editaveis: (o.parametros_utilizados?.tipo_orcamento === "insumos" || o.tipo === "insumos" || o.parametros_utilizados?.origem === "sensio"),
-    eh_estufa: !!medidasDosParametros(o.parametros_utilizados) || (itensPorOrc[o.id] ? ehListaDeEstufa(itensPorOrc[o.id]) : true),
+    medidas_editaveis: o.parametros_utilizados?.pedido_tipo !== "insumos"
+      && (o.parametros_utilizados?.tipo_orcamento === "insumos" || o.tipo === "insumos" || o.parametros_utilizados?.origem === "sensio"),
+    // pedido do Sensio: o vendedor disse na importação; senão, pelas medidas ou pela lista (tem arco ou poste)
+    eh_estufa: o.parametros_utilizados?.pedido_tipo === "estufa" ? true : o.parametros_utilizados?.pedido_tipo === "insumos" ? false
+      : !!medidasDosParametros(o.parametros_utilizados) || (itensPorOrc[o.id] ? ehListaDeEstufa(itensPorOrc[o.id]) : true),
   }))
 
   const { clientes, ...resto } = lead as Record<string, any>

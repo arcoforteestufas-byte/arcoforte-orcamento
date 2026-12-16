@@ -21,7 +21,8 @@ export const CAMPOS_OBRIGATORIOS_CLIENTE: { campo: string; label: string }[] = [
 
 export function getCamposFaltando(orcamento: any) {
   // orçamento de insumos não tem "cultura / uso da estufa"
-  const insumos = ehOrcamentoInsumos(orcamento)
+  // pedido do Sensio marcado como estufa: pede a cultura como a estufa do orçamento rápido
+  const insumos = ehOrcamentoInsumos(orcamento) && orcamento?.parametros_utilizados?.pedido_tipo !== "estufa"
   // cliente retira na fábrica: não tem endereço nem prazo de entrega
   const retira = ehRetirada(orcamento?.tipo_frete)
   const faltandoOrcamento = CAMPOS_OBRIGATORIOS_PROPOSTA

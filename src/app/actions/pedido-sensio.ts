@@ -66,7 +66,12 @@ export async function lerArquivoPedidoSensio(leadId: string, formData: FormData)
 }
 
 /** Cria o orçamento do lead com os itens e preços do pedido do Sensio */
-export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSensio): Promise<Resultado<{ orcamentoId: string }>> {
+export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSensio, opcoes: {
+  /** o vendedor diz: estufa (medidas, cultura, proposta) ou insumos (só materiais) */
+  tipo: "estufa" | "insumos"
+  /** o pedido passa a ser o orçamento do lead */
+  orcamentoDoLead?: boolean
+} = { tipo: "insumos" }): Promise<Resultado<{ orcamentoId: string }>> {
   try {
     const { user, lead } = await conferirAcesso(leadId)
     const itens = (pedido.itens || []).map(i => ({
@@ -112,7 +117,8 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
     // que é o mesmo da negociação e da proposta
     const totalSensio = (pedido.itens || []).reduce((s, i) => s + (Number(i.total) || 0), 0)
     const desconto = Math.max(0, Math.round(((Number(pedido.desconto) || 0) || (totalSensio > 0 ? valorTotal - totalSensio : 0)) * 100) / 100)
-    const medidas = medidasDosItens(itens)
+    const ehEstufa = opcoes.tipo === "estufa"
+    const medidas = ehEstufa ? medidasDosItens(itens) : null
     const dados: Record<string, unknown> = {
       cliente_id: clienteId,
       vendedor_id: lead.vendedor_id || user.id,
@@ -125,6 +131,7 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
         pedido_sensio: pedido.codigo || null, pedido_sensio_data: pedido.data || null,
         pedido_sensio_status: pedido.status || null, pedido_sensio_vendedor: pedido.vendedor || null,
         pedido_sensio_cliente: pedido.cliente || null,
+        pedido_tipo: ehEstufa ? "estufa" : "insumos",
         // medidas estimadas pelos produtos: a negociação pede para o vendedor conferir
         ...(medidas ? { ...parametrosDasMedidas(medidas), medidas_origem: "sensio" } : {}),
       },
@@ -149,6 +156,12 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
 
     // 4) histórico do lead (e valor do negócio, se ainda não tinha) — o valor já com o desconto
     await registrarOrcamentoNoLead(leadId, orcamentoId, Math.round((valorTotal - (Number(dados.desconto) || 0)) * 100) / 100)
+    if (opcoes.orcamentoDoLead) {
+      // vira o orçamento do lead (o valor do negócio acompanha)
+      const liquido = Math.round((valorTotal - (Number(dados.desconto) || 0)) * 100) / 100
+      const { data: l0 } = await admin.from("crm_leads").select("status").eq("id", leadId).maybeSingle()
+      await admin.from("crm_leads").update({ orcamento_principal_id: orcamentoId, ...(l0?.status === "aberto" ? { valor_estimado: liquido } : {}) }).eq("id", leadId)
+    }
     // dados do lead que faltam: área da estufa, cidade e UF do endereço do pedido
     const { data: l } = await admin.from("crm_leads").select("area_m2, cidade, uf").eq("id", leadId).maybeSingle()
     if (l) {

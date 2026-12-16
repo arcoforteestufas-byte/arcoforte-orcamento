@@ -16,7 +16,12 @@ const mesmoNome = (a: string, b: string) => a.normalize("NFD").replace(/[̀-ͯ]/
   === b.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim()
 
 /** Botão + janela: importa um pedido exportado do Sensio (Planilha de Venda) como orçamento deste lead */
-export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; onImportado?: () => void }) {
+export function ImportarPedidoSensio({ leadId, temOrcamentoDoLead = false, onImportado }: {
+  leadId: string
+  /** o lead já tem um orçamento escolhido: pergunta se o pedido passa a ser o orçamento do lead */
+  temOrcamentoDoLead?: boolean
+  onImportado?: () => void
+}) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [aberto, setAberto] = useState(false)
@@ -25,8 +30,11 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
   const [previa, setPrevia] = useState<PreviaPedidoSensio | null>(null)
   const [escolhido, setEscolhido] = useState(0)
   const [arquivo, setArquivo] = useState("")
+  // o vendedor diz o que é o pedido: estufa (medidas, cultura, proposta) ou insumos (só materiais)
+  const [tipo, setTipo] = useState<"estufa" | "insumos" | null>(null)
+  const [virarDoLead, setVirarDoLead] = useState(true)
 
-  const fechar = () => { setAberto(false); setPrevia(null); setArquivo(""); setEscolhido(0) }
+  const fechar = () => { setAberto(false); setPrevia(null); setArquivo(""); setEscolhido(0); setTipo(null); setVirarDoLead(true) }
 
   const ler = async (f: File | undefined) => {
     if (!f) return
@@ -43,13 +51,13 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
   const pedido = previa?.pedidos[escolhido]
 
   const importar = async () => {
-    if (!pedido) return
+    if (!pedido || !tipo) return
     setImportando(true)
     const { jaImportado: _j, codigosNovos: _c, medidas: _m, ...dados } = pedido
-    const r = await importarPedidoSensio(leadId, dados)
+    const r = await importarPedidoSensio(leadId, dados, { tipo, orcamentoDoLead: !temOrcamentoDoLead || virarDoLead })
     setImportando(false)
     if (!r.ok) return toast.error(r.erro)
-    toast.success(`Pedido ${pedido.codigo || ""} importado. Confira as medidas e complete a negociação.`, {
+    toast.success(`Pedido ${pedido.codigo || ""} importado. ${tipo === "estufa" ? "Confira as medidas e complete a negociação." : "Complete a negociação (pagamento e frete)."}`, {
       action: { label: "Ver o orçamento", onClick: () => router.push(`/orcamentos/${r.dados.orcamentoId}`) },
     })
     setTimeout(() => document.getElementById("negociacao")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
@@ -72,6 +80,25 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
             </DialogDescription>
           </DialogHeader>
 
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-slate-900">1. O pedido é de quê?</p>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Tipo do pedido">
+              {([
+                ["estufa", "Estufa", "Tem medidas, cultura, croqui e proposta em PDF."],
+                ["insumos", "Insumos", "Só materiais (filme, tela, peças). A proposta em PDF é opcional."],
+              ] as const).map(([v, titulo, texto]) => (
+                <button key={v} type="button" role="radio" aria-checked={tipo === v} onClick={() => setTipo(v)}
+                  className={cn("rounded-lg border-2 px-3 py-2.5 text-left transition-colors",
+                    tipo === v ? "border-[#d97021] bg-orange-50" : "border-slate-200 [@media(hover:hover)]:hover:border-slate-400")}>
+                  <span className="block text-sm font-semibold text-slate-900">{titulo}</span>
+                  <span className="block text-xs text-slate-600">{texto}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {tipo && <p className="text-sm font-medium text-slate-900">2. Arquivo do pedido</p>}
+          {tipo && (
           <label
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); ler(e.dataTransfer.files?.[0]) }}
@@ -80,6 +107,7 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
             <span>{arquivo && !lendo ? <>Arquivo: <b>{arquivo}</b> · clique para trocar</> : <><b>Clique para escolher</b> ou arraste o arquivo aqui</>}</span>
             <input ref={input} type="file" accept=".xlsx,.xls" className="hidden" onChange={e => ler(e.target.files?.[0])} />
           </label>
+          )}
 
           {previa && previa.pedidos.length > 1 && (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Pedido">
@@ -93,7 +121,7 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
             </div>
           )}
 
-          {pedido && (
+          {pedido && tipo && (
             <div className="flex flex-col gap-3">
               <div className="grid gap-x-6 gap-y-1 rounded-lg border bg-white p-3 text-sm sm:grid-cols-2">
                 <div><span className="text-slate-600">Pedido:</span> <b>{pedido.codigo || "—"}</b>{pedido.status && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">{pedido.status}</span>}</div>
@@ -142,15 +170,23 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
                   </tbody>
                 </table>
               </div>
+              {tipo === "estufa" && (
               <div className="rounded-lg border bg-white px-3 py-2 text-sm">
                 {pedido.medidas ? (
                   <><span className="text-slate-600">Estufa (pelos produtos):</span> <b>{resumoMedidas(pedido.medidas)}</b>
                     <span className="text-slate-600"> · {detalheMedidas(pedido.medidas)}</span>
                     <p className="mt-0.5 text-xs text-slate-600">O pedido do Sensio não traz as medidas: elas foram estimadas pelos arcos, postes e calhas. Confira na negociação.</p></>
                 ) : (
-                  <span className="text-slate-600">Sem arcos nem postes no pedido: entra como venda de materiais (sem medidas de estufa).</span>
+                  <span className="text-slate-600">Não deu para estimar as medidas pelos produtos: informe na negociação.</span>
                 )}
               </div>
+              )}
+              {temOrcamentoDoLead && (
+                <label className="flex items-center gap-2 text-sm text-slate-800">
+                  <input type="checkbox" className="h-4 w-4 accent-[#d97021]" checked={virarDoLead} onChange={e => setVirarDoLead(e.target.checked)} />
+                  Usar este pedido como o orçamento do lead (o que vai para a negociação e a proposta)
+                </label>
+              )}
               <div className="flex items-center justify-between rounded-lg bg-zinc-900 px-4 py-2.5 text-white">
                 <span className="text-sm text-zinc-300">
                   {pedido.itens.length} itens{pedido.desconto > 0 ? <> · {brl.format(pedido.bruto)} com desconto de {brl.format(pedido.desconto)}</> : null}
@@ -162,7 +198,7 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
 
           <DialogFooter>
             <Button variant="outline" onClick={fechar}>Cancelar</Button>
-            <Button onClick={importar} disabled={!pedido || importando} className="gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]">
+            <Button onClick={importar} disabled={!pedido || !tipo || importando} className="gap-2 bg-[#d97021] text-white hover:bg-[#c3631b]">
               {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               {importando ? "Importando…" : "Importar para este lead"}
             </Button>
