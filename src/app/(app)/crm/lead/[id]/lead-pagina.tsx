@@ -489,7 +489,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.desconto_frete, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura, JSON.stringify(principal.medidas ?? null)].join("|")}
+          {principal && <ItensNegociacao key={chaveNegociacao(principal, lead)}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar} onFaltam={setFaltamVivo}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
@@ -777,14 +777,26 @@ function lerPrazo(t: string | null | undefined) {
   return { dias: n || "30", uteis: !/corrid/.test(s), base: (base || "pagamento") as (typeof BASES_PRAZO)[number]["v"] }
 }
 
-/** Itens da negociação: forma de pagamento, frete combinado e entrega (gravam no orçamento do lead e vão para a proposta) */
-function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, enderecoCliente, cidadeLead, ufLead, viagemDisponivel }: {
+/** Recria a negociação quando o que está salvo muda (senão os campos ficam com o valor antigo) */
+export function chaveNegociacao(o: CrmOrcamentoResumo, lead: { prazo_entrega: string | null; entrega_prevista?: string | null }) {
+  return [o.id, o.forma_pagamento, o.tipo_frete, o.frete, o.desconto, o.desconto_frete, o.outras_despesas, JSON.stringify(o.condicoes_pagamento ?? null),
+    o.endereco_entrega, o.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, o.descricao_proposta, o.numero_pedido, o.data_validade, o.cultura,
+    JSON.stringify(o.medidas ?? null)].join("|")
+}
+
+/**
+ * Itens da negociação: medidas, valores, pagamento, frete, entrega e dados da proposta
+ * (gravam no orçamento do lead e vão para a proposta). Aparece no lead e na tela do orçamento.
+ */
+export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, enderecoCliente, cidadeLead, ufLead, viagemDisponivel, ondeCliente = "no cartão Cliente, ao lado" }: {
   leadId: string; o: CrmOrcamentoResumo; podeEditar: boolean; onSalvo: () => void
   /** avisa o quadro de cima o que falta, enquanto digita */
   onFaltam?: (faltam: string[]) => void
   lead: { status: string; prazo_entrega: string | null; entrega_prevista: string | null }
   enderecoCliente: string
   cidadeLead: string | null; ufLead: string | null; viagemDisponivel: string | null
+  /** onde o vendedor completa o cadastro do cliente (muda entre o lead e a tela do orçamento) */
+  ondeCliente?: string
 }) {
   const [calculadora, setCalculadora] = useState(false)
   const [destinoFrete, setDestinoFrete] = useState<DestinoFrete | null>(null)
@@ -1297,7 +1309,7 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
               {mudou && <span className="ml-2 font-medium text-[#d97021]">· alterações não salvas</span>}
             </div>
             {faltam.length ? (
-              <><b>Para gerar a proposta falta:</b> {faltam.join(", ")}.{faltaCliente.length ? <span className="text-xs text-muted-foreground"> Os dados do cliente se completam no cartão Cliente, ao lado.</span> : null}</>
+              <><b>Para gerar a proposta falta:</b> {faltam.join(", ")}.{faltaCliente.length ? <span className="text-xs text-muted-foreground"> Os dados do cliente se completam {ondeCliente}.</span> : null}</>
             ) : o.proposta ? (
               <><b>Proposta já gerada</b> ({o.proposta.status} · {formatarData(o.proposta.criado_em)}). Gere de novo se mudou algo.</>
             ) : <b>Tudo pronto para gerar a proposta.</b>}

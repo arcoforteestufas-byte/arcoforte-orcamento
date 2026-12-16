@@ -62,7 +62,7 @@ export function PdfButtons({ itens, orcamento }: { itens: ItemOrcamento[], orcam
             </DialogTitle>
             <DialogDescription>
               {orcamento?.lead_id
-                ? <>Complete na negociação do lead (e no cadastro do cliente) antes de gerar a proposta:</>
+                ? <>Complete na negociação, aqui embaixo (e no cadastro do cliente), antes de gerar a proposta:</>
                 : <>Preencha os campos abaixo em &quot;Detalhes Comerciais &amp; Logística&quot; e clique em
                   &quot;Salvar Fechamento&quot; antes de gerar a proposta:</>}
             </DialogDescription>
@@ -74,8 +74,8 @@ export function PdfButtons({ itens, orcamento }: { itens: ItemOrcamento[], orcam
           </ul>
           <DialogFooter>
             {orcamento?.lead_id ? (
-              <a href={`/crm/lead/${orcamento.lead_id}#negociacao`} className="inline-flex h-9 items-center rounded-md bg-[#d97021] px-4 text-sm font-medium text-white hover:bg-[#c3631b]">
-                Abrir a negociação no lead
+              <a href="#negociacao" onClick={() => setCamposFaltando([])} className="inline-flex h-9 items-center rounded-md bg-[#d97021] px-4 text-sm font-medium text-white hover:bg-[#c3631b]">
+                Ir para a negociação
               </a>
             ) : (
               <Button

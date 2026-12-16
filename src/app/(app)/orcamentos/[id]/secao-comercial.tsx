@@ -7,12 +7,15 @@ import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { descricaoSugerida } from "@/lib/proposta-especificacoes"
+import { obterFichaLead } from "@/app/actions/crm"
+import { proximasViagensPorUf } from "@/app/actions/entregas"
+import { NegociacaoNoOrcamento } from "./negociacao-orcamento"
 
 /**
  * Parte comercial do orçamento (cliente, PDFs, proposta, detalhes comerciais, fechamento e formas de pagamento).
  * Fica dentro da tela do orçamento, logo abaixo da lista de materiais / itens.
  */
-export function SecaoComercial({ orcamento, itens, somenteLeitura = false }: { orcamento: any; itens: ItemOrcamento[]; somenteLeitura?: boolean }) {
+export async function SecaoComercial({ orcamento, itens, somenteLeitura = false }: { orcamento: any; itens: ItemOrcamento[]; somenteLeitura?: boolean }) {
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
   const dataCriacao = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(orcamento.criado_em))
   const cliente = orcamento.clientes || {}
@@ -49,12 +52,32 @@ export function SecaoComercial({ orcamento, itens, somenteLeitura = false }: { o
       </div>
 
       {orcamento.lead_id ? (
-        // orçamento de um lead: o que vai para a proposta é combinado na negociação do lead
-        // (um lugar só; antes havia estes campos aqui e lá, e um sobrescrevia o outro)
-        <NegociacaoNoLead orcamento={orcamento} brl={brl} />
+        // orçamento de um lead: a mesma negociação do lead, completa e editável aqui
+        // (grava no mesmo lugar; se não der para carregar o lead, mostra o resumo com o link)
+        <NegociacaoDoLead orcamento={orcamento} brl={brl} somenteLeitura={somenteLeitura} />
       ) : (
         <OrcamentoComercial orcamento={orcamento} somenteLeitura={somenteLeitura} />
       )}
+    </section>
+  )
+}
+
+async function NegociacaoDoLead({ orcamento, brl, somenteLeitura }: { orcamento: any; brl: Intl.NumberFormat; somenteLeitura: boolean }) {
+  const ficha = await obterFichaLead(orcamento.lead_id).catch(() => null)
+  const f = ficha?.ok ? ficha.dados : null
+  const o = f?.orcamentos.find(x => x.id === orcamento.id)
+  if (!f || !o) return <NegociacaoNoLead orcamento={orcamento} brl={brl} />
+  const viagens = await proximasViagensPorUf(f.lead.uf).catch(() => [])
+  const cli = f.cliente as { endereco?: string | null; cidade_uf?: string | null } | null
+  return (
+    <section id="negociacao-orcamento" className="scroll-mt-20">
+      <NegociacaoNoOrcamento
+        leadId={f.lead.id} leadTitulo={f.lead.titulo} o={o} podeEditar={f.podeEditar && !somenteLeitura}
+        lead={{ status: f.lead.status, prazo_entrega: f.lead.prazo_entrega, entrega_prevista: f.lead.entrega_prevista ?? null }}
+        enderecoCliente={[cli?.endereco, cli?.cidade_uf].filter(Boolean).join(" — ")}
+        cidadeLead={f.lead.cidade} ufLead={f.lead.uf}
+        viagens={(viagens as { saida_prevista: string; cidades: string[] }[]).map(v => ({ saida_prevista: v.saida_prevista, cidades: v.cidades }))}
+        ehDoLead={!f.lead.orcamento_principal_id || f.lead.orcamento_principal_id === orcamento.id} />
     </section>
   )
 }
