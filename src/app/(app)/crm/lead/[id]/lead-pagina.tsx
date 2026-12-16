@@ -575,6 +575,59 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                         {area && o.valor_total ? ` · ${brlCentavos.format(o.valor_total / area)}/m²` : ""}
                         {o.proposta ? " · com proposta" : ""}
                       </div>
+                      {/* proposta direto do cartão: gera se está tudo preenchido; senão leva para a negociação */}
+                      {(() => {
+                        // o mesmo que a negociação pede (medidas e cultura também no pedido do Sensio)
+                        const doServidor = o.faltam_para_proposta || []
+                        const faltam = [
+                          ...(o.eh_estufa && !o.medidas ? ["Medidas da estufa"] : []),
+                          ...(!(o.cultura || "").trim() && !doServidor.some(f => /cultura/i.test(f)) ? ["Cultura / uso da estufa"] : []),
+                          ...doServidor,
+                        ]
+                        const irNegociacao = () => {
+                          if (ehPrincipal) {
+                            setAba("negocio")
+                            setTimeout(() => document.getElementById("negociacao")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150)
+                          } else router.push(`/orcamentos/${o.id}/editar?lead=${lead.id}#negociacao`)
+                        }
+                        // sem croqui: faz sozinho no 3D antes de abrir a proposta (igual ao botão da negociação)
+                        const gerar = async () => {
+                          if (!o.croqui_url && o.medidas) {
+                            const aviso = toast.loading("Fazendo o croqui da estufa no 3D…")
+                            try {
+                              const p = (o.parametros || {}) as Record<string, unknown>
+                              await gerarCroquiAutomatico(o.id, hashDaConfig(p.croqui_3d && typeof p.croqui_3d === "object" ? p.croqui_3d as Record<string, unknown> : configDoOrcamento(p as never)))
+                              toast.success("Croqui feito.", { id: aviso })
+                            } catch { toast.message("Não deu para fazer o croqui agora; a proposta sai sem ele.", { id: aviso }) }
+                          }
+                          router.push(`/orcamentos/${o.id}/proposta`)
+                        }
+                        return (
+                          <div className="mt-3 flex flex-col gap-2 rounded-lg bg-white/70 p-2 ring-1 ring-inset ring-slate-200">
+                            <div className="text-xs leading-snug">
+                              {o.proposta
+                                ? <span className="text-slate-700">Proposta {o.proposta.status.toLowerCase()} · {formatarData(o.proposta.criado_em)}</span>
+                                : faltam.length
+                                  ? <span className="text-amber-800" title={faltam.join(", ")}>Para a proposta falta: {faltam.slice(0, 2).join(", ")}{faltam.length > 2 ? ` e mais ${faltam.length - 2}` : ""}</span>
+                                  : <span className="text-emerald-700">Pronto para gerar a proposta</span>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                            {podeEditar && (faltam.length ? (
+                              <Button size="sm" variant="outline" className="h-7 gap-1 border-[#d97021]/50 text-xs text-[#b45309]" onClick={irNegociacao}>
+                                <FileSignature className="h-3.5 w-3.5" /> Completar e gerar proposta
+                              </Button>
+                            ) : (
+                              <Button size="sm" className="h-7 gap-1 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={gerar}>
+                                <FileSignature className="h-3.5 w-3.5" /> {o.proposta ? "Gerar de novo" : "Gerar proposta"}
+                              </Button>
+                            ))}
+                            {o.proposta && (
+                              <Link href={`/propostas/${o.proposta.id}`} className="text-xs font-medium text-[#d97021] hover:underline">Ver proposta</Link>
+                            )}
+                            </div>
+                          </div>
+                        )
+                      })()}
                       <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
                         {ehPrincipal ? (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97021]"><Check className="h-4 w-4" /> Escolhido</span>
