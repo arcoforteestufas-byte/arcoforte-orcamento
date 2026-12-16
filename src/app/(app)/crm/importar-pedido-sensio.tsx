@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { importarPedidoSensio, lerArquivoPedidoSensio, type PreviaPedidoSensio } from "@/app/actions/pedido-sensio"
+import { detalheMedidas, resumoMedidas } from "@/lib/medidas-estufa"
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 })
@@ -44,13 +45,14 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
   const importar = async () => {
     if (!pedido) return
     setImportando(true)
-    const { jaImportado: _j, codigosNovos: _c, ...dados } = pedido
+    const { jaImportado: _j, codigosNovos: _c, medidas: _m, ...dados } = pedido
     const r = await importarPedidoSensio(leadId, dados)
     setImportando(false)
     if (!r.ok) return toast.error(r.erro)
-    toast.success(`Pedido ${pedido.codigo || ""} importado para o lead`, {
-      action: { label: "Abrir orçamento", onClick: () => router.push(`/orcamentos/${r.dados.orcamentoId}`) },
+    toast.success(`Pedido ${pedido.codigo || ""} importado. Confira as medidas e complete a negociação.`, {
+      action: { label: "Ver o orçamento", onClick: () => router.push(`/orcamentos/${r.dados.orcamentoId}`) },
     })
+    setTimeout(() => document.getElementById("negociacao")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
     fechar()
     onImportado?.()
   }
@@ -140,8 +142,19 @@ export function ImportarPedidoSensio({ leadId, onImportado }: { leadId: string; 
                   </tbody>
                 </table>
               </div>
+              <div className="rounded-lg border bg-white px-3 py-2 text-sm">
+                {pedido.medidas ? (
+                  <><span className="text-slate-600">Estufa (pelos produtos):</span> <b>{resumoMedidas(pedido.medidas)}</b>
+                    <span className="text-slate-600"> · {detalheMedidas(pedido.medidas)}</span>
+                    <p className="mt-0.5 text-xs text-slate-600">O pedido do Sensio não traz as medidas: elas foram estimadas pelos arcos, postes e calhas. Confira na negociação.</p></>
+                ) : (
+                  <span className="text-slate-600">Sem arcos nem postes no pedido: entra como venda de materiais (sem medidas de estufa).</span>
+                )}
+              </div>
               <div className="flex items-center justify-between rounded-lg bg-zinc-900 px-4 py-2.5 text-white">
-                <span className="text-sm text-zinc-300">{pedido.itens.length} itens</span>
+                <span className="text-sm text-zinc-300">
+                  {pedido.itens.length} itens{pedido.desconto > 0 ? <> · {brl.format(pedido.bruto)} com desconto de {brl.format(pedido.desconto)}</> : null}
+                </span>
                 <span className="text-xl font-bold text-[#f08a3c] tabular-nums">{brl.format(pedido.total)}</span>
               </div>
             </div>

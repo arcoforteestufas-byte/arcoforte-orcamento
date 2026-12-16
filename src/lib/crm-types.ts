@@ -166,6 +166,16 @@ export interface CrmOrcamentoResumo {
   data_validade?: string | null
   cultura?: string | null
   croqui_url?: string | null
+  /** medidas da estufa salvas no orçamento (null = ainda não tem) */
+  medidas?: import("@/lib/medidas-estufa").MedidasEstufa | null
+  /** medidas estimadas pelos produtos do pedido do Sensio, ainda não conferidas */
+  medidas_a_conferir?: boolean
+  /** sem medidas: as estimadas pela lista de produtos */
+  medidas_sugeridas?: import("@/lib/medidas-estufa").MedidasEstufa | null
+  /** pedido do Sensio / materiais: as medidas se acertam na negociação */
+  medidas_editaveis?: boolean
+  /** a lista tem arco ou poste (é uma estufa, e não só materiais) */
+  eh_estufa?: boolean
   proposta?: { id: string; status: string; criado_em: string; enviada_em?: string | null } | null
 }
 

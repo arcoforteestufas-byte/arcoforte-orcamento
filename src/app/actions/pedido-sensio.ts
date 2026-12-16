@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createAdminClient, createClient, obterUsuario } from "@/utils/supabase/server"
 import { lerPedidosVendaSensio, type PedidoVendaSensio } from "@/lib/pedido-sensio-xlsx"
 import { registrarOrcamentoNoLead } from "./crm"
+import { medidasDosItens, parametrosDasMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 
 type Resultado<T = undefined> = { ok: true; dados: T } | { ok: false; erro: string }
 
@@ -20,7 +21,7 @@ async function conferirAcesso(leadId: string) {
 }
 
 export type PreviaPedidoSensio = {
-  pedidos: (PedidoVendaSensio & { jaImportado: boolean; codigosNovos: string[] })[]
+  pedidos: (PedidoVendaSensio & { jaImportado: boolean; codigosNovos: string[]; medidas: MedidasEstufa | null })[]
   clienteDoLead: string | null
 }
 
@@ -54,6 +55,8 @@ export async function lerArquivoPedidoSensio(leadId: string, formData: FormData)
           ...p,
           jaImportado: !!p.codigo && importados.has(p.codigo),
           codigosNovos: Array.from(new Set(p.itens.filter(i => !existentes.has(i.codigo)).map(i => i.codigo))),
+          // medidas da estufa estimadas pelos produtos (o vendedor confere na negociação)
+          medidas: medidasDosItens(p.itens),
         })),
       },
     }
@@ -105,6 +108,11 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
 
     // 3) orçamento (tipo insumos: lista de itens com quantidade) + itens
     const valorTotal = Math.round(itens.reduce((s, i) => s + Math.round(i.preco * i.quantidade * 100) / 100, 0) * 100) / 100
+    // desconto dado no Sensio (o "Valor Total" dos itens já vem com ele): vai para o desconto do orçamento,
+    // que é o mesmo da negociação e da proposta
+    const totalSensio = (pedido.itens || []).reduce((s, i) => s + (Number(i.total) || 0), 0)
+    const desconto = Math.max(0, Math.round(((Number(pedido.desconto) || 0) || (totalSensio > 0 ? valorTotal - totalSensio : 0)) * 100) / 100)
+    const medidas = medidasDosItens(itens)
     const dados: Record<string, unknown> = {
       cliente_id: clienteId,
       vendedor_id: lead.vendedor_id || user.id,
@@ -117,7 +125,10 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
         pedido_sensio: pedido.codigo || null, pedido_sensio_data: pedido.data || null,
         pedido_sensio_status: pedido.status || null, pedido_sensio_vendedor: pedido.vendedor || null,
         pedido_sensio_cliente: pedido.cliente || null,
+        // medidas estimadas pelos produtos: a negociação pede para o vendedor conferir
+        ...(medidas ? { ...parametrosDasMedidas(medidas), medidas_origem: "sensio" } : {}),
       },
+      ...(desconto >= 0.01 && desconto < valorTotal ? { desconto } : {}),
     }
     let { data: orc, error: errOrc } = await admin.from("orcamentos").insert(dados).select("id").single()
     if (errOrc && /tipo/.test(errOrc.message) && /column|schema cache/i.test(errOrc.message)) {
@@ -136,8 +147,21 @@ export async function importarPedidoSensio(leadId: string, pedido: PedidoVendaSe
       throw new Error(`Erro ao gravar os itens: ${errItens.message}`)
     }
 
-    // 4) histórico do lead (e valor do negócio, se ainda não tinha)
-    await registrarOrcamentoNoLead(leadId, orcamentoId, valorTotal)
+    // 4) histórico do lead (e valor do negócio, se ainda não tinha) — o valor já com o desconto
+    await registrarOrcamentoNoLead(leadId, orcamentoId, Math.round((valorTotal - (Number(dados.desconto) || 0)) * 100) / 100)
+    // dados do lead que faltam: área da estufa, cidade e UF do endereço do pedido
+    const { data: l } = await admin.from("crm_leads").select("area_m2, cidade, uf").eq("id", leadId).maybeSingle()
+    if (l) {
+      const campos: Record<string, unknown> = {}
+      if (medidas && !Number(l.area_m2)) campos.area_m2 = Math.round(medidas.n_modulos * medidas.largura_modulo * medidas.comprimento_estufa)
+      // endereço do Sensio: "Rua X, 10 - Bairro - Cidade - PR"
+      const partes = String(pedido.endereco || "").split(" - ").map(t => t.trim()).filter(Boolean)
+      const uf = partes.length && /^[A-Z]{2}$/.test(partes[partes.length - 1]) ? partes[partes.length - 1] : null
+      const cidade = uf && partes.length >= 3 ? partes[partes.length - 2] : null
+      if (uf && !l.uf) campos.uf = uf
+      if (cidade && !l.cidade) campos.cidade = cidade
+      if (Object.keys(campos).length) await admin.from("crm_leads").update(campos).eq("id", leadId)
+    }
     revalidatePath(`/crm/lead/${leadId}`)
     revalidatePath("/orcamentos")
     return { ok: true, dados: { orcamentoId } }

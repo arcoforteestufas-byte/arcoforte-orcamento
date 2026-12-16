@@ -24,6 +24,7 @@ import {
 } from "@/lib/crm-types"
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
+import { completarMedidas, ehListaDeEstufa, medidasDosItens, medidasDosParametros, parametrosDasMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
 
 const MOTIVOS_PERDA_PADRAO: CrmItemLista[] = [
@@ -367,6 +368,18 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     lerPropostasDosOrcamentos(supabase, ids),
   ])
 
+  // orçamentos sem medidas (pedido do Sensio, materiais): estima as medidas pelos produtos
+  const semMedidas = (orcR.data || []).filter((o: Record<string, any>) => !medidasDosParametros(o.parametros_utilizados)).map(o => o.id)
+  const itensPorOrc: Record<string, { descricao: string; quantidade: number }[]> = {}
+  if (semMedidas.length) {
+    const { data: its } = await supabase.from("orcamento_itens")
+      .select("orcamento_id, quantidade, descricao_customizada, produtos ( descricao )").in("orcamento_id", semMedidas)
+    for (const i of (its || []) as Record<string, any>[]) {
+      const prod = Array.isArray(i.produtos) ? i.produtos[0] : i.produtos
+      ;(itensPorOrc[i.orcamento_id] ||= []).push({ descricao: String(i.descricao_customizada || prod?.descricao || ""), quantidade: Number(i.quantidade) || 0 })
+    }
+  }
+
   const propostasPorOrc: Record<string, { id: string; status: string; criado_em: string; enviada_em?: string | null }> = {}
   for (const p of propostasLidas) if (!propostasPorOrc[p.orcamento_id]) propostasPorOrc[p.orcamento_id] = p
 
@@ -405,6 +418,12 @@ export async function obterFichaLead(id: string): Promise<Resultado<CrmFichaLead
     data_validade: o.data_validade ?? null,
     cultura: o.cultura ?? null,
     croqui_url: o.parametros_utilizados?.croqui_url || null,
+    medidas: medidasDosParametros(o.parametros_utilizados),
+    medidas_a_conferir: o.parametros_utilizados?.medidas_origem === "sensio",
+    medidas_sugeridas: itensPorOrc[o.id] ? medidasDosItens(itensPorOrc[o.id]) : null,
+    // orçamento rápido de estufa: medidas vêm do formulário; pedido do Sensio / materiais: medidas na negociação
+    medidas_editaveis: (o.parametros_utilizados?.tipo_orcamento === "insumos" || o.tipo === "insumos" || o.parametros_utilizados?.origem === "sensio"),
+    eh_estufa: !!medidasDosParametros(o.parametros_utilizados) || (itensPorOrc[o.id] ? ehListaDeEstufa(itensPorOrc[o.id]) : true),
   }))
 
   const { clientes, ...resto } = lead as Record<string, any>
@@ -1251,6 +1270,8 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   descricao_proposta?: string; numero_pedido?: string; data_validade?: string | null; cultura?: string
   /** cidade para onde o frete foi calculado na calculadora */
   frete_destino?: { cidade: string | null; uf: string | null; ibge: number | null } | null
+  /** medidas da estufa conferidas na negociação (pedido do Sensio / materiais); undefined = não mexe */
+  medidas?: MedidasEstufa | null
 }): Promise<Resultado> {
   const { supabase, user } = await sessao()
   const soOlhar = await bloqueioFunil(supabase, user, { leadId })
@@ -1295,6 +1316,22 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
     endereco_entrega: endereco || null, prazo_entrega: prazoTexto || null,
     ...proposta,
   }
+  // medidas da estufa: entram nos parâmetros do orçamento (proposta, descrição, croqui) e na área do lead
+  let medidasNovas: MedidasEstufa | null = null
+  if (dados.medidas) {
+    const m = dados.medidas
+    const ok = (n: unknown, min: number, max: number) => Number.isFinite(Number(n)) && Number(n) >= min && Number(n) <= max
+    if (!ok(m.n_modulos, 1, 60) || !ok(m.largura_modulo, 2, 20) || !ok(m.comprimento_estufa, 2, 1000) || !ok(m.vao, 2, 6) || (m.pe_direito != null && !ok(m.pe_direito, 1, 10)))
+      return { ok: false, erro: "Medidas da estufa inválidas." }
+    medidasNovas = completarMedidas({ n_modulos: Number(m.n_modulos), largura_modulo: Number(m.largura_modulo), comprimento_estufa: Number(m.comprimento_estufa), vao: Number(m.vao), pe_direito: m.pe_direito == null ? null : Number(m.pe_direito), tipo_arco: m.tipo_arco })
+    const atual = (orc.parametros_utilizados || {}) as Record<string, unknown>
+    const { medidas_origem: _o, ...resto } = atual
+    // croqui gerado com as medidas antigas: a negociação avisa para refazer
+    camposOrc.parametros_utilizados = { ...resto, ...parametrosDasMedidas(medidasNovas), medidas_conferidas: true }
+    const areaAntiga = (() => { const a = medidasDosParametros(atual); return a ? Math.round(a.n_modulos * a.largura_modulo * a.comprimento_estufa) : 0 })()
+    const area = Math.round(medidasNovas.n_modulos * medidasNovas.largura_modulo * medidasNovas.comprimento_estufa)
+    if (!Number(lead.area_m2) || Number(lead.area_m2) === areaAntiga) camposLead.area_m2 = area
+  }
   const destino = dados.frete_destino?.cidade
     ? { frete_cidade: dados.frete_destino.cidade, frete_uf: dados.frete_destino.uf, frete_cidade_ibge: dados.frete_destino.ibge }
     : {}
@@ -1334,6 +1371,11 @@ export async function salvarNegociacao(leadId: string, orcamentoId: string, dado
   }
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
   const mudou: string[] = []
+  if (medidasNovas) {
+    const antes = medidasDosParametros(orc.parametros_utilizados)
+    const fmtM = (m: MedidasEstufa) => `${m.n_modulos * m.largura_modulo} x ${m.comprimento_estufa} m`.replace(/\./g, ",")
+    if (!antes || fmtM(antes) !== fmtM(medidasNovas) || antes.pe_direito !== medidasNovas.pe_direito) mudou.push(`medidas da estufa: ${fmtM(medidasNovas)}${medidasNovas.pe_direito ? ` x ${String(medidasNovas.pe_direito).replace(".", ",")} m` : ""}`)
+  }
   if ((orc.forma_pagamento || "") !== forma) mudou.push(`pagamento: ${forma || "—"}`)
   if (dados.desconto !== undefined && (Number(orc.desconto) || 0) !== valorOk(dados.desconto)) mudou.push(`desconto: ${brl.format(valorOk(dados.desconto))}`)
   if (dados.desconto_frete !== undefined && (Number((orc as Record<string, unknown>).desconto_frete) || 0) !== valorOk(dados.desconto_frete)) mudou.push(`desconto no frete: ${brl.format(valorOk(dados.desconto_frete))}`)

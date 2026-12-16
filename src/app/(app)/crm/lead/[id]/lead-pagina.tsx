@@ -34,6 +34,10 @@ import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-edito
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { descricaoSugerida } from "@/lib/proposta-especificacoes"
+import { completarMedidas, detalheMedidas, parametrosDasMedidas, resumoMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
+import { configDoOrcamento, hashDaConfig } from "@/lib/estufa3d/config"
+import { gerarCroquiAutomatico } from "@/lib/estufa3d/captura"
+import { CroquiNaNegociacao } from "./croqui-negociacao"
 import { brlCentavos, dataHora, diasDesde, formatarData, iniciais, inputClasse, linkWhatsApp, validarDataOpcional } from "../../crm-utils"
 
 const ROTULO_ATIVIDADE: Record<string, string> = {
@@ -485,7 +489,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
               </div>
             )}
           </Cartao>
-          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.desconto_frete, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura].join("|")}
+          {principal && <ItensNegociacao key={[principal.id, principal.forma_pagamento, principal.tipo_frete, principal.frete, principal.desconto, principal.desconto_frete, principal.outras_despesas, JSON.stringify(principal.condicoes_pagamento ?? null), principal.endereco_entrega, principal.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, principal.descricao_proposta, principal.numero_pedido, principal.data_validade, principal.cultura, JSON.stringify(principal.medidas ?? null)].join("|")}
             leadId={lead.id} o={principal} podeEditar={podeEditar} onSalvo={atualizar} onFaltam={setFaltamVivo}
             lead={{ status: lead.status, prazo_entrega: lead.prazo_entrega, entrega_prevista: lead.entrega_prevista ?? null }}
             enderecoCliente={[cliente?.endereco, cliente?.cidade_uf].filter(Boolean).join(" — ")}
@@ -820,6 +824,34 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
   const [descFretePct, setDescFretePct] = useState("")
   const [salvando, setSalvando] = useState(false)
 
+  // medidas da estufa: orçamento rápido traz do formulário; pedido do Sensio / materiais acerta aqui
+  const medInicial = o.medidas || o.medidas_sugeridas || null
+  const txtNum = (n?: number | null) => (n ? String(n).replace(".", ",") : "")
+  const [med, setMed] = useState({
+    n_modulos: txtNum(medInicial?.n_modulos), largura_modulo: txtNum(medInicial?.largura_modulo),
+    comprimento: txtNum(medInicial?.comprimento_estufa), vao: String(medInicial?.vao || 3), pe_direito: txtNum(medInicial?.pe_direito),
+  })
+  const nb = (t: string) => Number(String(t).replace(",", ".")) || 0
+  const editaMedidas = !!o.medidas_editaveis
+  const precisaMedidas = !!o.eh_estufa
+  const medDigitada: MedidasEstufa | null = nb(med.n_modulos) >= 1 && nb(med.largura_modulo) > 0 && nb(med.comprimento) > 0
+    ? completarMedidas({ n_modulos: nb(med.n_modulos), largura_modulo: nb(med.largura_modulo), comprimento_estufa: nb(med.comprimento), vao: nb(med.vao) || 3, pe_direito: nb(med.pe_direito) || null, tipo_arco: medInicial?.tipo_arco })
+    : null
+  const medidasUsadas = editaMedidas ? medDigitada : (o.medidas || null)
+  const medidasMudaram = editaMedidas && !!medDigitada
+    && (!!o.medidas_a_conferir || !o.medidas || JSON.stringify(parametrosDasMedidas(medDigitada)) !== JSON.stringify(parametrosDasMedidas(o.medidas)))
+  const estimadas = editaMedidas && (!!o.medidas_a_conferir || (!o.medidas && !!o.medidas_sugeridas))
+
+  // croqui: feito numa janela por cima da negociação (não sai da página) ou sozinho ao gerar a proposta
+  const [croquiUrl, setCroquiUrl] = useState(o.croqui_url || "")
+  const [croquiAberto, setCroquiAberto] = useState(false)
+  const jsonMedidas = JSON.stringify(medidasUsadas)
+  const hashCroqui = useMemo(() => {
+    const p = { ...(o.parametros || {}), ...(medidasUsadas ? parametrosDasMedidas(medidasUsadas) : {}) } as Record<string, unknown>
+    const salvo = p.croqui_3d && typeof p.croqui_3d === "object" && !medidasMudaram ? p.croqui_3d as Record<string, unknown> : null
+    return hashDaConfig(salvo || configDoOrcamento(p as never))
+  }, [jsonMedidas, medidasMudaram]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const valorFrete = Number(frete.replace(/\./g, "").replace(",", ".")) || 0
   const valorDesconto = Number(desconto.replace(/\./g, "").replace(",", ".")) || 0
   // desconto em % sobre os itens (grava sempre em R$)
@@ -849,18 +881,19 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
   const total = totalLiquidoOrcamento({ valor_total: o.valor_total, desconto: valorDesconto, frete: valorFrete, desconto_frete: valorDescFrete, outras_despesas: valorOutras })
   // texto da forma de pagamento: montado das formas escolhidas (ou o texto antigo, se ainda não tem formas)
   const forma = partesPagamento.length ? resumoCondicoes(partesPagamento, total) : (o.forma_pagamento || "")
-  const descricaoAuto = descricaoSugerida(o.parametros, cultura)
+  const descricaoAuto = descricaoSugerida(medidasUsadas ? { ...(o.parametros || {}), ...parametrosDasMedidas(medidasUsadas) } : o.parametros, cultura)
   const partesMudaram = JSON.stringify(partesPagamento) !== JSON.stringify(condicoesOriginais)
   const mudou = partesMudaram || forma !== (o.forma_pagamento || "") || tipoFrete !== (o.tipo_frete || "") || valorFrete !== (o.frete || 0)
     || valorDesconto !== (o.desconto || 0) || valorOutras !== (o.outras_despesas || 0) || valorDescFrete !== (o.desconto_frete || 0)
     || endereco !== (o.endereco_entrega || "") || prazoTexto !== (o.prazo_texto || "")
     || prazoFinal !== (lead.prazo_entrega || "") || prevista !== (lead.entrega_prevista || "")
     || descricao !== (o.descricao_proposta || "") || numeroPedido !== (o.numero_pedido || "") || cultura !== (o.cultura || "")
-    || dataValidade !== (o.data_validade || "")
+    || dataValidade !== (o.data_validade || "") || medidasMudaram
 
   // o que falta para gerar a proposta (calcula na tela com o que já foi digitado)
   const faltaCliente = (o.faltam_para_proposta || []).filter(f => /cliente/i.test(f))
   const faltaAqui = [
+    precisaMedidas && !medidasUsadas && "Medidas da estufa",
     !cultura.trim() && "Cultura / uso da estufa",
     !endereco.trim() && "Endereço de entrega",
     !forma.trim() && "Forma de pagamento",
@@ -872,8 +905,53 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
 
   // blocos recolhidos: abre só o que ainda falta preencher
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set([
+    precisaMedidas && (!medidasUsadas || estimadas) && "estufa",
     !forma.trim() && "pagamento", !endereco.trim() && "entrega", !cultura.trim() && "proposta",
   ].filter(Boolean) as string[]))
+
+  // rascunho: o que foi digitado e não salvo fica guardado neste navegador.
+  // Sair da página (croqui, outro lead, recarregar) não perde nada; ao salvar, o rascunho some.
+  const chaveRascunho = `af-negociacao-${o.id}`
+  const assinatura = [o.forma_pagamento, o.tipo_frete, o.frete, o.desconto, o.desconto_frete, o.outras_despesas, JSON.stringify(o.condicoes_pagamento ?? null),
+    o.endereco_entrega, o.prazo_texto, lead.prazo_entrega, lead.entrega_prevista, o.descricao_proposta, o.numero_pedido, o.data_validade, o.cultura,
+    JSON.stringify(o.medidas ?? null)].join("|")
+  const camposRascunho = { endereco, dias, uteis, basePrazo, inicioPrazo, prazoFinal, prevista, descricao, numeroPedido, validadeDias, cultura, partesPagamento, tipoFrete, frete, desconto, outras, descFrete, med }
+  const jsonRascunho = JSON.stringify(camposRascunho)
+  // como a tela abriu (antes de qualquer digitação): só guarda rascunho se o vendedor mexeu em algo
+  const [jsonAbertura] = useState(jsonRascunho)
+  const [rascunhoLido, setRascunhoLido] = useState(false)
+  const [recuperado, setRecuperado] = useState(false)
+  useEffect(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(chaveRascunho) || "null")
+      // só volta o rascunho se o orçamento não mudou depois dele (senão vale o que está salvo)
+      if (r && r.assinatura === assinatura && r.campos && podeEditar) {
+        const c = r.campos
+        if ("endereco" in c) setEndereco(c.endereco); if ("dias" in c) setDias(c.dias); if ("uteis" in c) setUteis(c.uteis)
+        if ("basePrazo" in c) setBasePrazo(c.basePrazo); if ("inicioPrazo" in c) setInicioPrazo(c.inicioPrazo)
+        if ("prazoFinal" in c) setPrazoFinal(c.prazoFinal); if ("prevista" in c) setPrevista(c.prevista)
+        if ("descricao" in c) setDescricao(c.descricao); if ("numeroPedido" in c) setNumeroPedido(c.numeroPedido)
+        if ("validadeDias" in c) setValidadeDias(c.validadeDias); if ("cultura" in c) setCultura(c.cultura)
+        if (Array.isArray(c.partesPagamento)) setPartesPagamento(c.partesPagamento)
+        if ("tipoFrete" in c) setTipoFrete(c.tipoFrete); if ("frete" in c) setFrete(c.frete); if ("desconto" in c) setDesconto(c.desconto)
+        if ("outras" in c) setOutras(c.outras); if ("descFrete" in c) setDescFrete(c.descFrete)
+        if (c.med && typeof c.med === "object") setMed(m => ({ ...m, ...c.med }))
+        setRecuperado(true)
+      } else if (r) localStorage.removeItem(chaveRascunho)
+    } catch { /* navegador sem armazenamento: segue sem rascunho */ }
+    setRascunhoLido(true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!rascunhoLido || !podeEditar) return
+    try {
+      if (mudou && jsonRascunho !== jsonAbertura) localStorage.setItem(chaveRascunho, JSON.stringify({ assinatura, campos: camposRascunho, em: Date.now() }))
+      else localStorage.removeItem(chaveRascunho)
+    } catch { /* sem armazenamento */ }
+  }, [jsonRascunho, mudou, rascunhoLido]) // eslint-disable-line react-hooks/exhaustive-deps
+  const descartarRascunho = () => {
+    try { localStorage.removeItem(chaveRascunho) } catch { /* sem armazenamento */ }
+    window.location.reload()
+  }
   const alternar = (id: string) => setAbertos(a => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const curto = (t: string, n = 60) => t.length > n ? t.slice(0, n - 1) + "…" : t
 
@@ -887,9 +965,12 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
       prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
       descricao_proposta: descricao, numero_pedido: numeroPedido, data_validade: dataValidade || null, cultura,
       frete_destino: destinoFrete,
+      ...(medidasMudaram && medDigitada ? { medidas: medDigitada } : {}),
     })
     setSalvando(false)
     if (!r.ok) { toast.error(r.erro); return false }
+    try { localStorage.removeItem(chaveRascunho) } catch { /* sem armazenamento */ }
+    setRecuperado(false)
     toast.success("Negociação salva")
     onSalvo()
     return true
@@ -899,6 +980,16 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
     if (faltam.length) return toast.error(`Para gerar a proposta falta: ${faltam.join(", ")}.`)
     setGerando(true)
     if (mudou && !(await salvar())) { setGerando(false); return }
+    // sem croqui: faz sozinho no 3D (câmera padrão). Se não der, a proposta sai sem croqui.
+    if (!croquiUrl && precisaMedidas && medidasUsadas) {
+      const aviso = toast.loading("Fazendo o croqui da estufa no 3D…")
+      try {
+        setCroquiUrl(await gerarCroquiAutomatico(o.id, hashCroqui))
+        toast.success("Croqui feito. Para trocar a vista, use “Trocar croqui” na negociação.", { id: aviso })
+      } catch {
+        toast.message("Não deu para fazer o croqui agora; a proposta sai sem ele.", { id: aviso })
+      }
+    }
     router.push(`/orcamentos/${o.id}/proposta`)
   }
   const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#d97021] bg-orange-50 text-[#b45309]" : "bg-background text-muted-foreground hover:text-foreground"}`
@@ -913,9 +1004,66 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
       )}>
       <p className="mb-3 text-xs text-muted-foreground">
         Orçamento {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}. O que for combinado aqui vai para a proposta.
+        {podeEditar && <> O que você digita fica guardado neste aparelho até salvar.</>}
       </p>
+      {recuperado && (
+        <p className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+          Voltamos com o que foi preenchido e ainda não foi salvo.{" "}
+          <button type="button" className="font-medium text-sky-800 underline" onClick={descartarRascunho}>Descartar e usar o que está salvo</button>
+        </p>
+      )}
 
       <div className="divide-y overflow-hidden rounded-xl border">
+        {/* ---- a estufa: medidas (vão para a proposta, a descrição, o croqui e a área do lead) */}
+        {(precisaMedidas || editaMedidas) && (
+        <BlocoNegociacao titulo="Estufa" aberto={abertos.has("estufa")} onAlternar={() => alternar("estufa")}
+          falta={precisaMedidas && (!medidasUsadas || estimadas)} ok={!!medidasUsadas && !estimadas}
+          resumo={medidasUsadas ? `${resumoMedidas(medidasUsadas)}${estimadas ? " · estimado, confira" : ""}` : precisaMedidas ? "Faltam as medidas da estufa" : "Venda de materiais (sem estufa)"}>
+          {!editaMedidas ? (
+            <p className="text-sm text-slate-700">
+              {medidasUsadas ? <><b>{resumoMedidas(medidasUsadas)}</b> · {detalheMedidas(medidasUsadas)}. </> : null}
+              As medidas vêm do orçamento rápido. Para mudar, <Link href={`/orcamentos/${o.id}`} className="font-medium text-[#d97021] hover:underline">abra o orçamento</Link>.
+            </p>
+          ) : (
+            <>
+              {estimadas && (
+                <p className="text-sm text-amber-900">
+                  O pedido do Sensio não traz as medidas. Estimamos pelos arcos, postes e calhas do pedido: confira com o que foi combinado com o cliente e salve.
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                {([
+                  ["n_modulos", "Módulos", "2"], ["largura_modulo", "Largura do módulo (m)", "8"], ["comprimento", "Comprimento (m)", "50"],
+                ] as const).map(([k, rot, ph]) => (
+                  <label key={k} className="space-y-1.5">
+                    <span className="text-xs text-muted-foreground">{rot}</span>
+                    <input className={inputClasse} inputMode="decimal" value={med[k]} disabled={!podeEditar} placeholder={ph}
+                      onChange={e => setMed(m => ({ ...m, [k]: e.target.value.replace(/[^\d,.]/g, "") }))} />
+                  </label>
+                ))}
+                <div className="space-y-1.5">
+                  <span className="text-xs text-muted-foreground">Vão</span>
+                  <div className="flex gap-1.5" role="radiogroup" aria-label="Vão">
+                    {["3", "4"].map(v => (
+                      <button key={v} type="button" role="radio" aria-checked={nb(med.vao) === Number(v)} disabled={!podeEditar}
+                        onClick={() => setMed(m => ({ ...m, vao: v }))} className={`${chip(nb(med.vao) === Number(v))} h-9 whitespace-nowrap px-3.5`}>{v} m</button>
+                    ))}
+                  </div>
+                </div>
+                <label className="space-y-1.5">
+                  <span className="text-xs text-muted-foreground">Pé-direito (m)</span>
+                  <input className={inputClasse} inputMode="decimal" value={med.pe_direito} disabled={!podeEditar} placeholder="3"
+                    onChange={e => setMed(m => ({ ...m, pe_direito: e.target.value.replace(/[^\d,.]/g, "") }))} />
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {medDigitada ? <>Fica <b className="text-foreground">{resumoMedidas(medDigitada)}</b> · {detalheMedidas(medDigitada)}.</> : "Preencha módulos, largura e comprimento."}
+                {!precisaMedidas && " Se for só venda de materiais, deixe em branco."}
+              </p>
+            </>
+          )}
+        </BlocoNegociacao>
+        )}
         {/* ---- valores do pedido: desconto no produto e outras despesas */}
         <BlocoNegociacao titulo="Valores" aberto={abertos.has("valores")} onAlternar={() => alternar("valores")} ok
           resumo={`Total ${brlCentavos.format(total)}${valorDesconto > 0 ? ` · desconto ${brlCentavos.format(valorDesconto)}` : ""}`}>
@@ -1118,15 +1266,25 @@ function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead, ender
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">Croqui:</span>
-          {o.croqui_url
-            ? <a href={o.croqui_url} target="_blank" rel="noreferrer" className="font-medium text-[#d97021] hover:underline">ver o croqui da estufa</a>
-            : <span className="text-muted-foreground">nenhum ainda</span>}
-          <Link href={`/croquis?orc=${o.id}&lead=${leadId}`} className="rounded-md border border-[#d97021]/50 px-2 py-0.5 font-medium text-[#d97021] hover:bg-orange-50">
-            {o.croqui_url ? "Refazer no 3D" : "Gerar croqui no 3D"}
-          </Link>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {croquiUrl ? (
+            <a href={croquiUrl} target="_blank" rel="noreferrer" title="Abrir o croqui">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={croquiUrl} alt="Croqui da estufa" className="h-14 w-24 rounded border object-cover" />
+            </a>
+          ) : null}
+          <span className="text-muted-foreground">
+            {croquiUrl ? "Croqui da proposta." : precisaMedidas && medidasUsadas ? "Sem croqui: ao gerar a proposta ele é feito sozinho no 3D." : "Sem croqui."}
+          </span>
+          {podeEditar && (precisaMedidas ? !!medidasUsadas : true) && (
+            <button type="button" onClick={() => setCroquiAberto(true)}
+              className="rounded-md border border-[#d97021]/50 px-2.5 py-1 text-xs font-medium text-[#d97021] [@media(hover:hover)]:hover:bg-orange-50">
+              {croquiUrl ? "Trocar croqui (3D ou 2D)" : "Escolher a vista do croqui"}
+            </button>
+          )}
         </div>
+        <CroquiNaNegociacao aberto={croquiAberto} onFechar={() => setCroquiAberto(false)} orcamentoId={o.id} hash={hashCroqui}
+          onSalvo={u => { setCroquiUrl(u); router.refresh() }} />
         </BlocoNegociacao>
       </div>
 

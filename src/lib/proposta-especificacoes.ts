@@ -23,8 +23,12 @@ export function especificacoesDosItens(itens: ItemParaProposta[]) {
   }
   const revestimento = (i: { d: string }) => /\b(FILME|TELA|SOMBRITE|PLASTICO|PLÁSTICO)\b/.test(i.d)
 
+  // pedido importado do Sensio não tem grupo/posição: filme é a cobertura, tela/sombrite o fechamento
+  const semGrupos = lista.length > 0 && lista.every(i => !i.g && !i.p)
   const cobertura = achar(i => revestimento(i) && /COBERTURA/.test(i.g + " " + i.p), 1)
+    || (semGrupos ? achar(i => /\b(FILME|PLASTICO|PLÁSTICO)\b/.test(i.d), 1) : "")
   const lateral = achar(i => revestimento(i) && /FECHAMENTO|LATERAL|CORTINA/.test(i.g + " " + i.p) && !/FRENTE|FRONTAL|FUNDO|MEIA/.test(i.p), 1)
+    || (semGrupos ? achar(i => /\b(TELA|SOMBRITE)\b/.test(i.d), 1) : "")
   const frontal = achar(i => revestimento(i) && /FRENTE|FRONTAL|FUNDO/.test(i.p), 1)
   const meiaLua = achar(i => revestimento(i) && /MEIA/.test(i.p), 1)
   const esticInterno = achar(i => /ESTICADOR/.test(i.d) && /INTERNO|M8\b/.test(i.d), 1)
