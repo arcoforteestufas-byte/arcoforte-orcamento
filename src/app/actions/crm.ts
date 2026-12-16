@@ -24,6 +24,7 @@ import {
 } from "@/lib/crm-types"
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
+import { ehRetirada } from "@/lib/tipo-orcamento"
 import { completarMedidas, ehListaDeEstufa, medidasDosItens, medidasDosParametros, parametrosDasMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
 
@@ -765,9 +766,11 @@ export async function marcarGanho(
   // valor da venda = total para o cliente (itens - descontos + frete + outras despesas)
   const valor = Math.round(orcs!.reduce((s, o) => s + totalLiquidoOrcamento(o), 0) * 100) / 100
 
-  // Prazo de entrega: obrigatório e não pode ser passado
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(prazoEntrega || "")) return { ok: false, erro: "Prazo de entrega: escolha a data prometida ao cliente." }
-  if (prazoEntrega < hojeISO()) return { ok: false, erro: "Prazo de entrega: a data já passou. Escolha uma data a partir de hoje." }
+  // Prazo de entrega: obrigatório e não pode ser passado (cliente retira na fábrica: opcional)
+  const retira = orcs!.every(o => ehRetirada(o.tipo_frete))
+  if (!prazoEntrega && !retira) return { ok: false, erro: "Prazo de entrega: escolha a data prometida ao cliente." }
+  if (prazoEntrega && !/^\d{4}-\d{2}-\d{2}$/.test(prazoEntrega)) return { ok: false, erro: "Prazo de entrega: data inválida." }
+  if (prazoEntrega && prazoEntrega < hojeISO()) return { ok: false, erro: "Prazo de entrega: a data já passou. Escolha uma data a partir de hoje." }
 
   // 1) fecha o lead (se algo travar aqui, nenhum orçamento é alterado)
   const agora = new Date().toISOString()
@@ -775,7 +778,7 @@ export async function marcarGanho(
     etapa_id: etapaId, status: "ganho", ganho_em: agora, perdido_em: null, etapa_desde: agora,
     motivo_perda_id: null, motivo_perda_obs: null,
     orcamento_ganho_id: ids[0], valor_fechado: valor, atualizado_em: agora,
-    prazo_entrega: prazoEntrega,
+    prazo_entrega: prazoEntrega || null,
   }).eq("id", id).select("id")
   if (error) return { ok: false, erro: error.message }
   if (!data?.length) return { ok: false, erro: "Sem permissão para alterar este lead." }
@@ -789,13 +792,14 @@ export async function marcarGanho(
   }
 
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
-  const [a, m, d] = prazoEntrega.split("-")
+  const [a, m, d] = (prazoEntrega || "").split("-")
   await registrar(supabase, id, "ganho",
-    `Lead GANHO — ${brl.format(valor)} (${ids.length} orçamento${ids.length > 1 ? "s" : ""} aprovado${ids.length > 1 ? "s" : ""}) · prazo de entrega contratual ${d}/${m}/${a}`)
+    `Lead GANHO — ${brl.format(valor)} (${ids.length} orçamento${ids.length > 1 ? "s" : ""} aprovado${ids.length > 1 ? "s" : ""}) · ${prazoEntrega ? `${retira ? "retirada combinada para" : "prazo de entrega contratual"} ${d}/${m}/${a}` : "cliente retira na fábrica"}`)
 
   // 3) a venda entra no fluxo de entregas
   try {
-    const ent = await criarEntregaDoGanho(id, prazoEntrega)
+    // retirada sem data: a entrega fica disponível a partir de hoje
+    const ent = await criarEntregaDoGanho(id, prazoEntrega || hojeISO())
     if (!ent.ok) aviso = `Venda registrada, mas a entrega não foi criada: ${ent.erro} Crie em Entregas → Vendas fechadas.`
   } catch {
     aviso = "Venda registrada, mas a entrega não foi criada. Crie em Entregas → Vendas fechadas."

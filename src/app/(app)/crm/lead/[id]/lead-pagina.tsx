@@ -34,6 +34,7 @@ import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-edito
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { descricaoSugerida } from "@/lib/proposta-especificacoes"
+import { ehRetirada } from "@/lib/tipo-orcamento"
 import { completarMedidas, detalheMedidas, parametrosDasMedidas, resumoMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { configDoOrcamento, hashDaConfig } from "@/lib/estufa3d/config"
 import { gerarCroquiAutomatico } from "@/lib/estufa3d/captura"
@@ -581,7 +582,7 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                         const doServidor = o.faltam_para_proposta || []
                         const faltam = [
                           ...(o.eh_estufa && !o.medidas ? ["Medidas da estufa"] : []),
-                          ...(!(o.cultura || "").trim() && !doServidor.some(f => /cultura/i.test(f)) ? ["Cultura / uso da estufa"] : []),
+                          ...(o.eh_estufa !== false && !(o.cultura || "").trim() && !doServidor.some(f => /cultura/i.test(f)) ? ["Cultura / uso da estufa"] : []),
                           ...doServidor,
                         ]
                         const irNegociacao = () => {
@@ -607,12 +608,18 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                             <div className="text-xs leading-snug">
                               {o.proposta
                                 ? <span className="text-slate-700">Proposta {o.proposta.status.toLowerCase()} · {formatarData(o.proposta.criado_em)}</span>
-                                : faltam.length
+                                : o.eh_estufa === false
+                                  ? <span className="text-slate-700">Venda de materiais: proposta em PDF opcional</span>
+                                  : faltam.length
                                   ? <span className="text-amber-800" title={faltam.join(", ")}>Para a proposta falta: {faltam.slice(0, 2).join(", ")}{faltam.length > 2 ? ` e mais ${faltam.length - 2}` : ""}</span>
                                   : <span className="text-emerald-700">Pronto para gerar a proposta</span>}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                            {podeEditar && (faltam.length ? (
+                            {podeEditar && (o.eh_estufa === false && !o.proposta ? (
+                              <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={faltam.length ? irNegociacao : gerar}>
+                                <FileSignature className="h-3.5 w-3.5" /> Gerar proposta (opcional)
+                              </Button>
+                            ) : faltam.length ? (
                               <Button size="sm" variant="outline" className="h-7 gap-1 border-[#d97021]/50 text-xs text-[#b45309]" onClick={irNegociacao}>
                                 <FileSignature className="h-3.5 w-3.5" /> Completar e gerar proposta
                               </Button>
@@ -888,6 +895,10 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
   const [modoDescFrete, setModoDescFrete] = useState<"valor" | "pct">("valor")
   const [descFretePct, setDescFretePct] = useState("")
   const [salvando, setSalvando] = useState(false)
+  // cliente retira na fábrica: sem endereço e sem data de entrega
+  const retira = ehRetirada(tipoFrete)
+  // venda só de materiais (sem arco nem poste): a proposta em PDF é opcional
+  const soMateriais = o.eh_estufa === false
 
   // medidas da estufa: orçamento rápido traz do formulário; pedido do Sensio / materiais acerta aqui
   const medInicial = o.medidas || o.medidas_sugeridas || null
@@ -959,10 +970,10 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
   const faltaCliente = (o.faltam_para_proposta || []).filter(f => /cliente/i.test(f))
   const faltaAqui = [
     precisaMedidas && !medidasUsadas && "Medidas da estufa",
-    !cultura.trim() && "Cultura / uso da estufa",
-    !endereco.trim() && "Endereço de entrega",
+    !soMateriais && !cultura.trim() && "Cultura / uso da estufa",
+    !retira && !endereco.trim() && "Endereço de entrega",
     !forma.trim() && "Forma de pagamento",
-    !prazoTexto.trim() && "Prazo de entrega",
+    !retira && !prazoTexto.trim() && "Prazo de entrega",
   ].filter(Boolean) as string[]
   const faltam = [...faltaAqui, ...faltaCliente]
   const chaveFaltam = faltam.join("|")
@@ -971,7 +982,7 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
   // blocos recolhidos: abre só o que ainda falta preencher
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set([
     precisaMedidas && (!medidasUsadas || estimadas) && "estufa",
-    !forma.trim() && "pagamento", !endereco.trim() && "entrega", !cultura.trim() && "proposta",
+    !forma.trim() && "pagamento", !retira && !endereco.trim() && "entrega", !soMateriais && !cultura.trim() && "proposta",
   ].filter(Boolean) as string[]))
 
   // rascunho: o que foi digitado e não salvo fica guardado neste navegador.
@@ -1027,7 +1038,8 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
       forma_pagamento: forma, tipo_frete: tipoFrete, frete: valorFrete, desconto: valorDesconto, outras_despesas: valorOutras, desconto_frete: valorDescFrete,
       ...(partesMudaram ? { condicoes_pagamento: partesPagamento.length ? partesPagamento : null } : {}),
       endereco_entrega: endereco, prazo_texto: prazoTexto,
-      prazo_final: fechado ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
+      // retirada: não mexe na data final do contrato
+      prazo_final: fechado || retira ? undefined : (prazoFinal || null), entrega_prevista: prevista || null,
       descricao_proposta: descricao, numero_pedido: numeroPedido, data_validade: dataValidade || null, cultura,
       frete_destino: destinoFrete,
       ...(medidasMudaram && medDigitada ? { medidas: medDigitada } : {}),
@@ -1240,6 +1252,18 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
         </BlocoNegociacao>
 
       {/* ---- entrega */}
+        {retira ? (
+        <BlocoNegociacao titulo="Entrega" aberto={abertos.has("entrega")} onAlternar={() => alternar("entrega")} ok
+          resumo={`Cliente retira na fábrica${prevista ? ` · combinado para ${formatarData(prevista)}` : ""}`}>
+          <p className="text-sm text-slate-700">
+            O cliente vem buscar na empresa: não precisa de endereço nem de data de entrega. Na venda fechada, a retirada é registrada em Entregas.
+          </p>
+          <label className="block max-w-xs space-y-1.5">
+            <span className="text-xs text-muted-foreground">Dia combinado para retirar (opcional)</span>
+            <input type="date" className={inputClasse} value={prevista} onChange={e => setPrevista(e.target.value)} />
+          </label>
+        </BlocoNegociacao>
+        ) : (
         <BlocoNegociacao titulo="Entrega" aberto={abertos.has("entrega")} onAlternar={() => alternar("entrega")}
           falta={!endereco.trim()} ok={!!endereco.trim()}
           resumo={endereco.trim() ? curto(`${endereco} · ${nDias} dias ${uteis ? "úteis" : "corridos"}${prazoFinal ? ` · até ${formatarData(prazoFinal)}` : ""}`) : "Falta o endereço de entrega"}>
@@ -1298,11 +1322,12 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
           </div>
         </div>
         </BlocoNegociacao>
+        )}
 
       {/* ---- proposta */}
         <BlocoNegociacao titulo="Proposta" aberto={abertos.has("proposta")} onAlternar={() => alternar("proposta")}
-          falta={!cultura.trim()} ok={!!cultura.trim()}
-          resumo={cultura.trim() ? curto(`Cultura: ${cultura}${dataValidade ? ` · vale até ${formatarData(dataValidade)}` : ""}`) : "Falta a cultura / uso da estufa"}>
+          falta={!soMateriais && !cultura.trim()} ok={soMateriais || !!cultura.trim()}
+          resumo={soMateriais ? "Venda de materiais: a proposta em PDF é opcional" : cultura.trim() ? curto(`Cultura: ${cultura}${dataValidade ? ` · vale até ${formatarData(dataValidade)}` : ""}`) : "Falta a cultura / uso da estufa"}>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">Descrição da proposta {descricao.trim() ? "" : <span className="text-slate-500">(automática, pode editar)</span>}</span>
@@ -1354,23 +1379,37 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
       </div>
 
       {podeEditar && (
-        <div id="negociacao-acoes" className={`mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 ${faltam.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}`}>
-          <FileSignature className={`h-5 w-5 shrink-0 ${faltam.length ? "text-amber-600" : "text-emerald-600"}`} />
+        <div id="negociacao-acoes" className={`mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 ${faltam.length && !soMateriais ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}`}>
+          <FileSignature className={`h-5 w-5 shrink-0 ${faltam.length && !soMateriais ? "text-amber-600" : "text-emerald-600"}`} />
           <div className="min-w-0 flex-1 text-sm">
             <div className="mb-0.5 text-xs text-muted-foreground">
               Total para o cliente <b className="text-[#d97021]">{brlCentavos.format(total)}</b>
               {mudou && <span className="ml-2 font-medium text-[#d97021]">· alterações não salvas</span>}
             </div>
-            {faltam.length ? (
+            {soMateriais && !o.proposta ? (
+              <><b>Venda de materiais:</b> não precisa de proposta em PDF. Salve a negociação e marque como ganho quando o cliente fechar.{faltam.length ? <span className="text-xs text-muted-foreground"> Se quiser a proposta mesmo assim, falta: {faltam.join(", ")}.</span> : null}</>
+            ) : faltam.length ? (
               <><b>Para gerar a proposta falta:</b> {faltam.join(", ")}.{faltaCliente.length ? <span className="text-xs text-muted-foreground"> Os dados do cliente se completam {ondeCliente}.</span> : null}</>
             ) : o.proposta ? (
               <><b>Proposta já gerada</b> ({o.proposta.status} · {formatarData(o.proposta.criado_em)}). Gere de novo se mudou algo.</>
             ) : <b>Tudo pronto para gerar a proposta.</b>}
           </div>
           {o.proposta && <Link href={`/propostas/${o.proposta.id}`} className="text-xs font-medium text-[#d97021] hover:underline">ver proposta</Link>}
+          {soMateriais && !o.proposta ? (
+            mudou ? (
+              <Button size="sm" className="gap-1 bg-[#d97021] hover:bg-[#c3631b]" disabled={salvando} onClick={() => salvar()}>
+                <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar negociação"}
+              </Button>
+            ) : !faltam.length && (
+              <Button size="sm" variant="outline" className="gap-1" disabled={gerando} onClick={gerarProposta}>
+                <FileSignature className="h-4 w-4" /> {gerando ? "Abrindo..." : "Gerar proposta (opcional)"}
+              </Button>
+            )
+          ) : (
           <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" disabled={gerando || !!faltam.length} onClick={gerarProposta}>
             <FileSignature className="h-4 w-4" /> {gerando ? "Abrindo..." : mudou ? "Salvar e gerar proposta" : "Gerar proposta"}
           </Button>
+          )}
         </div>
       )}
     </Cartao>
@@ -1664,6 +1703,12 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompl
           : { nome: "Proposta", ok: false, texto: "Bloqueada", acao: "Gerar proposta", bloqueado: motivoBloqueio },
     { nome: "Contrato", ok: false, texto: "Em breve", emBreve: true },
   ]
+  // venda só de materiais: proposta em PDF opcional (não trava nada)
+  if (o.eh_estufa === false && !propostaOk) {
+    passos[2] = prontoProposta && podeEditar
+      ? { nome: "Proposta", ok: true, texto: "Não precisa", dica: "Venda de materiais: a proposta em PDF é opcional", href: `/orcamentos/${o.id}/proposta`, acao: "Gerar mesmo assim" }
+      : { nome: "Proposta", ok: true, texto: "Não precisa", dica: "Venda de materiais: a proposta em PDF é opcional" }
+  }
 
   return (
     <div className={`rounded-xl border p-3 transition-colors ${fechado ? "border-emerald-300 bg-emerald-50/40" : "hover:border-[#d97021]/40"}`}>

@@ -1,6 +1,6 @@
 {
   "name": "arcoforte-orcamento",
-  "version": "0.1.279",
+  "version": "0.1.280",
   "private": true,
   "scripts": {
     "dev": "next dev",

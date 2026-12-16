@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { ehRetirada } from "@/lib/tipo-orcamento"
 import { toast } from "sonner"
 import { ArrowRight, CheckCircle2, Send, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -48,7 +49,9 @@ export function GanhoDialog({ alvo, onFechar, onFeito }: {
 
   // validação de cada campo, com a mensagem no lugar certo
   const hoje = hojeISO()
-  const erroPrazo = !prazo ? "Escolha a data de entrega prometida ao cliente." : prazo < hoje ? "Essa data já passou. Escolha uma data a partir de hoje." : ""
+  // cliente retira na fábrica (todos os orçamentos marcados): a data é opcional
+  const retira = !!escolhidos.length && (orcamentos || []).filter(o => escolhidos.includes(o.id)).every(o => ehRetirada(o.tipo_frete))
+  const erroPrazo = !prazo ? (retira ? "" : "Escolha a data de entrega prometida ao cliente.") : prazo < hoje ? "Essa data já passou. Escolha uma data a partir de hoje." : ""
   const erroOrc = orcamentos && !orcamentos.length
     ? "Este lead não tem orçamento. Faça o orçamento antes de marcar como Ganho."
     : !escolhidos.length ? "Marque o orçamento que o cliente fechou." : ""
@@ -107,12 +110,14 @@ export function GanhoDialog({ alvo, onFechar, onFeito }: {
             </div>
 
             {/* 2. Prazo de entrega contratual */}
-            <div className={`grid gap-1.5 rounded-lg border p-3 ${tentou && erroPrazo ? "border-red-300 bg-red-50" : prazo ? "bg-muted/30" : "border-amber-300 bg-amber-50"}`}>
-              <Label>2. Prazo de entrega (vai para o contrato) *</Label>
+            <div className={`grid gap-1.5 rounded-lg border p-3 ${tentou && erroPrazo ? "border-red-300 bg-red-50" : prazo || retira ? "bg-muted/30" : "border-amber-300 bg-amber-50"}`}>
+              <Label>{retira ? "2. Dia combinado para o cliente retirar (opcional)" : "2. Prazo de entrega (vai para o contrato) *"}</Label>
               <input type="date" className={inputClasse} value={prazo} min={hoje} onChange={e => setPrazo(e.target.value)} />
               {tentou && erroPrazo
                 ? <p className="text-xs font-medium text-red-600">{erroPrazo}</p>
-                : <p className="text-xs text-muted-foreground">Data prometida ao cliente — atraso gera multa. Depois do ganho, só o administrador altera. A venda vai para Entregas com esta data.</p>}
+                : retira
+                  ? <p className="text-xs text-muted-foreground">O cliente retira na fábrica: não precisa de data de entrega. A venda vai para Entregas, onde a retirada é registrada.</p>
+                  : <p className="text-xs text-muted-foreground">Data prometida ao cliente — atraso gera multa. Depois do ganho, só o administrador altera. A venda vai para Entregas com esta data.</p>}
             </div>
           </div>
         )}

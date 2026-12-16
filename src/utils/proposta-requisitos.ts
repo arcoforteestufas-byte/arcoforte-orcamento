@@ -1,4 +1,4 @@
-import { ehOrcamentoInsumos } from "@/lib/tipo-orcamento"
+import { ehOrcamentoInsumos, ehRetirada } from "@/lib/tipo-orcamento"
 
 // Campos que não são pedidos na criação do orçamento, mas são obrigatórios
 // para gerar a proposta comercial (preenchidos em "Detalhes Comerciais & Logística").
@@ -22,7 +22,12 @@ export const CAMPOS_OBRIGATORIOS_CLIENTE: { campo: string; label: string }[] = [
 export function getCamposFaltando(orcamento: any) {
   // orçamento de insumos não tem "cultura / uso da estufa"
   const insumos = ehOrcamentoInsumos(orcamento)
-  const faltandoOrcamento = CAMPOS_OBRIGATORIOS_PROPOSTA.filter(c => !(insumos && c.campo === "cultura")).filter(
+  // cliente retira na fábrica: não tem endereço nem prazo de entrega
+  const retira = ehRetirada(orcamento?.tipo_frete)
+  const faltandoOrcamento = CAMPOS_OBRIGATORIOS_PROPOSTA
+    .filter(c => !(insumos && c.campo === "cultura"))
+    .filter(c => !(retira && (c.campo === "endereco_entrega" || c.campo === "prazo_entrega")))
+    .filter(
     ({ campo }) => !orcamento?.[campo] || String(orcamento[campo]).trim() === ""
   )
 
