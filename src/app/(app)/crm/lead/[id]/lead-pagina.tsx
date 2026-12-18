@@ -36,6 +36,7 @@ import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condic
 import { descricaoSugerida } from "@/lib/proposta-especificacoes"
 import { fraseEscolha, frasesDoResumo, naoInformado } from "@/lib/comparar-opcoes"
 import { ehRetirada } from "@/lib/tipo-orcamento"
+import { SeloSensio } from "@/components/selo-sensio"
 import { completarMedidas, detalheMedidas, parametrosDasMedidas, resumoMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { configDoOrcamento, hashDaConfig } from "@/lib/estufa3d/config"
 import { gerarCroquiAutomatico } from "@/lib/estufa3d/captura"
@@ -547,7 +548,10 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                             {area ? `${area.toLocaleString("pt-BR")} m²` : ""}{o.pe_direito ? ` · pé-direito ${String(o.pe_direito).replace(".", ",")} m` : ""}
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
+                          <SeloSensio parametros={o.parametros} />
+                        </div>
                       </div>
                       <div className="mt-2 text-xl font-semibold tabular-nums text-[#d97021]">{brlCentavos.format(o.valor_total)}</div>
                       {orcamentos.length > 1 && referencia && referencia.id !== o.id && (() => {
@@ -1096,7 +1100,7 @@ export function ItensNegociacao({ leadId, o, podeEditar, onSalvo, onFaltam, lead
         </Button>
       )}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Orçamento {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}. O que for combinado aqui vai para a proposta.
+        Orçamento {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}{" "}<SeloSensio parametros={o.parametros} className="align-middle" />. O que for combinado aqui vai para a proposta.
         {podeEditar && <> O que você digita fica guardado neste aparelho até salvar.</>}
       </p>
       {recuperado && (
@@ -1819,6 +1823,7 @@ function OrcamentoFluxo({ o, fechado, podeEditar, onDesligar, onFechado, onCompl
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <FileText className="h-4 w-4 text-muted-foreground" />
         <span className="font-semibold text-sm">{o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`}</span>
+        <SeloSensio parametros={o.parametros} />
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COR_STATUS_ORC[o.status] || "bg-muted"}`}>{o.status}</span>
         {fechado && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">Fechado</span>}
         {o.frete ? <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200" title={o.tipo_frete || ""}>Frete {brlCentavos.format(o.frete)}</span>

@@ -1,4 +1,5 @@
 import { createAdminClient, obterUsuario } from "@/utils/supabase/server"
+import { SeloSensio } from "@/components/selo-sensio"
 import { notFound } from "next/navigation"
 import { OrcamentoForm } from "../../novo/orcamento-form"
 import { ItemOrcamento } from "@/utils/engine"
@@ -117,7 +118,10 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">Orçamento de insumos #ORC-{orcamento.id.split('-')[0].toUpperCase()}</h2>
+            <h2 className="flex flex-wrap items-center gap-2 text-3xl font-bold tracking-tight">
+              {orcamento.parametros_utilizados?.pedido_tipo === "estufa" ? "Orçamento de estufa" : "Orçamento de insumos"} #ORC-{orcamento.id.split('-')[0].toUpperCase()}
+              <SeloSensio parametros={orcamento.parametros_utilizados} className="text-sm" />
+            </h2>
             <p className="text-muted-foreground">Cliente, produtos e quantidades. Mais abaixo: proposta, frete e formas de pagamento.</p>
           </div>
         </div>

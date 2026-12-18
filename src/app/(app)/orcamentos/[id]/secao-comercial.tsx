@@ -10,6 +10,7 @@ import { descricaoSugerida } from "@/lib/proposta-especificacoes"
 import { obterFichaLead } from "@/app/actions/crm"
 import { proximasViagensPorUf } from "@/app/actions/entregas"
 import { NegociacaoNoOrcamento } from "./negociacao-orcamento"
+import { SeloSensio } from "@/components/selo-sensio"
 
 /**
  * Parte comercial do orçamento (cliente, PDFs, proposta, detalhes comerciais, fechamento e formas de pagamento).
@@ -36,7 +37,7 @@ export async function SecaoComercial({ orcamento, itens, somenteLeitura = false 
                 {" · "}
                 {cliente.cidade_uf ? cliente.cidade_uf : "Local não informado"}
               </div>
-              <div className="mt-1 text-xs text-slate-600">Gerado em {dataCriacao} · #{String(orcamento.id).split("-")[0].toUpperCase()}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">Gerado em {dataCriacao} · #{String(orcamento.id).split("-")[0].toUpperCase()} <SeloSensio parametros={orcamento.parametros_utilizados} /></div>
             </div>
             <div className="flex flex-col items-end gap-2">
               <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{orcamento.status}</Badge>

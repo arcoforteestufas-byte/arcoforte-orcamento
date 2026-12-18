@@ -1,4 +1,5 @@
 import { createClient, obterUsuario } from "@/utils/supabase/server"
+import { SeloSensio } from "@/components/selo-sensio"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -26,6 +27,9 @@ export default async function OrcamentosPage() {
       status,
       criado_em,
       tipo_orcamento:parametros_utilizados->>tipo_orcamento,
+      origem:parametros_utilizados->>origem,
+      pedido_sensio:parametros_utilizados->>pedido_sensio,
+      pedido_tipo:parametros_utilizados->>pedido_tipo,
       clientes (
         nome
       )
@@ -106,11 +110,18 @@ export default async function OrcamentosPage() {
                   <TableRow key={orc.id}>
                     <TableCell className="font-medium">
                       #ORC-{orc.id.split('-')[0].toUpperCase()}
-                      <span className={orc.tipo_orcamento === "insumos"
-                        ? "ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800 ring-1 ring-sky-200"
-                        : "ml-2 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 ring-1 ring-orange-200"}>
-                        {orc.tipo_orcamento === "insumos" ? "Insumos" : "Estufa"}
-                      </span>
+                      {(() => {
+                        // pedido do Sensio marcado como estufa conta como estufa
+                        const insumos = orc.pedido_tipo ? orc.pedido_tipo === "insumos" : orc.tipo_orcamento === "insumos"
+                        return (
+                          <span className={insumos
+                            ? "ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800 ring-1 ring-sky-200"
+                            : "ml-2 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 ring-1 ring-orange-200"}>
+                            {insumos ? "Insumos" : "Estufa"}
+                          </span>
+                        )
+                      })()}
+                      <SeloSensio parametros={{ origem: orc.origem, pedido_sensio: orc.pedido_sensio }} className="ml-1.5" />
                     </TableCell>
                     <TableCell>{orc.clientes?.nome}</TableCell>
                     <TableCell>{formatadorData.format(new Date(orc.criado_em))}</TableCell>
