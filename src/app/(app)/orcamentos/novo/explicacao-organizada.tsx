@@ -21,10 +21,26 @@ const reNumero = new RegExp(String.raw`(${NUM}\s*(?:${UNID})?)`, "gi")
 type Linha = { rotulo: string; valor: string; detalhe: string | null }
 type Passo = { rotulo: string; valor: string }
 
+/** Quebra em frases, sem quebrar o que está dentro de [colchetes] (a conta de cada lugar) */
 function frases(texto: string) {
-  return texto.replace(/\s+/g, " ").trim()
-    .split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9(])/)
-    .map(f => f.trim()).filter(Boolean)
+  const t = texto.replace(/\s+/g, " ").trim()
+  const out: string[] = []
+  let nivel = 0, ini = 0
+  for (let k = 0; k < t.length; k++) {
+    const c = t[k]
+    if (c === "[") nivel++
+    else if (c === "]") nivel = Math.max(0, nivel - 1)
+    else if (nivel === 0 && /[.!?]/.test(c) && t[k + 1] === " " && /[A-ZÀ-Ú0-9(]/.test(t[k + 2] || "")) {
+      out.push(t.slice(ini, k + 1).trim()); ini = k + 2
+    }
+  }
+  out.push(t.slice(ini).trim())
+  return out.filter(Boolean)
+}
+
+/** Frases simples (sem colchetes) */
+function frasesSimples(texto: string) {
+  return texto.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9(])/).map(f => f.trim()).filter(Boolean)
 }
 
 /** Separa "a, b e c" sem quebrar o que está dentro de [colchetes] */
@@ -46,7 +62,9 @@ function separarFora(texto: string) {
 }
 
 /** "módulo(s)" → "módulos", "lateral(is)" → "laterais" */
-const plural = (t: string) => t.replace(/al\(is\)/g, "ais").replace(/\(s\)/g, "s")
+const plural = (t: string) => t
+  .replace(/\b1 (\S+?)\((s|is)\)/g, "1 $1")
+  .replace(/al\(is\)/g, "ais").replace(/\(s\)/g, "s")
 const maiuscula = (t: string) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t
 
 /** "12 arcos internos por módulo" → { valor: "12", nome: "Arcos internos por módulo" }; "10 m de cabo por arco" → { "10 m", "Cabo por arco" } */
@@ -67,49 +85,63 @@ function lerTermo(termo: string) {
 }
 
 /**
- * A conta de uma linha, como uma tabelinha:
- *  - uma parte só (internos, travamento em X): um fator por linha, "×" na frente, e o total
- *  - várias partes (frente, fundo): uma linha por parte "Postes de canto · 2 × 4,44 m · 8,89 m" e o total
+ * A conta de uma linha. A regra escreve "[explicação || conta]":
+ *  - a explicação em palavras (por onde o cabo passa, quantos são e de quanto), frase por frase
+ *  - a conta: uma parte só vira "30 cabos × 8 m = 240 m"; várias partes viram uma tabelinha com o total
  */
 function DetalheLinha({ detalhe, valor, rotulo }: { detalhe: string; valor: string; rotulo: string }) {
-  const termos = detalhe.split(/\s+\+\s+/).map(lerTermo)
+  const [textoBruto, contaBruta] = detalhe.includes("||") ? detalhe.split("||") : ["", detalhe]
+  const texto = frasesSimples(textoBruto)
+  const termos = contaBruta.trim().split(/\s+\+\s+/).map(lerTermo)
   const visiveis = termos.filter(t => !t.zero)
   const lista = visiveis.length ? visiveis : termos
+  const umaParte = lista.length === 1
   return (
-    <div className="mb-2 mt-0.5 rounded-lg border border-orange-200 bg-orange-50/40 px-3 py-2">
-      <div className="mb-1.5 text-xs font-medium text-slate-600">Como chegamos em {valor} de {rotulo.toLowerCase()}</div>
-      <table className="w-full text-[13px]">
-        <tbody>
-          {lista.length === 1 ? (
-            lista[0].fatores.map((f, k) => (
-              <tr key={k}>
-                <td className="w-5 py-0.5 text-slate-400">{k > 0 ? "×" : ""}</td>
-                <td className="py-0.5 text-slate-700">{f.nome}</td>
-                <td className="py-0.5 text-right font-semibold tabular-nums text-slate-900">{f.valor}</td>
-              </tr>
-            ))
-          ) : (
-            lista.map((t, k) => {
+    <div className="mb-2 mt-0.5 space-y-2 rounded-lg border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-[13px]">
+      <div className="text-xs font-semibold text-slate-600">Como chegamos em {valor} de {rotulo.toLowerCase()}</div>
+      {texto.length > 0 && (
+        <ol className="space-y-1 text-slate-700">
+          {texto.map((f, k) => (
+            <li key={k} className="flex gap-2 leading-relaxed">
+              <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">{k + 1}</span>
+              <span>{comNumeros(plural(f))}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {umaParte ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 ring-1 ring-inset ring-orange-200">
+          <span className="text-xs font-medium text-slate-500">Conta</span>
+          <span className="tabular-nums text-slate-800">
+            {lista[0].fatores.map((f, k) => (
+              <span key={k}>{k > 0 && <span className="mx-1.5 text-slate-400">×</span>}<b className="font-semibold">{f.valor}</b>{f.nome ? ` ${f.nome.toLowerCase()}` : ""}</span>
+            ))}
+            <span className="mx-1.5 text-slate-400">=</span>
+            <b className="font-bold text-[#d97021]">{lista[0].resultado || valor}</b>
+          </span>
+        </div>
+      ) : (
+        <table className="w-full rounded-md bg-white ring-1 ring-inset ring-orange-200">
+          <tbody>
+            {lista.map((t, k) => {
               const [qtd, ...resto] = t.fatores
               return (
-                <tr key={k}>
-                  <td className="w-5 py-0.5 text-slate-400">{k > 0 ? "+" : ""}</td>
-                  <td className="py-0.5 text-slate-700">{qtd?.nome}</td>
-                  <td className="whitespace-nowrap py-0.5 pr-3 text-right tabular-nums text-slate-600">
-                    {[qtd?.valor, ...resto.map(f => f.valor)].filter(Boolean).join(" × ")}
-                  </td>
-                  <td className="w-20 py-0.5 text-right font-semibold tabular-nums text-slate-900">{t.resultado}</td>
+                <tr key={k} className="border-b border-orange-100">
+                  <td className="w-5 py-1 pl-2.5 text-slate-400">{k > 0 ? "+" : ""}</td>
+                  <td className="py-1 text-slate-700">{qtd?.nome}</td>
+                  <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums text-slate-600">{[qtd?.valor, ...resto.map(f => f.valor)].filter(Boolean).join(" × ")}</td>
+                  <td className="w-20 py-1 pr-2.5 text-right font-semibold tabular-nums text-slate-900">{t.resultado}</td>
                 </tr>
               )
-            })
-          )}
-          <tr className="border-t border-orange-200">
-            <td className="pt-1 text-slate-400">=</td>
-            <td className="pt-1 font-semibold text-slate-900" colSpan={lista.length === 1 ? 1 : 2}>Total</td>
-            <td className="pt-1 text-right font-bold tabular-nums text-[#d97021]">{valor}</td>
-          </tr>
-        </tbody>
-      </table>
+            })}
+            <tr>
+              <td className="py-1 pl-2.5 text-slate-400">=</td>
+              <td className="py-1 font-semibold text-slate-900" colSpan={2}>Total</td>
+              <td className="py-1 pr-2.5 text-right font-bold tabular-nums text-[#d97021]">{valor}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
