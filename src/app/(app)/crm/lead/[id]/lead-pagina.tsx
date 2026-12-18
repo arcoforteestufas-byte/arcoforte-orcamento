@@ -1551,8 +1551,6 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
   const [dados, setDados] = useState<ComparacaoOrcamentos | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [tudo, setTudo] = useState(false)
-  const [verItens, setVerItens] = useState(false)
-  const [todosItens, setTodosItens] = useState(false)
   const chave = ids.join(",")
   // opções mudaram (nova, desligada): precisa comparar de novo
   const [chaveDados, setChaveDados] = useState("")
@@ -1595,7 +1593,6 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
   const difs = dados.parametros.filter(p => p.difere)
   const outrasEscolhas = dados.parametros.filter(p => !p.difere)
   const linhas = tudo ? [...difs, ...outrasEscolhas] : difs
-  const itens = todosItens ? dados.itens : dados.itens.slice(0, 12)
   const col = (i: number) => i === refIdx ? "bg-orange-50/70" : ""
   const numero = (n: number | null) => n === null ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
   const sinal = (d: number) => `${d > 0 ? "+" : "−"}${brlCentavos.format(Math.abs(d))}`
@@ -1711,44 +1708,131 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
         )}
       </section>
 
-      {/* item por item, para quem quer conferir */}
-      {dados.itens.length > 0 && (
-        <section>
-          <button className="text-sm font-medium text-[#d97021] hover:underline" onClick={() => setVerItens(v => !v)}>
-            {verItens ? "Esconder os itens" : `Ver item por item (${dados.itens.length} itens mudam)`}
-          </button>
-          {verItens && (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-1 pr-3 font-medium">Item</th>
-                    {ops.map((o, i) => <th key={o.id} className={`px-2 py-1 text-right font-medium ${col(i)}`}>{titulo(i)}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {itens.map((it, k) => (
-                    <tr key={k} className="border-b last:border-0">
-                      <td className="py-1 pr-3">{it.descricao}<div className="text-[11px] text-muted-foreground">{it.parte}</div></td>
-                      {it.qtd.map((q, i) => (
-                        <td key={i} className={`px-2 py-1 text-right tabular-nums ${q === null ? "text-muted-foreground" : ""} ${col(i)}`}>
-                          {q === null ? "não tem" : <>{numero(q)} {it.unidade}<div className="text-[11px] text-muted-foreground">{brlCentavos.format(it.valor[i] || 0)}</div></>}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {dados.itens.length > 12 && (
-                <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setTodosItens(t => !t)}>
-                  {todosItens ? "mostrar menos" : `ver todos os ${dados.itens.length} itens`}
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
+      {/* item por item, com busca e filtro por parte */}
+      {dados.itens.length > 0 && <ItemAItem itens={dados.itens} titulos={ops.map((_, i) => titulo(i))} refIdx={refIdx} aoRef={aoRef} />}
     </div>
+  )
+}
+
+/** Comparação item a item, com busca por nome ou código e filtro por parte da estufa */
+function ItemAItem({ itens, titulos, refIdx, aoRef }: {
+  itens: ComparacaoOrcamentos["itens"]; titulos: string[]; refIdx: number; aoRef: string
+}) {
+  const [busca, setBusca] = useState("")
+  const [soMuda, setSoMuda] = useState(true)
+  const [parte, setParte] = useState("")
+  const [limite, setLimite] = useState(30)
+  const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  const termos = norm(busca).split(/\s+/).filter(Boolean)
+  const partes = [...new Set(itens.map(i => i.parte))].sort()
+  const mudam = itens.filter(i => i.muda).length
+  const filtrados = itens.filter(i =>
+    (!soMuda || i.muda) && (!parte || i.parte === parte)
+    && termos.every(t => norm(`${i.descricao} ${i.codigo}`).includes(t)))
+  const vistos = filtrados.slice(0, limite)
+  const soma = titulos.map((_, k) => Math.round(filtrados.reduce((s, i) => s + (i.valor[k] || 0), 0) * 100) / 100)
+  const qtdTxt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+  const sinalBrl = (d: number) => `${d > 0 ? "+" : "−"}${brlCentavos.format(Math.abs(d))}`
+  const sinalQtd = (d: number, un: string) => `${d > 0 ? "+" : "−"}${qtdTxt(Math.abs(d))} ${un}`
+  const cor = (d: number) => d > 0 ? "text-red-700" : "text-emerald-700"
+  const col = (k: number) => k === refIdx ? "bg-orange-50/70" : ""
+  const chip = (ativo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${ativo ? "border-[#0b3930] bg-[#0b3930] text-white" : "border-slate-300 text-slate-700 [@media(hover:hover)]:hover:border-slate-500"}`
+
+  return (
+    <section>
+      <h4 className="text-sm font-semibold">Item por item</h4>
+      <p className="mb-2 text-xs text-muted-foreground">
+        {mudam} de {itens.length} itens mudam entre as opções. Quantidade e valor de cada item; a diferença é em relação {aoRef}.
+      </p>
+
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <input type="search" value={busca} onChange={e => { setBusca(e.target.value); setLimite(30) }}
+          placeholder="Buscar item pelo nome ou código (ex.: poste, filme, 3037)"
+          className={`${inputClasse} h-9 min-w-0 flex-1 sm:max-w-sm`} aria-label="Buscar item" />
+        <div className="inline-flex rounded-md border border-slate-300 p-0.5" role="radiogroup" aria-label="Quais itens">
+          {([[true, `Só o que muda (${mudam})`], [false, `Todos (${itens.length})`]] as const).map(([v, r]) => (
+            <button key={String(v)} type="button" role="radio" aria-checked={soMuda === v} onClick={() => { setSoMuda(v); setLimite(30) }}
+              className={`h-8 rounded px-2.5 text-xs font-semibold ${soMuda === v ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{r}</button>
+          ))}
+        </div>
+      </div>
+      {partes.length > 1 && (
+        <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Parte da estufa">
+          <button type="button" role="radio" aria-checked={!parte} className={chip(!parte)} onClick={() => setParte("")}>Todas as partes</button>
+          {partes.map(p => (
+            <button key={p} type="button" role="radio" aria-checked={parte === p} className={chip(parte === p)} onClick={() => { setParte(parte === p ? "" : p); setLimite(30) }}>{p}</button>
+          ))}
+        </div>
+      )}
+
+      {filtrados.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          Nenhum item {busca ? <>com “{busca}”</> : null}{soMuda ? " entre os que mudam" : ""}{parte ? ` em ${parte.toLowerCase()}` : ""}.
+          {soMuda && <> <button className="font-medium text-[#d97021] hover:underline" onClick={() => setSoMuda(false)}>Procurar em todos os itens</button></>}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="py-1.5 pr-3 font-medium">Item</th>
+                {titulos.map((t, k) => <th key={k} className={`px-2 py-1.5 text-right font-medium ${col(k)}`}>{t}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {vistos.map(it => (
+                <tr key={`${it.codigo}|${it.unidade}`} className={`border-b align-top last:border-0 ${it.muda ? "" : "text-slate-500"}`}>
+                  <td className="py-1.5 pr-3">
+                    <div className="font-medium">{it.descricao}</div>
+                    <div className="text-[11px] text-muted-foreground">{[it.codigo && `cód. ${it.codigo}`, it.parte].filter(Boolean).join(" · ")}</div>
+                  </td>
+                  {it.qtd.map((q, k) => {
+                    const v = it.valor[k] || 0
+                    const qRef = it.qtd[refIdx], vRef = it.valor[refIdx] || 0
+                    const dQ = (q || 0) - (qRef || 0), dV = v - vRef
+                    return (
+                      <td key={k} className={`px-2 py-1.5 text-right tabular-nums ${col(k)}`}>
+                        {q === null ? <span className="text-muted-foreground">não tem</span> : (
+                          <>
+                            <div>{qtdTxt(q)} {it.unidade}</div>
+                            <div className="text-xs">{brlCentavos.format(v)}</div>
+                            {q > 0 && <div className="text-[11px] text-muted-foreground">{brlCentavos.format(v / q)} / {it.unidade}</div>}
+                          </>
+                        )}
+                        {k !== refIdx && (Math.abs(dQ) > 0.001 || Math.abs(dV) >= 0.01) && (
+                          <div className={`text-[11px] font-medium ${cor(dV || dQ)}`}>
+                            {Math.abs(dQ) > 0.001 ? sinalQtd(dQ, it.unidade) : "mesma qtd."}{Math.abs(dV) >= 0.01 ? ` · ${sinalBrl(dV)}` : ""}
+                          </div>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 font-semibold">
+                <td className="py-1.5 pr-3">Soma {busca || parte || soMuda ? "dos itens filtrados" : "de todos os itens"} ({filtrados.length})</td>
+                {soma.map((v, k) => {
+                  const d = v - soma[refIdx]
+                  return (
+                    <td key={k} className={`px-2 py-1.5 text-right tabular-nums ${col(k)}`}>
+                      {brlCentavos.format(v)}
+                      {k !== refIdx && Math.abs(d) >= 0.01 && <div className={`text-[11px] ${cor(d)}`}>{sinalBrl(d)}</div>}
+                    </td>
+                  )
+                })}
+              </tr>
+            </tfoot>
+          </table>
+          {filtrados.length > limite && (
+            <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setLimite(l => l + 50)}>
+              mostrar mais {Math.min(50, filtrados.length - limite)} de {filtrados.length - limite}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -198,8 +198,8 @@ export interface ComparacaoOrcamentos {
   }[]
   /** quanto cada parte da estufa (arcos, postes, filme...) custa em cada opção, maior diferença primeiro */
   partes: { nome: string; valores: number[]; diferenca: number }[]
-  /** itens que mudam de quantidade ou valor entre as opções (null = não tem nessa opção) */
-  itens: { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; diferenca: number; parte: string }[]
+  /** todos os itens das opções (null = não tem nessa opção); os que mudam vêm primeiro, maior diferença antes */
+  itens: { codigo: string; descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; diferenca: number; parte: string; muda: boolean }[]
 }
 
 export interface CrmAtividade {

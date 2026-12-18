@@ -1282,27 +1282,30 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
 
   // itens: soma por produto em cada opção
   type It = { orcamento_id: string; produto_codigo: string; descricao_customizada: string | null; quantidade: number; unidade: string; valor_total: number; produtos: { descricao: string } | { descricao: string }[] | null }
-  const porProduto = new Map<string, { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; parte: string }>()
+  const porProduto = new Map<string, { codigo: string; descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; parte: string }>()
   for (const it of (itens || []) as unknown as It[]) {
     const i = lista.findIndex(o => o.id === it.orcamento_id)
     if (i < 0) continue
     const prod = Array.isArray(it.produtos) ? it.produtos[0] : it.produtos
-    const chave = `${it.produto_codigo}|${it.unidade}`
+    // mesma unidade escrita diferente ("UN" do Sensio e "un" do sistema) é o mesmo item
+    const un = String(it.unidade || "").trim().toLowerCase()
+    const chave = `${String(it.produto_codigo || "").trim()}|${un}`
     const descricao = it.descricao_customizada || prod?.descricao || it.produto_codigo
-    const linha = porProduto.get(chave) || { descricao, unidade: it.unidade, qtd: lista.map(() => null), valor: lista.map(() => null), parte: parteDaEstufa(prod?.descricao || descricao) }
+    const linha = porProduto.get(chave) || { codigo: String(it.produto_codigo || "").trim(), descricao, unidade: un, qtd: lista.map(() => null), valor: lista.map(() => null), parte: parteDaEstufa(prod?.descricao || descricao) }
     linha.qtd[i] = (linha.qtd[i] || 0) + (Number(it.quantidade) || 0)
     linha.valor[i] = (linha.valor[i] || 0) + (Number(it.valor_total) || 0)
     porProduto.set(chave, linha)
   }
   const arred = (n: number | null) => n === null ? null : Math.round(n * 100) / 100
+  // todos os itens (para comparar item a item e buscar); os que mudam primeiro
   const itensDif = [...porProduto.values()]
     .map(l => ({ ...l, qtd: l.qtd.map(arred), valor: l.valor.map(arred) }))
-    .filter(l => new Set(l.qtd.map(String)).size > 1 || new Set(l.valor.map(String)).size > 1)
     .map(l => {
       const vs = l.valor.map(v => v || 0)
-      return { ...l, diferenca: Math.round((Math.max(...vs) - Math.min(...vs)) * 100) / 100 }
+      const muda = new Set(l.qtd.map(String)).size > 1 || new Set(l.valor.map(String)).size > 1
+      return { ...l, muda, diferenca: Math.round((Math.max(...vs) - Math.min(...vs)) * 100) / 100 }
     })
-    .sort((a, b) => b.diferenca - a.diferenca)
+    .sort((a, b) => Number(b.muda) - Number(a.muda) || b.diferenca - a.diferenca || a.parte.localeCompare(b.parte) || a.descricao.localeCompare(b.descricao))
 
   // quanto cada parte da estufa custa em cada opção (todos os itens, não só os que mudam)
   const porParte = new Map<string, number[]>()
