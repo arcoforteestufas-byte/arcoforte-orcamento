@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useMemo } from "react"
+import { ExplicacaoOrganizada } from "./explicacao-organizada"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -2803,11 +2804,11 @@ export function OrcamentoForm({ parametrosDef, regras, produtos: produtosBase, c
                                   <span className="font-bold text-[#d97021] whitespace-nowrap">{numero(d.quantidade_final)} {itemExplicado.unidade}</span>
                                 </div>
                                 {texto ? (
-                                  <p className="text-slate-700 leading-relaxed">{texto}</p>
+                                  <ExplicacaoOrganizada texto={texto} />
                                 ) : (
                                   <p className="text-slate-500 italic">Esta regra ainda não tem explicação escrita.</p>
                                 )}
-                                {(d.margem_perda > 0 || d.arredondamento !== 'nenhum') && (
+                                {(d.margem_perda > 0 || d.arredondamento !== 'nenhum') && !(texto && /sobra|arredond/i.test(texto)) && (
                                   <p className="text-xs text-slate-600">
                                     {d.margem_perda > 0 ? `Somamos ${numero(d.margem_perda)}% de sobra. ` : ''}
                                     {d.arredondamento === 'cima' ? 'Arredondamos para cima.' : d.arredondamento === 'baixo' ? 'Arredondamos para baixo.' : ''}
