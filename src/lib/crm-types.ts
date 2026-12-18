@@ -181,11 +181,25 @@ export interface CrmOrcamentoResumo {
 
 /** Comparação das opções de orçamento de um lead (o que muda de uma para outra) */
 export interface ComparacaoOrcamentos {
-  opcoes: { id: string; nome: string; valor: number; frete: number }[]
+  opcoes: {
+    id: string; nome: string; valor: number; frete: number
+    /** "20 × 52 m" (null = sem medidas) */
+    medida: string | null; area: number | null; pe_direito: number | null
+    /** valor só dos itens (sem frete, descontos e despesas) */
+    valor_itens: number
+  }[]
   /** escolhas da estufa (arco, cobertura, portas...): um valor por opção */
-  parametros: { rotulo: string; valores: string[]; difere: boolean }[]
+  parametros: {
+    rotulo: string; valores: string[]; difere: boolean
+    /** nome sem cara de pergunta ("Fixação superior") */
+    nome: string
+    /** alguma opção não tem essa escolha salva ("—"): não conta como diferença */
+    incompleto: boolean
+  }[]
+  /** quanto cada parte da estufa (arcos, postes, filme...) custa em cada opção, maior diferença primeiro */
+  partes: { nome: string; valores: number[]; diferenca: number }[]
   /** itens que mudam de quantidade ou valor entre as opções (null = não tem nessa opção) */
-  itens: { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; diferenca: number }[]
+  itens: { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; diferenca: number; parte: string }[]
 }
 
 export interface CrmAtividade {

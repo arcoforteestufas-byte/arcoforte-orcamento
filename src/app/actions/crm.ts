@@ -25,6 +25,7 @@ import {
 import { validarDataOpcional } from "@/app/(app)/crm/crm-utils"
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { ehRetirada } from "@/lib/tipo-orcamento"
+import { nomeEscolha, naoInformado, parteDaEstufa } from "@/lib/comparar-opcoes"
 import { completarMedidas, ehListaDeEstufa, medidasDosItens, medidasDosParametros, parametrosDasMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { criarEntregaDoGanho } from "@/app/actions/entregas"
 
@@ -1225,18 +1226,25 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
   for (const d of defs) {
     const valores = lista.map(o => textoEscolha((o.parametros_utilizados as Record<string, unknown> | null)?.[d.nome_tecnico], d.tipo, d.opcoes))
     if (valores.every(v => v === "—")) continue
-    parametros.push({ rotulo: d.rotulo || d.nome_tecnico, valores, difere: new Set(valores).size > 1 })
+    // medidas já aparecem nos cartões das opções
+    if (["largura_modulo", "n_modulos", "n_vaos", "vao", "pe_direito", "comprimento_estufa", "largura_estufa", "vao_ultimo"].includes(d.nome_tecnico)) continue
+    const conhecidos = valores.filter(v => !naoInformado(v)).map(v => v.toLowerCase())
+    parametros.push({
+      rotulo: d.rotulo || d.nome_tecnico, nome: nomeEscolha(d.rotulo || d.nome_tecnico), valores,
+      difere: new Set(conhecidos).size > 1, incompleto: conhecidos.length < valores.length,
+    })
   }
 
   // itens: soma por produto em cada opção
   type It = { orcamento_id: string; produto_codigo: string; descricao_customizada: string | null; quantidade: number; unidade: string; valor_total: number; produtos: { descricao: string } | { descricao: string }[] | null }
-  const porProduto = new Map<string, { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[] }>()
+  const porProduto = new Map<string, { descricao: string; unidade: string; qtd: (number | null)[]; valor: (number | null)[]; parte: string }>()
   for (const it of (itens || []) as unknown as It[]) {
     const i = lista.findIndex(o => o.id === it.orcamento_id)
     if (i < 0) continue
     const prod = Array.isArray(it.produtos) ? it.produtos[0] : it.produtos
     const chave = `${it.produto_codigo}|${it.unidade}`
-    const linha = porProduto.get(chave) || { descricao: it.descricao_customizada || prod?.descricao || it.produto_codigo, unidade: it.unidade, qtd: lista.map(() => null), valor: lista.map(() => null) }
+    const descricao = it.descricao_customizada || prod?.descricao || it.produto_codigo
+    const linha = porProduto.get(chave) || { descricao, unidade: it.unidade, qtd: lista.map(() => null), valor: lista.map(() => null), parte: parteDaEstufa(prod?.descricao || descricao) }
     linha.qtd[i] = (linha.qtd[i] || 0) + (Number(it.quantidade) || 0)
     linha.valor[i] = (linha.valor[i] || 0) + (Number(it.valor_total) || 0)
     porProduto.set(chave, linha)
@@ -1251,11 +1259,36 @@ export async function compararOrcamentos(leadId: string, ids: string[]): Promise
     })
     .sort((a, b) => b.diferenca - a.diferenca)
 
+  // quanto cada parte da estufa custa em cada opção (todos os itens, não só os que mudam)
+  const porParte = new Map<string, number[]>()
+  for (const l of porProduto.values()) {
+    const v = porParte.get(l.parte) || lista.map(() => 0)
+    l.valor.forEach((x, i) => { v[i] += x || 0 })
+    porParte.set(l.parte, v)
+  }
+  const partes = [...porParte.entries()]
+    .map(([nome, valores]) => {
+      const vs = valores.map(v => Math.round(v * 100) / 100)
+      return { nome, valores: vs, diferenca: Math.round((Math.max(...vs) - Math.min(...vs)) * 100) / 100 }
+    })
+    .sort((a, b) => b.diferenca - a.diferenca || Math.max(...b.valores) - Math.max(...a.valores))
+
+  const fmt = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",")
   return {
     ok: true,
     dados: {
-      opcoes: lista.map(o => ({ id: o.id, nome: o.numero_pedido || "#" + String(o.id).slice(0, 8).toUpperCase(), valor: totalLiquidoOrcamento(o), frete: Number(o.frete) || 0 })),
+      opcoes: lista.map(o => {
+        const m = medidas(o.parametros_utilizados)
+        return {
+          id: o.id, nome: o.numero_pedido || "#" + String(o.id).slice(0, 8).toUpperCase(), valor: totalLiquidoOrcamento(o), frete: Number(o.frete) || 0,
+          medida: m.largura && m.comprimento ? `${fmt(m.largura)} × ${fmt(m.comprimento)} m` : null,
+          area: m.largura && m.comprimento ? Math.round(m.largura * m.comprimento) : null,
+          pe_direito: num(o.parametros_utilizados?.pe_direito),
+          valor_itens: Number(o.valor_total) || 0,
+        }
+      }),
       parametros,
+      partes,
       itens: itensDif,
     },
   }

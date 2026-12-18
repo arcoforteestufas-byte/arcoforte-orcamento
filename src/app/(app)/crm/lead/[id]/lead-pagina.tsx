@@ -34,6 +34,7 @@ import { CondicoesPagamentoEditor } from "@/components/condicoes-pagamento-edito
 import { totalLiquidoOrcamento } from "@/lib/orcamento-totais"
 import { lerCondicoes, resumoCondicoes, type PartePagamento } from "@/lib/condicoes-pagamento"
 import { descricaoSugerida } from "@/lib/proposta-especificacoes"
+import { fraseEscolha, frasesDoResumo, naoInformado } from "@/lib/comparar-opcoes"
 import { ehRetirada } from "@/lib/tipo-orcamento"
 import { completarMedidas, detalheMedidas, parametrosDasMedidas, resumoMedidas, type MedidasEstufa } from "@/lib/medidas-estufa"
 import { configDoOrcamento, hashDaConfig } from "@/lib/estufa3d/config"
@@ -166,13 +167,6 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const escolhasQueMudam = orcamentos.length > 1
     ? Object.keys(orcamentos[0].escolhas || {}).filter(k => new Set(orcamentos.map(o => o.escolhas?.[k] ?? "—")).size > 1)
     : []
-  /** "Com fechamento lateral", "Sem porta", "Tipo de arco: Duplo" */
-  const frase = (rotulo: string, valor: string) => {
-    const nome = rotulo.charAt(0).toLowerCase() + rotulo.slice(1)
-    if (valor === "Sim") return { texto: `Com ${nome}`, tem: true }
-    if (valor === "Não" || valor === "—" || valor === "0") return { texto: `Sem ${nome}`, tem: false }
-    return { texto: `${rotulo}: ${valor}`, tem: true }
-  }
   const desligarOrcamento = async (id: string) => {
     if (!confirm("Desligar este orçamento do lead? O orçamento não é apagado.")) return
     const r = await desvincularOrcamento(lead.id, id)
@@ -560,19 +554,25 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                       {orcamentos.length > 1 && referencia?.id === o.id && (
                         <div className="text-xs text-muted-foreground">{principal ? "base da comparação" : "a mais barata"}</div>
                       )}
-                      {escolhasQueMudam.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {escolhasQueMudam.map(k => {
-                            const f = frase(k, o.escolhas?.[k] ?? "—")
-                            return (
-                              <span key={k} title={`${k}: ${o.escolhas?.[k] ?? "—"}`}
-                                className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${f.tem ? "bg-blue-50 text-blue-800 ring-blue-200" : "bg-slate-100 text-slate-600 ring-slate-200 line-through decoration-slate-400"}`}>
-                                {f.texto}
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
+                      {/* só o que é diferente da referência, em frases curtas (escolha sem valor salvo não conta) */}
+                      {referencia && referencia.id !== o.id && (() => {
+                        const muda = escolhasQueMudam.filter(k => !naoInformado(o.escolhas?.[k]) && !naoInformado(referencia.escolhas?.[k]) && String(o.escolhas?.[k]).toLowerCase() !== String(referencia.escolhas?.[k]).toLowerCase())
+                        if (!muda.length) return null
+                        return (
+                          <div className="mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-xs">
+                            <div className="mb-1 text-muted-foreground">Diferente de {principal ? "o orçamento do lead" : "a mais barata"}:</div>
+                            <ul className="space-y-0.5 text-slate-800">
+                              {muda.slice(0, 4).map(k => (
+                                <li key={k}>
+                                  {fraseEscolha(k, o.escolhas![k])}
+                                  <span className="text-muted-foreground"> (lá: {fraseEscolha(k, referencia.escolhas![k]).replace(/^.*?: /, "").replace(/^(Com|Sem) .*/, m => m.startsWith("Com") ? "tem" : "não tem")})</span>
+                                </li>
+                              ))}
+                              {muda.length > 4 && <li className="text-muted-foreground">e mais {muda.length - 4}: veja em Comparar as opções</li>}
+                            </ul>
+                          </div>
+                        )
+                      })()}
                       <div className="mt-1 text-xs text-muted-foreground">
                         {o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`} · {formatarData(o.criado_em)}
                         {area && o.valor_total ? ` · ${brlCentavos.format(o.valor_total / area)}/m²` : ""}
@@ -1533,6 +1533,7 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
   const [dados, setDados] = useState<ComparacaoOrcamentos | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [tudo, setTudo] = useState(false)
+  const [verItens, setVerItens] = useState(false)
   const [todosItens, setTodosItens] = useState(false)
   const chave = ids.join(",")
   // opções mudaram (nova, desligada): precisa comparar de novo
@@ -1552,95 +1553,182 @@ function CompararOpcoes({ leadId, ids, principalId }: { leadId: string; ids: str
     return (
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
         <Layers className="h-5 w-5 text-muted-foreground" />
-        <span className="flex-1 text-sm text-muted-foreground">Veja o que muda entre as opções: escolhas da estufa e itens que mudam de quantidade ou valor.</span>
+        <span className="flex-1 text-sm text-muted-foreground">Compare as opções lado a lado: preço, preço por m², onde o valor muda e o que muda na estufa.</span>
         <Button size="sm" variant="outline" disabled={carregando} onClick={carregar}>{carregando ? "Comparando..." : "Comparar as opções"}</Button>
       </div>
     )
   }
 
+  const ops = dados.opcoes
+  // referência: o orçamento do lead; sem ele, a mais barata
+  const refIdx = Math.max(0, ops.findIndex(o => o.id === principalId) >= 0 ? ops.findIndex(o => o.id === principalId) : ops.reduce((m, o, i) => o.valor < ops[m].valor ? i : m, 0))
+  const ehDoLead = !!principalId && ops[refIdx].id === principalId
+  const nomeRef = ehDoLead ? "o orçamento do lead" : "a mais barata"
+  const aoRef = ehDoLead ? "ao orçamento do lead" : "à mais barata"
+  const titulo = (i: number) => ops[i].medida || ops[i].nome
+  const porM2 = (i: number) => ops[i].area ? ops[i].valor / ops[i].area! : null
+  const iMaisBarata = ops.reduce((m, o, i) => o.valor < ops[m].valor ? i : m, 0)
+  const comArea = ops.map((_, i) => i).filter(i => porM2(i) != null)
+  const iMelhorM2 = comArea.length > 1 ? comArea.reduce((m, i) => porM2(i)! < porM2(m)! ? i : m) : -1
+  const frases = frasesDoResumo(ops.map(o => ({ id: o.id, nome: o.nome, medida: o.medida, area: o.area, valor: o.valor })), ops[refIdx].id)
+
+  const partes = dados.partes.filter(p => p.diferenca >= 1)
+  const iguais = dados.partes.filter(p => p.diferenca < 1)
   const difs = dados.parametros.filter(p => p.difere)
-  const linhas = tudo ? dados.parametros : difs
+  const outrasEscolhas = dados.parametros.filter(p => !p.difere)
+  const linhas = tudo ? [...difs, ...outrasEscolhas] : difs
   const itens = todosItens ? dados.itens : dados.itens.slice(0, 12)
-  const col = (i: number) => dados.opcoes[i].id === principalId ? "bg-orange-50/70" : ""
+  const col = (i: number) => i === refIdx ? "bg-orange-50/70" : ""
   const numero = (n: number | null) => n === null ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+  const sinal = (d: number) => `${d > 0 ? "+" : "−"}${brlCentavos.format(Math.abs(d))}`
+  const corDif = (d: number) => d > 0 ? "text-red-700" : "text-emerald-700"
 
   return (
-    <div className="mt-4 space-y-4 rounded-lg border p-3">
+    <div className="mt-4 space-y-5 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-semibold">O que muda entre as opções</div>
+        <div className="text-base font-semibold">Comparação das opções</div>
         <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setDados(null)}>fechar</button>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="py-1.5 pr-3 font-medium">Escolha</th>
-              {dados.opcoes.map((o, i) => (
-                <th key={o.id} className={`px-2 py-1.5 font-medium ${col(i)}`}>{o.nome}{o.id === principalId ? " ★" : ""}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b font-semibold">
-              <td className="py-1.5 pr-3">Valor total</td>
-              {dados.opcoes.map((o, i) => <td key={o.id} className={`px-2 py-1.5 tabular-nums ${col(i)}`}>{brlCentavos.format(o.valor)}</td>)}
-            </tr>
-            {dados.opcoes.some(o => o.frete) && (
-              <tr className="border-b">
-                <td className="py-1.5 pr-3 text-muted-foreground">Frete</td>
-                {dados.opcoes.map((o, i) => <td key={o.id} className={`px-2 py-1.5 tabular-nums ${col(i)}`}>{o.frete ? brlCentavos.format(o.frete) : "—"}</td>)}
-              </tr>
-            )}
-            {linhas.length === 0 && (
-              <tr><td colSpan={dados.opcoes.length + 1} className="py-3 text-center text-xs text-muted-foreground">As escolhas da estufa são iguais. A diferença está nos itens abaixo (ajustes manuais ou preços).</td></tr>
-            )}
-            {linhas.map(p => (
-              <tr key={p.rotulo} className={`border-b last:border-0 ${p.difere ? "" : "text-muted-foreground"}`}>
-                <td className="py-1.5 pr-3">{p.rotulo}</td>
-                {p.valores.map((v, i) => <td key={i} className={`px-2 py-1.5 ${p.difere ? "font-semibold text-amber-800" : ""} ${col(i)}`}>{v}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {dados.parametros.length > difs.length && (
-          <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setTudo(t => !t)}>
-            {tudo ? "mostrar só o que muda" : `mostrar também as ${dados.parametros.length - difs.length} escolhas iguais`}
-          </button>
-        )}
+      {/* resumo em frases */}
+      <ul className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm text-slate-800">
+        {frases.map(f => <li key={f} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d97021]" />{f}</li>)}
+      </ul>
+
+      {/* cartões lado a lado */}
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(ops.length, 4)}, minmax(0, 1fr))` }}>
+        {ops.map((o, i) => {
+          const dif = o.valor - ops[refIdx].valor
+          return (
+            <div key={o.id} className={`rounded-lg border p-3 ${i === refIdx ? "border-[#d97021] bg-orange-50/50" : ""}`}>
+              <div className="flex flex-wrap gap-1">
+                {o.id === principalId && <span className="rounded-full bg-[#d97021] px-2 py-0.5 text-[11px] font-semibold text-white">Orçamento do lead</span>}
+                {i === iMaisBarata && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">Mais barata</span>}
+                {i === iMelhorM2 && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200">Melhor preço por m²</span>}
+              </div>
+              <div className="mt-1.5 text-lg font-bold leading-tight">{titulo(i)}</div>
+              <div className="text-xs text-muted-foreground">
+                {[o.area ? `${o.area.toLocaleString("pt-BR")} m²` : null, o.pe_direito ? `pé-direito ${String(o.pe_direito).replace(".", ",")} m` : null, o.medida ? o.nome : null].filter(Boolean).join(" · ")}
+              </div>
+              <div className="mt-2 text-lg font-semibold tabular-nums text-[#d97021]">{brlCentavos.format(o.valor)}</div>
+              {porM2(i) != null && <div className="text-xs text-slate-700 tabular-nums">{brlCentavos.format(porM2(i)!)} por m²</div>}
+              <div className={`mt-1 text-xs font-medium ${i === refIdx ? "text-muted-foreground" : Math.abs(dif) < 1 ? "text-muted-foreground" : corDif(dif)}`}>
+                {i === refIdx ? "base da comparação" : Math.abs(dif) < 1 ? `mesmo valor que ${nomeRef}` : `${sinal(dif)} que ${nomeRef}`}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
-      {dados.itens.length > 0 && (
-        <div className="overflow-x-auto">
-          <div className="mb-1 text-[13px] font-semibold text-slate-700">Itens que mudam ({dados.itens.length}) · maior diferença primeiro</div>
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="py-1 pr-3 font-medium">Item</th>
-                {dados.opcoes.map((o, i) => <th key={o.id} className={`px-2 py-1 text-right font-medium ${col(i)}`}>{o.nome}</th>)}
-                <th className="px-2 py-1 text-right font-medium">Diferença</th>
-              </tr>
-            </thead>
-            <tbody>
-              {itens.map((it, k) => (
-                <tr key={k} className="border-b last:border-0">
-                  <td className="py-1 pr-3">{it.descricao}</td>
-                  {it.qtd.map((q, i) => (
-                    <td key={i} className={`px-2 py-1 text-right tabular-nums ${q === null ? "text-muted-foreground" : ""} ${col(i)}`}>
-                      {q === null ? "não tem" : <>{numero(q)} {it.unidade}<div className="text-[11px] text-muted-foreground">{brlCentavos.format(it.valor[i] || 0)}</div></>}
-                    </td>
-                  ))}
-                  <td className="px-2 py-1 text-right font-semibold tabular-nums">{brlCentavos.format(it.diferenca)}</td>
+      {/* onde o preço muda: por parte da estufa */}
+      <section>
+        <h4 className="text-sm font-semibold">Onde o preço muda</h4>
+        <p className="mb-2 text-xs text-muted-foreground">Quanto cada parte da estufa custa em cada opção. A diferença é em relação {aoRef}.</p>
+        {partes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">As partes da estufa custam o mesmo nas opções.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="py-1.5 pr-3 font-medium">Parte</th>
+                  {ops.map((o, i) => <th key={o.id} className={`px-2 py-1.5 text-right font-medium ${col(i)}`}>{titulo(i)}</th>)}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {dados.itens.length > 12 && (
-            <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setTodosItens(t => !t)}>
-              {todosItens ? "mostrar menos" : `ver todos os ${dados.itens.length} itens`}
-            </button>
+              </thead>
+              <tbody>
+                {partes.map(p => (
+                  <tr key={p.nome} className="border-b last:border-0">
+                    <td className="py-1.5 pr-3">{p.nome}</td>
+                    {p.valores.map((v, i) => {
+                      const d = v - p.valores[refIdx]
+                      return (
+                        <td key={i} className={`px-2 py-1.5 text-right tabular-nums ${col(i)}`}>
+                          {v ? brlCentavos.format(v) : <span className="text-muted-foreground">não tem</span>}
+                          {i !== refIdx && Math.abs(d) >= 1 && <div className={`text-[11px] font-medium ${corDif(d)}`}>{sinal(d)}</div>}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {iguais.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Iguais nas opções: {iguais.map(p => p.nome.toLowerCase()).join(", ")}.</p>}
+          </div>
+        )}
+      </section>
+
+      {/* o que muda na estufa */}
+      <section>
+        <h4 className="text-sm font-semibold">O que muda na estufa</h4>
+        {linhas.length === 0 ? (
+          <p className="text-sm text-muted-foreground">As escolhas da estufa são iguais nas opções{dados.parametros.some(p => p.incompleto) ? " (algumas opções não têm todas as escolhas salvas)" : ""}.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="py-1.5 pr-3 font-medium">Escolha</th>
+                  {ops.map((o, i) => <th key={o.id} className={`px-2 py-1.5 font-medium ${col(i)}`}>{titulo(i)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map(p => (
+                  <tr key={p.rotulo} className={`border-b last:border-0 ${p.difere ? "" : "text-muted-foreground"}`}>
+                    <td className="py-1.5 pr-3">{p.nome}</td>
+                    {p.valores.map((v, i) => (
+                      <td key={i} className={`px-2 py-1.5 ${col(i)} ${naoInformado(v) ? "text-muted-foreground" : p.difere && v.toLowerCase() !== String(p.valores[refIdx]).toLowerCase() ? "font-semibold text-amber-800" : ""}`}>
+                        {naoInformado(v) ? "não informado" : v}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {outrasEscolhas.length > 0 && (
+          <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setTudo(t => !t)}>
+            {tudo ? "mostrar só o que muda" : `mostrar também as ${outrasEscolhas.length} escolhas iguais ou não informadas`}
+          </button>
+        )}
+      </section>
+
+      {/* item por item, para quem quer conferir */}
+      {dados.itens.length > 0 && (
+        <section>
+          <button className="text-sm font-medium text-[#d97021] hover:underline" onClick={() => setVerItens(v => !v)}>
+            {verItens ? "Esconder os itens" : `Ver item por item (${dados.itens.length} itens mudam)`}
+          </button>
+          {verItens && (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="py-1 pr-3 font-medium">Item</th>
+                    {ops.map((o, i) => <th key={o.id} className={`px-2 py-1 text-right font-medium ${col(i)}`}>{titulo(i)}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {itens.map((it, k) => (
+                    <tr key={k} className="border-b last:border-0">
+                      <td className="py-1 pr-3">{it.descricao}<div className="text-[11px] text-muted-foreground">{it.parte}</div></td>
+                      {it.qtd.map((q, i) => (
+                        <td key={i} className={`px-2 py-1 text-right tabular-nums ${q === null ? "text-muted-foreground" : ""} ${col(i)}`}>
+                          {q === null ? "não tem" : <>{numero(q)} {it.unidade}<div className="text-[11px] text-muted-foreground">{brlCentavos.format(it.valor[i] || 0)}</div></>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {dados.itens.length > 12 && (
+                <button className="mt-1 text-xs font-medium text-[#d97021] hover:underline" onClick={() => setTodosItens(t => !t)}>
+                  {todosItens ? "mostrar menos" : `ver todos os ${dados.itens.length} itens`}
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   )
