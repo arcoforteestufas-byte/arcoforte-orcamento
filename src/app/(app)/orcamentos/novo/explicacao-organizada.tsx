@@ -12,7 +12,7 @@ import { Calculator } from "lucide-react"
  */
 
 const NUM = String.raw`-?\d[\d.]*(?:,\d+)?`
-const UNID = String.raw`(?:m²|m2|m|cm|mm|kg|un|pç|peças?|postes?|arcos?|vãos?|módulos?|rolos?|barras?|kits?|cabos?|%)`
+const UNID = String.raw`(?:m²|m2|m|cm|mm|kg|un|pç|%)(?![A-Za-zÀ-ÿ])`
 const reValorNoFim = new RegExp(String.raw`(${NUM})\s*(${UNID})?\s*\.?$`, "i")
 const reItem = new RegExp(String.raw`^(.+?)\s+(${NUM})\s*(${UNID})?\.?$`, "i")
 const reNumero = new RegExp(String.raw`(${NUM}\s*(?:${UNID})?)`, "gi")
@@ -45,38 +45,71 @@ function separarFora(texto: string) {
   return out
 }
 
+/** "módulo(s)" → "módulos", "lateral(is)" → "laterais" */
+const plural = (t: string) => t.replace(/al\(is\)/g, "ais").replace(/\(s\)/g, "s")
+const maiuscula = (t: string) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t
+
+/** "12 arcos internos por módulo" → { valor: "12", nome: "Arcos internos por módulo" }; "10 m de cabo por arco" → { "10 m", "Cabo por arco" } */
+function lerFator(f: string) {
+  const m = f.trim().match(new RegExp(String.raw`^(${NUM})\s*(${UNID})?\s*(.*)$`, "i"))
+  if (!m) return { valor: "", nome: maiuscula(f.trim()) }
+  const nome = plural(m[3].replace(/^(de|da|do)\s+/i, "").trim())
+  return { valor: `${m[1]}${m[2] ? ` ${m[2]}` : ""}`, nome: maiuscula(nome) }
+}
+
 /** Uma parte da conta: "2 postes de canto × 4,44 m = 8,89 m" → fatores e resultado (o resultado vem da regra) */
 function lerTermo(termo: string) {
   const [conta, res] = termo.split(/\s+=\s+/)
-  const fatores = conta.split(/\s+×\s+/).map(f => f.trim()).filter(Boolean)
+  const fatores = conta.split(/\s+×\s+/).map(f => f.trim()).filter(Boolean).map(lerFator)
   const r = (res || "").trim()
-  const zero = /^0(\s|$)/.test(r) || fatores.some(f => /^0\s/.test(f))
+  const zero = /^0(\s|$)/.test(r) || fatores.some(f => /^0$/.test(f.valor))
   return { fatores, resultado: r || null, zero }
 }
 
-/** A conta de uma linha: cada parte (separada por " + ") com o seu resultado, e o total */
-function DetalheLinha({ detalhe, valor }: { detalhe: string; valor: string }) {
+/**
+ * A conta de uma linha, como uma tabelinha:
+ *  - uma parte só (internos, travamento em X): um fator por linha, "×" na frente, e o total
+ *  - várias partes (frente, fundo): uma linha por parte "Postes de canto · 2 × 4,44 m · 8,89 m" e o total
+ */
+function DetalheLinha({ detalhe, valor, rotulo }: { detalhe: string; valor: string; rotulo: string }) {
   const termos = detalhe.split(/\s+\+\s+/).map(lerTermo)
   const visiveis = termos.filter(t => !t.zero)
   const lista = visiveis.length ? visiveis : termos
   return (
-    <div className="mb-1.5 rounded-md bg-slate-50 px-3 py-2 text-[13px] text-slate-700">
-      {lista.map((t, i) => (
-        <div key={i} className="flex items-baseline justify-between gap-3 py-0.5">
-          <span>
-            {i > 0 && <span className="mr-1 font-semibold text-slate-400">+</span>}
-            {t.fatores.map((f, k) => (
-              <span key={k}>{k > 0 && <span className="mx-1 text-slate-400">×</span>}{comNumeros(f)}</span>
-            ))}
-          </span>
-          {t.resultado && <span className="whitespace-nowrap tabular-nums text-slate-600">= {t.resultado}</span>}
-        </div>
-      ))}
-      {lista.length > 1 && (
-        <div className="mt-1 flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-900">
-          <span>Total</span><span className="tabular-nums">{valor}</span>
-        </div>
-      )}
+    <div className="mb-2 mt-0.5 rounded-lg border border-orange-200 bg-orange-50/40 px-3 py-2">
+      <div className="mb-1.5 text-xs font-medium text-slate-600">Como chegamos em {valor} de {rotulo.toLowerCase()}</div>
+      <table className="w-full text-[13px]">
+        <tbody>
+          {lista.length === 1 ? (
+            lista[0].fatores.map((f, k) => (
+              <tr key={k}>
+                <td className="w-5 py-0.5 text-slate-400">{k > 0 ? "×" : ""}</td>
+                <td className="py-0.5 text-slate-700">{f.nome}</td>
+                <td className="py-0.5 text-right font-semibold tabular-nums text-slate-900">{f.valor}</td>
+              </tr>
+            ))
+          ) : (
+            lista.map((t, k) => {
+              const [qtd, ...resto] = t.fatores
+              return (
+                <tr key={k}>
+                  <td className="w-5 py-0.5 text-slate-400">{k > 0 ? "+" : ""}</td>
+                  <td className="py-0.5 text-slate-700">{qtd?.nome}</td>
+                  <td className="whitespace-nowrap py-0.5 pr-3 text-right tabular-nums text-slate-600">
+                    {[qtd?.valor, ...resto.map(f => f.valor)].filter(Boolean).join(" × ")}
+                  </td>
+                  <td className="w-20 py-0.5 text-right font-semibold tabular-nums text-slate-900">{t.resultado}</td>
+                </tr>
+              )
+            })
+          )}
+          <tr className="border-t border-orange-200">
+            <td className="pt-1 text-slate-400">=</td>
+            <td className="pt-1 font-semibold text-slate-900" colSpan={lista.length === 1 ? 1 : 2}>Total</td>
+            <td className="pt-1 text-right font-bold tabular-nums text-[#d97021]">{valor}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -145,7 +178,7 @@ function TabelaLista({ titulo, linhas }: { titulo: string; linhas: Linha[] }) {
               </tr>,
               aberta === i && r.detalhe ? (
                 <tr key={`${i}-d`} className="border-b border-slate-100">
-                  <td colSpan={3}><DetalheLinha detalhe={r.detalhe} valor={r.valor} /></td>
+                  <td colSpan={3}><DetalheLinha detalhe={r.detalhe} valor={r.valor} rotulo={r.rotulo} /></td>
                 </tr>
               ) : null,
             ]
