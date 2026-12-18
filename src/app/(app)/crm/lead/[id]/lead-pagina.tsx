@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Textarea } from "@/components/ui/textarea"
 import {
   alternarFollowup,
-  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, compararOrcamentos, criarTarefa, definirOrcamentoFechado, definirOrcamentoPrincipal, desvincularOrcamento, excluirAtividade, salvarNegociacao,
+  adicionarAtividade, alternarTarefa, assumirLead, atualizarLead, compararOrcamentos, criarTarefa, definirOrcamentoFechado, definirOrcamentoPrincipal, desvincularOrcamento, excluirAtividade, salvarNegociacao, excluirOrcamentoDoLead,
   excluirLead, excluirTarefa, listarOrcamentosSemLead, moverLead, vincularOrcamento,
 } from "@/app/actions/crm"
 import { TIPOS_ATIVIDADE, hojeISO, type ComparacaoOrcamentos, type CrmFichaLead, type CrmOrcamentoResumo, type CrmQuadro } from "@/lib/crm-types"
@@ -167,6 +167,15 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
   const escolhasQueMudam = orcamentos.length > 1
     ? Object.keys(orcamentos[0].escolhas || {}).filter(k => new Set(orcamentos.map(o => o.escolhas?.[k] ?? "—")).size > 1)
     : []
+  const excluirOrcamento = async (o: CrmOrcamentoResumo) => {
+    const nome = o.numero_pedido || `#${o.id.slice(0, 8).toUpperCase()}`
+    const extra = o.proposta ? " A proposta gerada dele também será apagada." : ""
+    if (!confirm(`Excluir de vez o orçamento ${nome} (${brlCentavos.format(o.valor_total)})?${extra}\n\nNão dá para desfazer. Se quiser só tirar do lead e guardar, use "Desligar do lead".`)) return
+    const r = await excluirOrcamentoDoLead(lead.id, o.id)
+    if (!r.ok) return toast.error(r.erro)
+    toast.success(`Orçamento ${nome} excluído`)
+    atualizar()
+  }
   const desligarOrcamento = async (id: string) => {
     if (!confirm("Desligar este orçamento do lead? O orçamento não é apagado.")) return
     const r = await desvincularOrcamento(lead.id, id)
@@ -647,8 +656,13 @@ export function LeadPagina({ ficha, quadro, orcamentoSalvoId = null, fretes = []
                         )}
                         <Link href={`/orcamentos/${o.id}`} className="ml-auto text-xs font-medium text-[#d97021] hover:underline">Abrir</Link>
                         {podeEditar && (
-                          <button title="Desligar do lead" className="text-muted-foreground hover:text-red-600" onClick={() => desligarOrcamento(o.id)}>
+                          <button title="Desligar do lead (o orçamento continua guardado)" aria-label="Desligar do lead" className="text-muted-foreground hover:text-foreground" onClick={() => desligarOrcamento(o.id)}>
                             <Unlink className="h-4 w-4" />
+                          </button>
+                        )}
+                        {podeEditar && o.status !== "Aprovado" && (
+                          <button title="Excluir este orçamento" aria-label="Excluir este orçamento" className="text-muted-foreground hover:text-red-600" onClick={() => excluirOrcamento(o)}>
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>

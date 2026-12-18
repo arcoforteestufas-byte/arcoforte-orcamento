@@ -1070,6 +1070,51 @@ export async function desvincularOrcamento(leadId: string, orcamentoId: string):
   return { ok: true }
 }
 
+/**
+ * Exclui de vez uma opção de orçamento do lead (itens e propostas juntos).
+ * Pode: o administrador, ou o vendedor dono do orçamento. Orçamento de venda fechada (Aprovado) não sai.
+ */
+export async function excluirOrcamentoDoLead(leadId: string, orcamentoId: string): Promise<Resultado> {
+  const { supabase, user } = await sessao()
+  if (!user) return { ok: false, erro: "Não autenticado" }
+  const soOlhar = await bloqueioFunil(supabase, user, { leadId })
+  if (soOlhar) return { ok: false, erro: soOlhar }
+  const { data: orc } = await supabase.from("orcamentos").select("*").eq("id", orcamentoId).maybeSingle()
+  if (!orc || orc.lead_id !== leadId) return { ok: false, erro: "Este orçamento não está ligado a este lead." }
+  if (orc.status === "Aprovado") return { ok: false, erro: "Este orçamento é de venda fechada (Aprovado). Desmarque \"Cliente fechou\" antes de excluir." }
+  const admin = user.user_metadata?.cargo === "Administrador"
+  if (!admin && orc.vendedor_id !== user.id) return { ok: false, erro: "Só quem fez o orçamento ou o administrador pode excluir." }
+
+  // o banco só deixa o administrador apagar: as regras acima já conferiram quem pode
+  const adm = await createAdminClient()
+  const passos = [
+    () => adm.from("propostas").delete().eq("orcamento_id", orcamentoId),
+    () => adm.from("orcamento_itens").delete().eq("orcamento_id", orcamentoId),
+    () => adm.from("orcamentos").delete().eq("id", orcamentoId),
+  ]
+  for (const p of passos) {
+    const { error } = await p()
+    if (error) return { ok: false, erro: `Não consegui excluir: ${error.message}` }
+  }
+
+  // orçamento do lead: se sobrou uma opção só, ela passa a ser o orçamento do lead (e o valor do negócio)
+  const { data: lead } = await supabase.from("crm_leads").select("status, orcamento_principal_id").eq("id", leadId).maybeSingle()
+  const { data: restantes } = await supabase.from("orcamentos").select("*").eq("lead_id", leadId).neq("status", "Perdido")
+  if (lead && (lead.orcamento_principal_id === orcamentoId || !lead.orcamento_principal_id)) {
+    const unico = (restantes || []).length === 1 ? restantes![0] : null
+    const campos: Record<string, unknown> = { orcamento_principal_id: unico?.id ?? null }
+    if (unico && lead.status === "aberto") campos.valor_estimado = totalLiquidoOrcamento(unico)
+    await supabase.from("crm_leads").update(campos).eq("id", leadId)
+  }
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+  await registrar(supabase, leadId, "orcamento",
+    `Orçamento ${orc.numero_pedido || "#" + String(orcamentoId).slice(0, 8).toUpperCase()} excluído — ${brl.format(Number(orc.valor_total) || 0)}`)
+  revalidar(leadId)
+  revalidatePath("/orcamentos")
+  revalidatePath("/propostas")
+  return { ok: true }
+}
+
 /** Liga um cliente já cadastrado ao lead */
 export async function ligarClienteAoLead(leadId: string, clienteId: string): Promise<Resultado> {
   const { supabase, user } = await sessao()
